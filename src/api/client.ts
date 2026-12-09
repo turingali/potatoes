@@ -18,6 +18,12 @@ function resolveBaseUrl(): string {
 
 export const API_BASE_URL = resolveBaseUrl();
 
+/**
+ * Shared secret the deployed server requires (its API_TOKEN). Unset for a local server.
+ * Single-user stopgap until real accounts — it's baked into the app build.
+ */
+const API_TOKEN = process.env.EXPO_PUBLIC_API_TOKEN;
+
 /** Error thrown for non-2xx responses. `detail` is huma's human-readable message. */
 export class ApiError extends Error {
   constructor(
@@ -36,7 +42,11 @@ export async function customFetch<T>(url: string, options: RequestInit = {}): Pr
   try {
     const res = await fetch(fullUrl, {
       ...options,
-      headers: { Accept: 'application/json', ...options.headers },
+      headers: {
+        Accept: 'application/json',
+        ...(API_TOKEN ? { Authorization: `Bearer ${API_TOKEN}` } : {}),
+        ...options.headers,
+      },
     });
 
     const text = await res.text();

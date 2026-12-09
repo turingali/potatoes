@@ -56,6 +56,16 @@ func run() error {
 	dbURL := env("DATABASE_URL", "postgres:///potatoes?host=/var/run/postgresql")
 	addr := ":" + env("PORT", "8090")
 	ownerEmail := env("OWNER_EMAIL", "me@potatoes.local")
+	apiToken := os.Getenv("API_TOKEN")
+	if apiToken == "" {
+		// Never run open on a host: Railway sets RAILWAY_ENVIRONMENT on every deploy.
+		if os.Getenv("RAILWAY_ENVIRONMENT") != "" {
+			return errors.New("API_TOKEN must be set when deployed")
+		}
+		slog.Warn("API_TOKEN not set: every endpoint is open (fine for local development)")
+	} else if len(apiToken) < 32 {
+		return errors.New("API_TOKEN must be at least 32 characters")
+	}
 
 	pool, err := db.Connect(ctx, dbURL)
 	if err != nil {
@@ -75,7 +85,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           api.NewServer(pool, ownerID).Handler(),
+		Handler:           api.NewServer(pool, ownerID, apiToken).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -118,7 +128,7 @@ func ensureOwner(ctx context.Context, q *dbgen.Queries, email string) (uuid.UUID
 
 func printSpec() error {
 	humaAPI := humago.New(http.NewServeMux(), api.Config())
-	api.NewServer(nil, uuid.Nil).Register(humaAPI)
+	api.NewServer(nil, uuid.Nil, "").Register(humaAPI)
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(humaAPI.OpenAPI())

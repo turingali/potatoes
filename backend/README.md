@@ -18,6 +18,7 @@ Migrations in `internal/db/migrations` are embedded and applied on startup.
 | `DATABASE_URL` | `postgres:///potatoes?host=/var/run/postgresql`  |
 | `PORT`         | `8090`                                           |
 | `OWNER_EMAIL`  | `me@potatoes.local` (single user until auth)     |
+| `API_TOKEN`    | unset = open (local only). Required when deployed: 32+ chars, sent by the app as `Authorization: Bearer …` |
 
 ## Layout
 
@@ -36,3 +37,9 @@ internal/db/
 go tool goose -dir internal/db/migrations create <name> sql   # new migration
 go tool sqlc generate                                          # after editing queries/ or migrations/
 ```
+
+## Deploy (Railway)
+
+`railway.json` holds the build/start commands and the `/health` check. Deploy from the repo root with
+`railway up ./backend --path-as-root`. Set `DATABASE_URL` (from the Railway Postgres service) and `API_TOKEN`;
+the server refuses to start on Railway without a token.

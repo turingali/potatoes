@@ -23,10 +23,13 @@ type Server struct {
 	// ownerID is the single user every request acts as for now.
 	// TODO(auth): replace with the user resolved from the request's auth token.
 	ownerID uuid.UUID
+
+	// apiToken, when set, is required as a bearer token on every request except /health.
+	apiToken string
 }
 
-func NewServer(pool *pgxpool.Pool, ownerID uuid.UUID) *Server {
-	return &Server{pool: pool, q: dbgen.New(pool), ownerID: ownerID}
+func NewServer(pool *pgxpool.Pool, ownerID uuid.UUID, apiToken string) *Server {
+	return &Server{pool: pool, q: dbgen.New(pool), ownerID: ownerID, apiToken: apiToken}
 }
 
 func (s *Server) userID(_ context.Context) uuid.UUID {
@@ -43,6 +46,11 @@ func Config() huma.Config {
 	cfg := huma.DefaultConfig("Potatoes API", "0.1.0")
 	cfg.Info.Description = "Food tracking: meals, amounts, nutrition and photos."
 	cfg.DocsRenderer = huma.DocsRendererSwaggerUI
+	// Adds Swagger's "Authorize" button for the API token.
+	cfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
+		"bearer": {Type: "http", Scheme: "bearer", Description: "The server's API_TOKEN."},
+	}
+	cfg.Security = []map[string][]string{{"bearer": {}}}
 	return cfg
 }
 
@@ -51,7 +59,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	api := humago.New(mux, Config())
 	s.Register(api)
-	return logRequests(mux)
+	return logRequests(requireToken(s.apiToken, mux))
 }
 
 // logRequests prints one line per request: method, path, status, duration and client address.
