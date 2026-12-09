@@ -1,0 +1,184 @@
+import { addDays, format, isToday, isYesterday, startOfToday } from 'date-fns';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { describeError } from '@/api/client';
+import { useListMeals, useListSupplementIntakes, useListSupplements } from '@/api/generated/endpoints';
+import type { Meal } from '@/api/generated/model';
+import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
+import { DayStrip } from '@/components/day-strip';
+import { BossCard, BuffBar, Hotbar, TierBadge } from '@/components/game';
+import { MealSection } from '@/components/meal-section';
+import { Skeleton } from '@/components/skeleton';
+import { StateMessage } from '@/components/state-message';
+import { useTabBarSpace } from '@/components/tab-bar';
+import { SummaryCard } from '@/components/summary-card';
+import { SupplementsCard } from '@/components/supplements-card';
+import { colors, radius, spacing } from '@/constants/theme';
+import { buffsFor, combinedTotals, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from '@/lib/game';
+import { dayRange, fromDayParam, MEAL_TYPES, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
+
+export default function TodayScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const tabBarSpace = useTabBarSpace();
+  const params = useLocalSearchParams<{ date?: string }>();
+  const day = fromDayParam(params.date) ?? startOfToday();
+  const dayParam = toDayParam(day);
+
+  const query = useListMeals(dayRange(day));
+  const meals = query.data?.meals ?? [];
+  const intakesQuery = useListSupplementIntakes(dayRange(day));
+  const intakes = intakesQuery.data?.intakes ?? [];
+
+  // The game layer looks at the last 30 days, always counted from the real today.
+  const game = useGameData();
+  const stack = useListSupplements().data?.supplements ?? [];
+  const buffs = buffsFor(combinedTotals(meals, intakes), intakes, stack);
+
+  const selectDay = (d: Date) => router.setParams({ date: toDayParam(d) });
+
+  const openLog = (mealType?: MealType) =>
+    router.push({
+      pathname: '/log-meal',
+      params: { date: dayParam, mealType: mealType ?? mealTypeForTime(new Date()) },
+    });
+
+  const openMeal = (meal: Meal) =>
+    router.push({ pathname: '/log-meal', params: { id: meal.id } });
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + spacing.lg, paddingBottom: tabBarSpace },
+        ]}
+        refreshControl={
+          <RefreshControl
+            refreshing={query.isRefetching || intakesQuery.isRefetching}
+            onRefresh={() => {
+              void query.refetch();
+              void intakesQuery.refetch();
+            }}
+            tintColor={colors.textSecondary}
+          />
+        }>
+        <View style={styles.header}>
+          <View style={styles.headerText}>
+            <AppText variant="title" accessibilityRole="header">
+              {dayTitle(day)}
+            </AppText>
+            <AppText variant="body" color="textSecondary">
+              {format(day, 'EEEE, d MMMM')}
+            </AppText>
+            {game ? <TierBadge streak={game.streak} /> : null}
+          </View>
+          {!isToday(day) ? (
+            <Button
+              label="Today"
+              variant="secondary"
+              compact
+              onPress={() => selectDay(startOfToday())}
+            />
+          ) : null}
+        </View>
+
+        <DayStrip selected={day} onSelect={selectDay} />
+
+        {query.isPending ? (
+          <LoadingState />
+        ) : query.isError ? (
+          <StateMessage
+            title="Couldn't load your meals"
+            description={describeError(query.error)}
+            action={{ label: 'Try again', icon: 'refresh', onPress: () => query.refetch() }}
+          />
+        ) : (
+          <>
+            <SummaryCard meals={meals} intakes={intakes} />
+            {game ? <Hotbar entries={game.hotbar} day={day} dayMeals={meals} /> : null}
+            <BuffBar buffs={buffs} isToday={isToday(day)} />
+            <SupplementsCard day={day} intakes={intakes} />
+            {meals.length === 0 ? (
+              <StateMessage
+                title={isToday(day) ? 'Nothing logged yet' : 'Nothing logged this day'}
+                description="Add what you ate and how much. Calories are optional."
+                action={{ label: 'Log a meal', icon: 'add', onPress: () => openLog() }}
+              />
+            ) : (
+              MEAL_TYPES.map((type) => {
+                const ofType = meals.filter((m) => m.mealType === type);
+                return ofType.length > 0 ? (
+                  <MealSection key={type} mealType={type} meals={ofType} onPressMeal={openMeal} />
+                ) : null;
+              })
+            )}
+            {game ? <BossCard boss={game.boss} /> : null}
+          </>
+        )}
+      </ScrollView>
+
+    </View>
+  );
+}
+
+/** Last 30 days of meals and intakes → streak, hotbar and this week's boss. */
+function useGameData() {
+  const today = startOfToday();
+  const range = { from: addDays(today, -30).toISOString(), to: addDays(today, 1).toISOString() };
+  const meals = useListMeals(range);
+  const intakes = useListSupplementIntakes(range);
+  if (!meals.data) return null;
+
+  const byDay = totalsByDay(meals.data.meals, intakes.data?.intakes ?? []);
+  return {
+    streak: currentStreak(byDay),
+    hotbar: hotbarEntries(meals.data.meals),
+    boss: weeklyBoss(byDay),
+  };
+}
+
+function dayTitle(day: Date) {
+  if (isToday(day)) return 'Today';
+  if (isYesterday(day)) return 'Yesterday';
+  return format(day, 'd MMM');
+}
+
+function LoadingState() {
+  return (
+    <View style={styles.loading}>
+      <Skeleton height={148} rounded={radius.lg} />
+      <Skeleton width={120} height={22} />
+      <Skeleton height={80} rounded={radius.lg} />
+      <Skeleton width={100} height={22} />
+      <Skeleton height={80} rounded={radius.lg} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    paddingHorizontal: spacing.lg,
+    gap: spacing.xl,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  headerText: {
+    flex: 1,
+  },
+  loading: {
+    gap: spacing.lg,
+  },
+});

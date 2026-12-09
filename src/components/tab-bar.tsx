@@ -1,0 +1,191 @@
+import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
+import type { TabTriggerSlotProps } from 'expo-router/ui';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { colors, radius, spacing } from '@/constants/theme';
+import { mealTypeForTime, toDayParam } from '@/lib/meals';
+
+import { AppText } from './app-text';
+import { Icon, type IconName } from './icon';
+
+/** Height of the floating bar itself (track padding + 44pt targets). */
+const BAR_HEIGHT = 52;
+const ITEM_SIZE = 44;
+/** One spring for every moving part, so the pill, the track and the labels settle together. */
+const spring = LinearTransition.springify().damping(22).stiffness(260).mass(0.8);
+
+function useBarBottom() {
+  const insets = useSafeAreaInsets();
+  return Math.max(insets.bottom, spacing.md) + spacing.sm;
+}
+
+/** Bottom padding a scrolling tab screen needs so its last row clears the floating bar. */
+export function useTabBarSpace() {
+  return useBarBottom() + BAR_HEIGHT + spacing.xl;
+}
+
+/**
+ * Floating bar: a segmented track of tabs (shadcn's tabs list) ending in a round ＋ for the
+ * current tab's main action. Receives TabList's props via `asChild`; children are the triggers.
+ */
+export function TabBar({ children }: { children?: ReactNode }) {
+  const bottom = useBarBottom();
+  return (
+    <View pointerEvents="box-none" style={[styles.bar, { bottom }]}>
+      <Animated.View layout={spring} style={[styles.track, styles.raised]}>
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {children}
+        </View>
+        <View style={styles.separator} />
+        <AddButton />
+      </Animated.View>
+    </View>
+  );
+}
+
+type TabButtonProps = TabTriggerSlotProps & { icon: IconName; label: string };
+
+/** Active tab: an ink pill with icon and label. Inactive: icon only, so the bar stays compact. */
+export function TabButton({ icon, label, isFocused, style: _style, ref: _ref, ...props }: TabButtonProps) {
+  return (
+    // The animated wrapper owns size and fill, so the pill springs between tabs.
+    <Animated.View layout={spring} style={[styles.item, isFocused && styles.itemActive]}>
+      <Pressable
+        {...props}
+        accessibilityRole="tab"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: !!isFocused }}
+        style={({ pressed }) => [
+          styles.itemInner,
+          isFocused ? styles.itemInnerActive : pressed && styles.itemPressed,
+        ]}>
+        <Icon name={icon} size={20} color={isFocused ? 'onAccent' : 'textSecondary'} />
+        {isFocused ? (
+          <Animated.View entering={FadeIn.duration(180).delay(60)} exiting={FadeOut.duration(80)}>
+            <AppText variant="label" color="onAccent" numberOfLines={1}>
+              {label}
+            </AppText>
+          </Animated.View>
+        ) : null}
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/** ＋ does the obvious thing for the tab you're on. */
+function AddButton() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { date } = useGlobalSearchParams<{ date?: string }>();
+
+  const action = (() => {
+    if (pathname.startsWith('/saved')) {
+      return { label: 'Create saved meal', run: () => router.push('/saved-meal') };
+    }
+    if (pathname.startsWith('/supplements')) {
+      return { label: 'Add supplement', run: () => router.push('/supplement') };
+    }
+    return {
+      label: 'Log a meal',
+      run: () =>
+        router.push({
+          pathname: '/log-meal',
+          params: {
+            // Today follows the day picked in the strip; History logs to today.
+            date: pathname === '/' && date ? date : toDayParam(new Date()),
+            mealType: mealTypeForTime(new Date()),
+          },
+        }),
+    };
+  })();
+
+  return (
+    <Pressable
+      onPress={action.run}
+      accessibilityRole="button"
+      accessibilityLabel={action.label}
+      style={({ pressed }) => [styles.add, pressed && styles.addPressed]}>
+      <Icon name="add" size={22} color="onAccent" />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  track: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    height: BAR_HEIGHT,
+    padding: (BAR_HEIGHT - ITEM_SIZE) / 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  tabs: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  separator: {
+    width: StyleSheet.hairlineWidth,
+    height: 24,
+    marginHorizontal: spacing.xs,
+    backgroundColor: colors.border,
+  },
+  // shadcn's shadow-md: soft and low, just enough to lift the bar off the content.
+  raised: {
+    shadowColor: '#1D1C1A',
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  item: {
+    height: ITEM_SIZE,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+  },
+  itemActive: {
+    backgroundColor: colors.text,
+  },
+  itemInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: ITEM_SIZE,
+    minWidth: ITEM_SIZE,
+    paddingHorizontal: 12,
+  },
+  itemInnerActive: {
+    paddingLeft: 14,
+    paddingRight: spacing.lg,
+  },
+  itemPressed: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  add: {
+    width: ITEM_SIZE,
+    height: ITEM_SIZE,
+    borderRadius: ITEM_SIZE / 2,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addPressed: {
+    backgroundColor: colors.accentPressed,
+  },
+});

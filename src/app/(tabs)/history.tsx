@@ -1,0 +1,216 @@
+import { addDays, format, isToday, isYesterday, startOfDay, startOfToday, subDays } from 'date-fns';
+import { useRouter } from 'expo-router';
+import { useMemo } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { describeError } from '@/api/client';
+import { useListMeals, useListSupplementIntakes } from '@/api/generated/endpoints';
+import type { Meal, SupplementIntake } from '@/api/generated/model';
+import { AppText } from '@/components/app-text';
+import { Icon } from '@/components/icon';
+import { Skeleton } from '@/components/skeleton';
+import { StateMessage } from '@/components/state-message';
+import { useTabBarSpace } from '@/components/tab-bar';
+import { colors, radius, spacing } from '@/constants/theme';
+import { formatNumber, hasAnyKcal, mealTypeForTime, sumNutrition, toDayParam } from '@/lib/meals';
+import { sumIntakes } from '@/lib/supplements';
+
+const HISTORY_DAYS = 14;
+
+export default function HistoryScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const tabBarSpace = useTabBarSpace();
+
+  const range = useMemo(() => {
+    const today = startOfToday();
+    return {
+      from: subDays(today, HISTORY_DAYS - 1).toISOString(),
+      to: addDays(today, 1).toISOString(),
+    };
+  }, []);
+
+  const query = useListMeals(range);
+  const intakesQuery = useListSupplementIntakes(range);
+  const days = useMemo(
+    () => groupByDay(query.data?.meals ?? [], intakesQuery.data?.intakes ?? []),
+    [query.data, intakesQuery.data],
+  );
+
+  const openDay = (day: Date) =>
+    router.navigate({ pathname: '/', params: { date: toDayParam(day) } });
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: insets.top + spacing.lg, paddingBottom: tabBarSpace },
+      ]}
+      refreshControl={
+        <RefreshControl
+          refreshing={query.isRefetching || intakesQuery.isRefetching}
+          onRefresh={() => {
+            void query.refetch();
+            void intakesQuery.refetch();
+          }}
+          tintColor={colors.textSecondary}
+        />
+      }>
+      <View>
+        <AppText variant="title" accessibilityRole="header">
+          History
+        </AppText>
+        <AppText variant="body" color="textSecondary">
+          Last {HISTORY_DAYS} days
+        </AppText>
+      </View>
+
+      {query.isPending ? (
+        <View style={styles.list}>
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} height={84} rounded={radius.lg} />
+          ))}
+        </View>
+      ) : query.isError ? (
+        <StateMessage
+          title="Couldn't load your history"
+          description={describeError(query.error)}
+          action={{ label: 'Try again', icon: 'refresh', onPress: () => query.refetch() }}
+        />
+      ) : days.length === 0 ? (
+        <StateMessage
+          title="Nothing logged in the last two weeks"
+          description="Meals you log show up here, grouped by day."
+          action={{
+            label: 'Log a meal',
+            icon: 'add',
+            onPress: () =>
+              router.push({
+                pathname: '/log-meal',
+                params: { date: toDayParam(new Date()), mealType: mealTypeForTime(new Date()) },
+              }),
+          }}
+        />
+      ) : (
+        <View style={styles.list}>
+          {days.map(({ day, meals, intakes }) => (
+            <DayCard
+              key={day.toISOString()}
+              day={day}
+              meals={meals}
+              intakes={intakes}
+              onPress={() => openDay(day)}
+            />
+          ))}
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+function DayCard({
+  day,
+  meals,
+  intakes,
+  onPress,
+}: {
+  day: Date;
+  meals: Meal[];
+  intakes: SupplementIntake[];
+  onPress: () => void;
+}) {
+  const kcal = sumNutrition(meals).kcal + sumIntakes(intakes).kcal;
+  const hasKcal = meals.some(hasAnyKcal) || intakes.some((i) => i.kcal != null);
+  const title = isToday(day) ? 'Today' : isYesterday(day) ? 'Yesterday' : format(day, 'EEEE, d MMM');
+  const counts = [
+    meals.length ? `${meals.length} ${meals.length === 1 ? 'meal' : 'meals'}` : null,
+    intakes.length ? `${intakes.length} ${intakes.length === 1 ? 'supplement' : 'supplements'}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const kcalText = hasKcal ? `${formatNumber(kcal)} kcal` : null;
+  const names = meals.map((m) => m.name).join(', ');
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${counts}${kcalText ? `, ${kcalText}` : ''}${names ? `: ${names}` : ''}`}
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
+      <View style={styles.cardText}>
+        <View style={styles.cardTitleRow}>
+          <AppText variant="heading">{title}</AppText>
+          {kcalText ? (
+            <AppText variant="label" tabular>
+              {kcalText}
+            </AppText>
+          ) : null}
+        </View>
+        <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+          {counts}
+          {names ? ` · ${names}` : ''}
+        </AppText>
+      </View>
+      <Icon name="chevronRight" size={14} color="textTertiary" />
+    </Pressable>
+  );
+}
+
+/** Newest day first; only days with meals or supplements. */
+function groupByDay(meals: Meal[], intakes: SupplementIntake[]) {
+  const byDay = new Map<number, { meals: Meal[]; intakes: SupplementIntake[] }>();
+  const bucket = (iso: string) => {
+    const key = startOfDay(new Date(iso)).getTime();
+    let b = byDay.get(key);
+    if (!b) {
+      b = { meals: [], intakes: [] };
+      byDay.set(key, b);
+    }
+    return b;
+  };
+  for (const m of meals) bucket(m.eatenAt).meals.push(m);
+  for (const i of intakes) bucket(i.takenAt).intakes.push(i);
+  return [...byDay.entries()]
+    .sort(([a], [b]) => b - a)
+    .map(([key, b]) => ({ day: new Date(key), ...b }));
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    paddingHorizontal: spacing.lg,
+    gap: spacing.xl,
+  },
+  list: {
+    gap: spacing.md,
+  },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  cardPressed: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  cardText: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  cardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+});
