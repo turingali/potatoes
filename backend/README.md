@@ -43,3 +43,9 @@ go tool sqlc generate                                          # after editing q
 `railway.json` holds the build/start commands and the `/health` check. Deploy from the repo root with
 `railway up ./backend --path-as-root`. Set `DATABASE_URL` (from the Railway Postgres service) and `API_TOKEN`;
 the server refuses to start on Railway without a token.
+
+## Backups
+
+`scripts/backup-db.sh` (repo root) saves a compressed SQL dump of the Railway Postgres to
+`~/potatoes-backups/` through Railway's private SSH tunnel, verifies it, and keeps the newest 30.
+Restore into an empty database: `gunzip -c <file>.sql.gz | psql -v ON_ERROR_STOP=1 -d <url>`.

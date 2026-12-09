@@ -18,7 +18,10 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.turingali.potatoes"
+      "package": "com.turingali.potatoes",
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
     },
     "web": {
       "output": "server",
@@ -50,6 +53,9 @@
         "projectId": "6f77f593-cb10-4c19-9692-00a2d6e79c9a"
       }
     },
-    "owner": "baesicallymeep"
+    "owner": "baesicallymeep",
+    "updates": {
+      "url": "https://u.expo.dev/6f77f593-cb10-4c19-9692-00a2d6e79c9a"
+    }
   }
 }
