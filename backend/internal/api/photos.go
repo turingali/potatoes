@@ -218,7 +218,8 @@ func (s *Server) setMealPhoto(ctx context.Context, in *MealPhotoUpload) (*MealOu
 
 	key := "meals/" + uuid.NewString() + ".jpg"
 	if err := s.photos.Put(ctx, key, jpg, "image/jpeg"); err != nil {
-		return nil, fmt.Errorf("store photo: %w", err)
+		slog.Error("store photo", "key", key, "err", err)
+		return nil, huma.Error503ServiceUnavailable("Couldn't save the photo right now. Try again in a moment.")
 	}
 	var old []string
 	err = s.inTx(ctx, func(q *dbgen.Queries) error {
