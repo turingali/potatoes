@@ -7,14 +7,11 @@ import { useEffect } from 'react';
 
 import { colors, FONT_FILES, fonts, radius } from '@/constants/theme';
 import { queryClient } from '@/lib/query-client';
+import { SessionProvider, useSession } from '@/lib/session';
 
-// Keep the splash up until the Zed fonts are ready, so text never flashes in the system font.
+// Keep the splash up until the fonts and the saved session are ready, so the app never
+// flashes the system font or the sign-in screen for someone who's already signed in.
 void SplashScreen.preventAutoHideAsync();
-
-export const unstable_settings = {
-  // Opening /log-meal directly still has the tabs underneath.
-  anchor: '(tabs)',
-};
 
 const sheetOptions = {
   presentation: 'formSheet',
@@ -44,8 +41,25 @@ const navTheme = {
 } satisfies typeof DefaultTheme;
 
 export default function RootLayout() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SessionProvider>
+        <ThemeProvider value={navTheme}>
+          <StatusBar style="dark" />
+          <RootNavigator />
+        </ThemeProvider>
+      </SessionProvider>
+    </QueryClientProvider>
+  );
+}
+
+/** Signed out: only the sign-in screen. Signed in: the app. */
+function RootNavigator() {
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
-  const ready = fontsLoaded || !!fontError; // On error, fall back to the system font rather than hang.
+  const fontsReady = fontsLoaded || !!fontError; // On error, fall back to the system font rather than hang.
+  const { state } = useSession();
+  const ready = fontsReady && state.status !== 'loading';
+  const signedIn = state.status === 'signedIn';
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
@@ -54,16 +68,17 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={navTheme}>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="log-meal" options={sheetOptions} />
-          <Stack.Screen name="saved-meal" options={sheetOptions} />
-          <Stack.Screen name="supplement" options={sheetOptions} />
-        </Stack>
-      </ThemeProvider>
-    </QueryClientProvider>
+    <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="log-meal" options={sheetOptions} />
+        <Stack.Screen name="saved-meal" options={sheetOptions} />
+        <Stack.Screen name="supplement" options={sheetOptions} />
+        <Stack.Screen name="account" options={sheetOptions} />
+      </Stack.Protected>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+      </Stack.Protected>
+    </Stack>
   );
 }

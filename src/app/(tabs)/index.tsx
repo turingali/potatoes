@@ -1,12 +1,13 @@
 import { addDays, format, isToday, isYesterday, startOfToday } from 'date-fns';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
 import { useListMeals, useListSupplementIntakes, useListSupplements } from '@/api/generated/endpoints';
 import type { Meal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
+import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { DayStrip } from '@/components/day-strip';
 import { BossCard, BuffBar, Hotbar, TierBadge } from '@/components/game';
@@ -19,11 +20,13 @@ import { SupplementsCard } from '@/components/supplements-card';
 import { colors, radius, spacing } from '@/constants/theme';
 import { buffsFor, combinedTotals, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from '@/lib/game';
 import { dayRange, fromDayParam, MEAL_TYPES, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
+import { useSession } from '@/lib/session';
 
 export default function TodayScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
+  const { state: session } = useSession();
   const params = useLocalSearchParams<{ date?: string }>();
   const day = fromDayParam(params.date) ?? startOfToday();
   const dayParam = toDayParam(day);
@@ -84,6 +87,16 @@ export default function TodayScreen() {
               compact
               onPress={() => selectDay(startOfToday())}
             />
+          ) : null}
+          {session.status === 'signedIn' ? (
+            <Pressable
+              onPress={() => router.push('/account')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Account"
+              style={({ pressed }) => pressed && styles.pressed}>
+              <Avatar user={session.user} />
+            </Pressable>
           ) : null}
         </View>
 
@@ -177,6 +190,9 @@ const styles = StyleSheet.create({
   },
   headerText: {
     flex: 1,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   loading: {
     gap: spacing.lg,

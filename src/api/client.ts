@@ -18,11 +18,18 @@ function resolveBaseUrl(): string {
 
 export const API_BASE_URL = resolveBaseUrl();
 
-/**
- * Shared secret the deployed server requires (its API_TOKEN). Unset for a local server.
- * Single-user stopgap until real accounts — it's baked into the app build.
- */
-const API_TOKEN = process.env.EXPO_PUBLIC_API_TOKEN;
+// The signed-in user's session token, set by the session provider (src/lib/session.tsx).
+let sessionToken: string | null = null;
+let onSessionExpired: (() => void) | null = null;
+
+export function setSessionToken(token: string | null) {
+  sessionToken = token;
+}
+
+/** Called when the server rejects the session (expired or signed out elsewhere). */
+export function setOnSessionExpired(handler: (() => void) | null) {
+  onSessionExpired = handler;
+}
 
 /** Error thrown for non-2xx responses. `detail` is huma's human-readable message. */
 export class ApiError extends Error {
@@ -44,7 +51,7 @@ export async function customFetch<T>(url: string, options: RequestInit = {}): Pr
       ...options,
       headers: {
         Accept: 'application/json',
-        ...(API_TOKEN ? { Authorization: `Bearer ${API_TOKEN}` } : {}),
+        ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
         ...options.headers,
       },
     });
@@ -57,6 +64,8 @@ export async function customFetch<T>(url: string, options: RequestInit = {}): Pr
       // Not JSON (e.g. a plain "404 page not found" from an older server build).
       body = text;
     }
+
+    if (res.status === 401 && sessionToken) onSessionExpired?.();
 
     if (!res.ok) {
       const detail =

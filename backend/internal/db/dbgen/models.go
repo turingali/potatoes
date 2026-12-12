@@ -67,6 +67,15 @@ type SavedMealItem struct {
 	FiberG      *float64  `json:"fiber_g"`
 }
 
+type Session struct {
+	ID         uuid.UUID `json:"id"`
+	UserID     uuid.UUID `json:"user_id"`
+	TokenHash  []byte    `json:"token_hash"`
+	CreatedAt  time.Time `json:"created_at"`
+	LastUsedAt time.Time `json:"last_used_at"`
+	ExpiresAt  time.Time `json:"expires_at"`
+}
+
 type SupplementBrand struct {
 	ID           uuid.UUID `json:"id"`
 	CategorySlug string    `json:"category_slug"`
@@ -104,6 +113,9 @@ type User struct {
 	Timezone      string    `json:"timezone"`
 	DailyKcalGoal *int32    `json:"daily_kcal_goal"`
 	CreatedAt     time.Time `json:"created_at"`
+	GoogleSub     *string   `json:"google_sub"`
+	Name          *string   `json:"name"`
+	PictureUrl    *string   `json:"picture_url"`
 }
 
 type UserSupplement struct {

@@ -124,6 +124,24 @@ export const SPRITES = {
     rows: ['..hhhh..', '.hbbbbd.', 'hbbbbbbd', 'dddddddd'],
     palette: {},
   },
+  /** Same drawing as the app icon (scripts/make-icon.py). */
+  banana: {
+    rows: [
+      '..............b.',
+      '.............bb.',
+      'tt..........oyo.',
+      'oyo........oyyso',
+      'oyyo......oyhyso',
+      '.oyyoo..ooyhyyso',
+      '.oyhyyooyyhyyso.',
+      '..oyhhyyyhhyyso.',
+      '..oyyyhhhhyysso.',
+      '...osyyyyyyssso.',
+      '....oossssssoo..',
+      '......oooooo....',
+    ],
+    palette: { o: '#4A3212', y: '#F6C93A', h: '#FFEC96', s: '#D69E2A', b: '#7A5320', t: '#3A2A10' },
+  },
   boss: {
     rows: [
       '..d....d..',

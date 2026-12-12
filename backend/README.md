@@ -17,8 +17,15 @@ Migrations in `internal/db/migrations` are embedded and applied on startup.
 |----------------|--------------------------------------------------|
 | `DATABASE_URL` | `postgres:///potatoes?host=/var/run/postgresql`  |
 | `PORT`         | `8090`                                           |
-| `OWNER_EMAIL`  | `me@potatoes.local` (single user until auth)     |
-| `API_TOKEN`    | unset = open (local only). Required when deployed: 32+ chars, sent by the app as `Authorization: Bearer …` |
+| `GOOGLE_CLIENT_IDS` | Comma-separated OAuth client IDs whose Google ID tokens are accepted (the Web client ID). Required on Railway. |
+| `DEV_AUTH`     | `1` enables `POST /auth/dev` (sign in by email, no Google) — local only; refused on Railway |
+
+## Auth
+
+The app signs in with Google and sends the ID token to `POST /auth/google`. The server verifies it, finds or
+creates the user (by Google account, else by verified email), and returns a session token the app sends as
+`Authorization: Bearer …`. Sessions last 180 days from last use; only their SHA-256 hash is stored. Every query
+is scoped to the signed-in user. Integration tests: `TEST_DATABASE_URL=… go test ./internal/api/`.
 
 ## Layout
 
@@ -41,8 +48,8 @@ go tool sqlc generate                                          # after editing q
 ## Deploy (Railway)
 
 `railway.json` holds the build/start commands and the `/health` check. Deploy from the repo root with
-`railway up ./backend --path-as-root`. Set `DATABASE_URL` (from the Railway Postgres service) and `API_TOKEN`;
-the server refuses to start on Railway without a token.
+`railway up ./backend --path-as-root`. Set `DATABASE_URL` (from the Railway Postgres service) and `GOOGLE_CLIENT_IDS`;
+the server refuses to start on Railway without them.
 
 ## Backups
 

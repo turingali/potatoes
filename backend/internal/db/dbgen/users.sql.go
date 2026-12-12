@@ -7,15 +7,30 @@ package dbgen
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (email) VALUES ($1)
-RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at
+INSERT INTO users (email, google_sub, name, picture_url)
+VALUES ($1, $2, $3, $4)
+RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, google_sub, name, picture_url
 `
 
-func (q *Queries) CreateUser(ctx context.Context, email string) (User, error) {
-	row := q.db.QueryRow(ctx, createUser, email)
+type CreateUserParams struct {
+	Email      string  `json:"email"`
+	GoogleSub  *string `json:"google_sub"`
+	Name       *string `json:"name"`
+	PictureUrl *string `json:"picture_url"`
+}
+
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, createUser,
+		arg.Email,
+		arg.GoogleSub,
+		arg.Name,
+		arg.PictureUrl,
+	)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -24,12 +39,15 @@ func (q *Queries) CreateUser(ctx context.Context, email string) (User, error) {
 		&i.Timezone,
 		&i.DailyKcalGoal,
 		&i.CreatedAt,
+		&i.GoogleSub,
+		&i.Name,
+		&i.PictureUrl,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at FROM users WHERE email = $1
+SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, google_sub, name, picture_url FROM users WHERE lower(email) = lower($1)
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -42,6 +60,89 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Timezone,
 		&i.DailyKcalGoal,
 		&i.CreatedAt,
+		&i.GoogleSub,
+		&i.Name,
+		&i.PictureUrl,
+	)
+	return i, err
+}
+
+const getUserByGoogleSub = `-- name: GetUserByGoogleSub :one
+SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, google_sub, name, picture_url FROM users WHERE google_sub = $1
+`
+
+func (q *Queries) GetUserByGoogleSub(ctx context.Context, googleSub *string) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByGoogleSub, googleSub)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Timezone,
+		&i.DailyKcalGoal,
+		&i.CreatedAt,
+		&i.GoogleSub,
+		&i.Name,
+		&i.PictureUrl,
+	)
+	return i, err
+}
+
+const getUserByID = `-- name: GetUserByID :one
+SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, google_sub, name, picture_url FROM users WHERE id = $1
+`
+
+func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByID, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Timezone,
+		&i.DailyKcalGoal,
+		&i.CreatedAt,
+		&i.GoogleSub,
+		&i.Name,
+		&i.PictureUrl,
+	)
+	return i, err
+}
+
+const updateGoogleProfile = `-- name: UpdateGoogleProfile :one
+UPDATE users SET google_sub = $2, email = $3, name = $4, picture_url = $5
+WHERE id = $1
+RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, google_sub, name, picture_url
+`
+
+type UpdateGoogleProfileParams struct {
+	ID         uuid.UUID `json:"id"`
+	GoogleSub  *string   `json:"google_sub"`
+	Email      string    `json:"email"`
+	Name       *string   `json:"name"`
+	PictureUrl *string   `json:"picture_url"`
+}
+
+// Links a Google account and refreshes name/picture on every sign-in.
+func (q *Queries) UpdateGoogleProfile(ctx context.Context, arg UpdateGoogleProfileParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateGoogleProfile,
+		arg.ID,
+		arg.GoogleSub,
+		arg.Email,
+		arg.Name,
+		arg.PictureUrl,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Timezone,
+		&i.DailyKcalGoal,
+		&i.CreatedAt,
+		&i.GoogleSub,
+		&i.Name,
+		&i.PictureUrl,
 	)
 	return i, err
 }

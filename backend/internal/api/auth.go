@@ -1,22 +1,37 @@
 package api
 
 import (
-	"crypto/subtle"
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"log/slog"
 	"net/http"
+	"net/mail"
 	"strings"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/api/idtoken"
+
+	"potatoes/backend/internal/db/dbgen"
 )
 
-// requireToken guards every data endpoint with a shared bearer token.
-// Health and the API docs stay public: they describe the API but hold no user data,
-// and Swagger UI needs to load before you can paste the token into "Authorize".
-// The bare root redirects to the docs.
-// Single-user stopgap until real accounts: the app sends `Authorization: Bearer <API_TOKEN>`.
-// An empty token disables the check (local development).
-func requireToken(token string, next http.Handler) http.Handler {
-	if token == "" {
-		return next
-	}
-	want := []byte("Bearer " + token)
+// ---- Request auth ----
+
+type ctxKey int
+
+const (
+	userIDKey ctxKey = iota
+	sessionIDKey
+)
+
+// requireSession resolves `Authorization: Bearer <session token>` to a user for every
+// endpoint except the public ones (health, docs, sign-in). The bare root redirects to the docs.
+func (s *Server) requireSession(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
 			http.Redirect(w, r, "/docs", http.StatusFound)
@@ -26,22 +41,272 @@ func requireToken(token string, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		got := []byte(r.Header.Get("Authorization"))
-		if subtle.ConstantTimeCompare(got, want) != 1 {
-			w.Header().Set("Content-Type", "application/problem+json")
-			w.Header().Set("WWW-Authenticate", `Bearer realm="potatoes"`)
-			w.WriteHeader(http.StatusUnauthorized)
-			_, _ = w.Write([]byte(`{"title":"Unauthorized","status":401,"detail":"Missing or wrong API token."}`))
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok || token == "" {
+			unauthorized(w, "Sign in to continue.")
 			return
 		}
-		next.ServeHTTP(w, r)
+		sess, err := s.q.GetActiveSession(r.Context(), hashToken(token))
+		if errors.Is(err, pgx.ErrNoRows) {
+			unauthorized(w, "Your session has expired. Sign in again.")
+			return
+		}
+		if err != nil {
+			slog.Error("session lookup", "err", err)
+			http.Error(w, "internal error", http.StatusInternalServerError)
+			return
+		}
+		// Refresh the sliding expiry at most hourly, not on every request.
+		if time.Since(sess.LastUsedAt) > time.Hour {
+			if err := s.q.TouchSession(r.Context(), sess.ID); err != nil {
+				slog.Warn("touch session", "err", err)
+			}
+		}
+		ctx := context.WithValue(r.Context(), userIDKey, sess.UserID)
+		ctx = context.WithValue(ctx, sessionIDKey, sess.ID)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// userID is the signed-in user for this request. requireSession guarantees it's set on
+// every non-public route.
+func (s *Server) userID(ctx context.Context) uuid.UUID {
+	id, _ := ctx.Value(userIDKey).(uuid.UUID)
+	return id
 }
 
 func isPublic(path string) bool {
 	switch path {
-	case "/health", "/docs", "/openapi.json", "/openapi.yaml", "/openapi-3.0.json", "/openapi-3.0.yaml":
+	case "/health", "/auth/google", "/auth/dev",
+		"/docs", "/openapi.json", "/openapi.yaml", "/openapi-3.0.json", "/openapi-3.0.yaml":
 		return true
 	}
 	return strings.HasPrefix(path, "/schemas/")
+}
+
+func unauthorized(w http.ResponseWriter, detail string) {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", `Bearer realm="potatoes"`)
+	w.WriteHeader(http.StatusUnauthorized)
+	_, _ = w.Write([]byte(`{"title":"Unauthorized","status":401,"detail":"` + detail + `"}`))
+}
+
+// ---- Sessions ----
+
+// newSessionToken returns a random token for the client and stores only its hash.
+func (s *Server) newSession(ctx context.Context, userID uuid.UUID) (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	token := base64.RawURLEncoding.EncodeToString(raw)
+	if err := s.q.DeleteExpiredSessions(ctx, userID); err != nil {
+		slog.Warn("delete expired sessions", "err", err)
+	}
+	if err := s.q.CreateSession(ctx, dbgen.CreateSessionParams{UserID: userID, TokenHash: hashToken(token)}); err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+func hashToken(token string) []byte {
+	sum := sha256.Sum256([]byte(token))
+	return sum[:]
+}
+
+// ---- Google sign-in ----
+
+// GoogleVerifier checks a Google ID token and returns its verified claims.
+type GoogleVerifier func(ctx context.Context, idToken string) (*GoogleIdentity, error)
+
+type GoogleIdentity struct {
+	Subject, Email, Name, Picture string
+}
+
+var errInvalidGoogleToken = errors.New("invalid Google token")
+
+// NewGoogleVerifier accepts ID tokens issued by Google for one of `audiences`
+// (the OAuth web client ID the app passes as webClientId).
+func NewGoogleVerifier(audiences []string) GoogleVerifier {
+	return func(ctx context.Context, raw string) (*GoogleIdentity, error) {
+		var payload *idtoken.Payload
+		var err error
+		for _, aud := range audiences {
+			// idtoken skips the audience check for an empty audience, so never pass one.
+			if aud == "" {
+				continue
+			}
+			if payload, err = idtoken.Validate(ctx, raw, aud); err == nil {
+				break
+			}
+		}
+		if payload == nil {
+			slog.Info("google token rejected", "err", err)
+			return nil, errInvalidGoogleToken
+		}
+		// idtoken doesn't check the issuer.
+		if payload.Issuer != "accounts.google.com" && payload.Issuer != "https://accounts.google.com" {
+			return nil, errInvalidGoogleToken
+		}
+		email, _ := payload.Claims["email"].(string)
+		verified, _ := payload.Claims["email_verified"].(bool)
+		if payload.Subject == "" || email == "" || !verified {
+			return nil, errInvalidGoogleToken
+		}
+		name, _ := payload.Claims["name"].(string)
+		picture, _ := payload.Claims["picture"].(string)
+		return &GoogleIdentity{Subject: payload.Subject, Email: strings.ToLower(email), Name: name, Picture: picture}, nil
+	}
+}
+
+// signInWithGoogle finds the user for a Google account, links an existing account with the
+// same verified email (that's how pre-auth data gets claimed), or creates a new user.
+func (s *Server) signInWithGoogle(ctx context.Context, id *GoogleIdentity) (dbgen.User, error) {
+	var user dbgen.User
+	err := s.inTx(ctx, func(q *dbgen.Queries) error {
+		existing, err := q.GetUserByGoogleSub(ctx, &id.Subject)
+		if errors.Is(err, pgx.ErrNoRows) {
+			existing, err = q.GetUserByEmail(ctx, id.Email)
+			if err == nil && existing.GoogleSub != nil {
+				// Same email but a different Google account: don't take it over.
+				return huma.Error409Conflict("This email is linked to a different Google account.")
+			}
+		}
+		switch {
+		case err == nil:
+			user, err = q.UpdateGoogleProfile(ctx, dbgen.UpdateGoogleProfileParams{
+				ID: existing.ID, GoogleSub: &id.Subject, Email: id.Email,
+				Name: optional(id.Name), PictureUrl: optional(id.Picture),
+			})
+			return err
+		case errors.Is(err, pgx.ErrNoRows):
+			user, err = q.CreateUser(ctx, dbgen.CreateUserParams{
+				Email: id.Email, GoogleSub: &id.Subject, Name: optional(id.Name), PictureUrl: optional(id.Picture),
+			})
+			return err
+		default:
+			return err
+		}
+	})
+	return user, err
+}
+
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+// ---- Endpoints ----
+
+type User struct {
+	ID         uuid.UUID `json:"id"`
+	Email      string    `json:"email"`
+	Name       *string   `json:"name"`
+	PictureURL *string   `json:"pictureUrl"`
+}
+
+func toUser(u dbgen.User) User {
+	return User{ID: u.ID, Email: u.Email, Name: u.Name, PictureURL: u.PictureUrl}
+}
+
+type SignInOutput struct {
+	Body struct {
+		Token string `json:"token" doc:"Session token: send as Authorization: Bearer <token>"`
+		User  User   `json:"user"`
+	}
+}
+
+type GoogleSignInInput struct {
+	Body struct {
+		IDToken string `json:"idToken" minLength:"1" doc:"ID token from Google Sign-In on the device"`
+	}
+}
+
+type DevSignInInput struct {
+	Body struct {
+		Email string `json:"email" format:"email"`
+	}
+}
+
+type MeOutput struct{ Body User }
+
+func (s *Server) registerAuth(api huma.API) {
+	tags := []string{"Auth"}
+	public := []map[string][]string{} // no auth needed
+
+	huma.Register(api, huma.Operation{
+		OperationID: "signInWithGoogle", Method: http.MethodPost, Path: "/auth/google",
+		Summary: "Sign in (or sign up) with a Google ID token", Tags: tags, Security: public,
+	}, func(ctx context.Context, in *GoogleSignInInput) (*SignInOutput, error) {
+		if s.verifyGoogle == nil {
+			return nil, huma.Error503ServiceUnavailable("Google sign-in isn't configured on this server.")
+		}
+		id, err := s.verifyGoogle(ctx, in.Body.IDToken)
+		if err != nil {
+			return nil, huma.Error401Unauthorized("Google sign-in failed. Try again.")
+		}
+		user, err := s.signInWithGoogle(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		return s.signedIn(ctx, user)
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "signInDev", Method: http.MethodPost, Path: "/auth/dev",
+		Summary: "Local development sign-in by email (disabled unless DEV_AUTH=1, never on Railway)",
+		Tags:    tags, Security: public,
+	}, func(ctx context.Context, in *DevSignInInput) (*SignInOutput, error) {
+		if !s.devAuth {
+			return nil, huma.Error404NotFound("Not found")
+		}
+		email := strings.ToLower(strings.TrimSpace(in.Body.Email))
+		if _, err := mail.ParseAddress(email); err != nil {
+			return nil, huma.Error422UnprocessableEntity("Enter a valid email.")
+		}
+		user, err := s.q.GetUserByEmail(ctx, email)
+		if errors.Is(err, pgx.ErrNoRows) {
+			user, err = s.q.CreateUser(ctx, dbgen.CreateUserParams{Email: email})
+		}
+		if err != nil {
+			return nil, err
+		}
+		return s.signedIn(ctx, user)
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "signOut", Method: http.MethodPost, Path: "/auth/logout",
+		Summary: "Sign out this device", Tags: tags, DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, _ *struct{}) (*struct{}, error) {
+		if id, ok := ctx.Value(sessionIDKey).(uuid.UUID); ok {
+			if err := s.q.DeleteSession(ctx, id); err != nil {
+				return nil, err
+			}
+		}
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "getMe", Method: http.MethodGet, Path: "/me",
+		Summary: "The signed-in user", Tags: tags,
+	}, func(ctx context.Context, _ *struct{}) (*MeOutput, error) {
+		u, err := s.q.GetUserByID(ctx, s.userID(ctx))
+		if err != nil {
+			return nil, err
+		}
+		return &MeOutput{Body: toUser(u)}, nil
+	})
+}
+
+func (s *Server) signedIn(ctx context.Context, user dbgen.User) (*SignInOutput, error) {
+	token, err := s.newSession(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := &SignInOutput{}
+	out.Body.Token = token
+	out.Body.User = toUser(user)
+	return out, nil
 }

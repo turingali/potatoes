@@ -8,21 +8,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
-	"github.com/danielgtaylor/huma/v2/adapters/humago"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-
 	"potatoes/backend/internal/api"
 	"potatoes/backend/internal/db"
-	"potatoes/backend/internal/db/dbgen"
+
+	"github.com/danielgtaylor/huma/v2/adapters/humago"
 )
 
 func main() {
@@ -55,16 +52,28 @@ func run() error {
 
 	dbURL := env("DATABASE_URL", "postgres:///potatoes?host=/var/run/postgresql")
 	addr := ":" + env("PORT", "8090")
-	ownerEmail := env("OWNER_EMAIL", "me@potatoes.local")
-	apiToken := os.Getenv("API_TOKEN")
-	if apiToken == "" {
-		// Never run open on a host: Railway sets RAILWAY_ENVIRONMENT on every deploy.
-		if os.Getenv("RAILWAY_ENVIRONMENT") != "" {
-			return errors.New("API_TOKEN must be set when deployed")
+	onRailway := os.Getenv("RAILWAY_ENVIRONMENT") != ""
+
+	// Comma-separated OAuth client IDs whose Google ID tokens we accept (the web client ID).
+	var googleAudiences []string
+	for _, a := range strings.Split(os.Getenv("GOOGLE_CLIENT_IDS"), ",") {
+		if a = strings.TrimSpace(a); a != "" {
+			googleAudiences = append(googleAudiences, a)
 		}
-		slog.Warn("API_TOKEN not set: every endpoint is open (fine for local development)")
-	} else if len(apiToken) < 32 {
-		return errors.New("API_TOKEN must be at least 32 characters")
+	}
+	opts := api.Options{DevAuth: os.Getenv("DEV_AUTH") == "1"}
+	if len(googleAudiences) > 0 {
+		opts.VerifyGoogle = api.NewGoogleVerifier(googleAudiences)
+	} else if onRailway {
+		return errors.New("GOOGLE_CLIENT_IDS must be set when deployed")
+	} else {
+		slog.Warn("GOOGLE_CLIENT_IDS not set: Google sign-in is disabled")
+	}
+	if opts.DevAuth {
+		if onRailway {
+			return errors.New("DEV_AUTH must never be enabled when deployed")
+		}
+		slog.Warn("DEV_AUTH=1: anyone can sign in by email via /auth/dev (local development only)")
 	}
 
 	pool, err := db.Connect(ctx, dbURL)
@@ -77,15 +86,9 @@ func run() error {
 		return err
 	}
 
-	q := dbgen.New(pool)
-	ownerID, err := ensureOwner(ctx, q, ownerEmail)
-	if err != nil {
-		return err
-	}
-
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           api.NewServer(pool, ownerID, apiToken).Handler(),
+		Handler:           api.NewServer(pool, opts).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -109,26 +112,9 @@ func run() error {
 	return nil
 }
 
-// ensureOwner finds or creates the single app user until real auth exists.
-func ensureOwner(ctx context.Context, q *dbgen.Queries, email string) (uuid.UUID, error) {
-	u, err := q.GetUserByEmail(ctx, email)
-	if err == nil {
-		return u.ID, nil
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, fmt.Errorf("look up owner: %w", err)
-	}
-	u, err = q.CreateUser(ctx, email)
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("create owner: %w", err)
-	}
-	slog.Info("created owner user", "email", email)
-	return u.ID, nil
-}
-
 func printSpec() error {
 	humaAPI := humago.New(http.NewServeMux(), api.Config())
-	api.NewServer(nil, uuid.Nil, "").Register(humaAPI)
+	api.NewServer(nil, api.Options{}).Register(humaAPI)
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(humaAPI.OpenAPI())

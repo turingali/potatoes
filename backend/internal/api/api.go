@@ -10,7 +10,6 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"potatoes/backend/internal/db/dbgen"
@@ -20,20 +19,19 @@ type Server struct {
 	pool *pgxpool.Pool
 	q    *dbgen.Queries
 
-	// ownerID is the single user every request acts as for now.
-	// TODO(auth): replace with the user resolved from the request's auth token.
-	ownerID uuid.UUID
-
-	// apiToken, when set, is required as a bearer token on every request except /health.
-	apiToken string
+	// verifyGoogle checks Google ID tokens; nil disables Google sign-in.
+	verifyGoogle GoogleVerifier
+	// devAuth enables POST /auth/dev (local development only).
+	devAuth bool
 }
 
-func NewServer(pool *pgxpool.Pool, ownerID uuid.UUID, apiToken string) *Server {
-	return &Server{pool: pool, q: dbgen.New(pool), ownerID: ownerID, apiToken: apiToken}
+type Options struct {
+	VerifyGoogle GoogleVerifier
+	DevAuth      bool
 }
 
-func (s *Server) userID(_ context.Context) uuid.UUID {
-	return s.ownerID
+func NewServer(pool *pgxpool.Pool, opts Options) *Server {
+	return &Server{pool: pool, q: dbgen.New(pool), verifyGoogle: opts.VerifyGoogle, devAuth: opts.DevAuth}
 }
 
 func init() {
@@ -48,7 +46,7 @@ func Config() huma.Config {
 	cfg.DocsRenderer = huma.DocsRendererSwaggerUI
 	// Adds Swagger's "Authorize" button for the API token.
 	cfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
-		"bearer": {Type: "http", Scheme: "bearer", Description: "The server's API_TOKEN."},
+		"bearer": {Type: "http", Scheme: "bearer", Description: "Session token from /auth/google (or /auth/dev locally)."},
 	}
 	cfg.Security = []map[string][]string{{"bearer": {}}}
 	return cfg
@@ -59,7 +57,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	api := humago.New(mux, Config())
 	s.Register(api)
-	return logRequests(requireToken(s.apiToken, mux))
+	return logRequests(s.requireSession(mux))
 }
 
 // logRequests prints one line per request: method, path, status, duration and client address.
@@ -95,12 +93,14 @@ func (s *Server) Register(api huma.API) {
 		Path:        "/health",
 		Summary:     "Health check",
 		Tags:        []string{"System"},
+		Security:    []map[string][]string{},
 	}, func(ctx context.Context, _ *struct{}) (*HealthOutput, error) {
 		out := &HealthOutput{}
 		out.Body.Status = "ok"
 		return out, nil
 	})
 
+	s.registerAuth(api)
 	s.registerMeals(api)
 	s.registerSavedMeals(api)
 	s.registerSupplements(api)

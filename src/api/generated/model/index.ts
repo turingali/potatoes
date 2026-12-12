@@ -8,8 +8,10 @@
 
 export * from './catalogOutputBody';
 export * from './createIntakeInputBody';
+export * from './devSignInInputBody';
 export * from './errorDetail';
 export * from './errorModel';
+export * from './googleSignInInputBody';
 export * from './healthOutputBody';
 export * from './item';
 export * from './itemInput';
@@ -27,6 +29,7 @@ export * from './mealInputMealType';
 export * from './mealMealType';
 export * from './savedMeal';
 export * from './savedMealInput';
+export * from './signInOutputBody';
 export * from './supplement';
 export * from './supplementCategory';
 export * from './supplementCategoryDefaultUnit';
@@ -36,3 +39,4 @@ export * from './supplementInputDoseUnit';
 export * from './supplementIntake';
 export * from './supplementIntakeDoseUnit';
 export * from './totals';
+export * from './user';
