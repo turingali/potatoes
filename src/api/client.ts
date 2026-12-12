@@ -89,6 +89,8 @@ export async function customFetch<T>(url: string, options: RequestInit = {}): Pr
 /** Turn any request error into a short message a person can act on. */
 export function describeError(error: unknown): string {
   if (error instanceof ApiError) {
+    // 503s are deliberate ("not set up yet") and say why; other 5xx are bugs or outages.
+    if (error.status === 503 && error.detail) return error.detail;
     if (error.status >= 500) return 'Something went wrong on the server. Try again in a moment.';
     const fieldErrors = (error.body as { errors?: { message?: string }[] } | undefined)?.errors
       ?.map((e) => e.message)
