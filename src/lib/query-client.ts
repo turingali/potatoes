@@ -30,3 +30,7 @@ export const SAVED_MEALS_LIST_KEY = ['/saved-meals'] as const;
 /** Key prefixes for supplements: the stack, and intakes (any date range). */
 export const SUPPLEMENTS_LIST_KEY = ['/supplements'] as const;
 export const SUPPLEMENT_INTAKES_KEY = ['/supplement-intakes'] as const;
+
+/** Key prefixes for the Tavern board and cook profiles (and their pinned meals). */
+export const TAVERN_KEY = ['/tavern'] as const;
+export const COOKS_KEY = ['/cooks'] as const;

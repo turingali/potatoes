@@ -3,7 +3,7 @@ import { Alert } from 'react-native';
 
 import { describeError } from '@/api/client';
 import { getGetMealQueryKey } from '@/api/generated/endpoints';
-import { MEALS_LIST_KEY, queryClient } from '@/lib/query-client';
+import { COOKS_KEY, MEALS_LIST_KEY, queryClient, TAVERN_KEY } from '@/lib/query-client';
 import { uploadMealPhoto, type PickedPhoto } from '@/lib/photos';
 
 /**
@@ -40,6 +40,10 @@ export function startPhotoUpload(mealId: string, mealName: string, photo: Picked
       queryClient.setQueryData(getGetMealQueryKey(mealId), meal);
       // Keep showing the local copy until the list has the uploaded one, so it never flickers.
       await queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });
+      if (meal.sharedAt) {
+        void queryClient.invalidateQueries({ queryKey: TAVERN_KEY });
+        void queryClient.invalidateQueries({ queryKey: COOKS_KEY });
+      }
       update((m) => m.delete(mealId));
     } catch (e) {
       update((m) => m.delete(mealId));

@@ -26,6 +26,7 @@ const ICONS = {
   remove: { ios: 'minus.circle', android: 'do_not_disturb_on', web: 'do_not_disturb_on' },
   camera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },
   photo: { ios: 'photo', android: 'image', web: 'image' },
+  tavern: { ios: 'mug.fill', android: 'sports_bar', web: 'sports_bar' },
 } as const satisfies Record<string, SymbolName>;
 
 export type IconName = keyof typeof ICONS;

@@ -48,3 +48,9 @@ SELECT provider, created_at FROM user_identities WHERE user_id = $1 ORDER BY cre
 DELETE FROM user_identities i
 WHERE i.user_id = $1 AND i.provider = $2
   AND (SELECT count(*) FROM user_identities WHERE user_id = $1) > 1;
+
+-- name: SetUsername :one
+UPDATE users SET username = sqlc.arg(username) WHERE id = sqlc.arg(id) RETURNING *;
+
+-- name: GetUserByUsername :one
+SELECT * FROM users WHERE lower(username) = lower(sqlc.arg(username));

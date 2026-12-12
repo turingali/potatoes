@@ -1,0 +1,75 @@
+import { format } from 'date-fns';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { describeError } from '@/api/client';
+import { useGetCook } from '@/api/generated/endpoints';
+import { AppText } from '@/components/app-text';
+import { CookBadge } from '@/components/cook-badge';
+import { PixelText } from '@/components/pixel';
+import { Skeleton } from '@/components/skeleton';
+import { BOARD } from '@/components/tavern-card';
+import { TavernFeed } from '@/components/tavern-feed';
+import { spacing } from '@/constants/theme';
+
+/** A cook's character card and the dishes they've pinned. */
+export default function CookScreen() {
+  const { username } = useLocalSearchParams<{ username: string }>();
+  const insets = useSafeAreaInsets();
+  const cook = useGetCook(username);
+
+  const header = (
+    <View style={styles.card}>
+      <CookBadge username={username} size={64} />
+      <View style={styles.text}>
+        <PixelText size={12} bold numberOfLines={1}>
+          @{username.toUpperCase()}
+        </PixelText>
+        {cook.isPending ? (
+          <Skeleton width={160} height={16} />
+        ) : cook.isError ? (
+          <AppText variant="caption" color="danger">
+            {describeError(cook.error)}
+          </AppText>
+        ) : (
+          <AppText variant="caption" color="textSecondary">
+            {cook.data.pinnedCount} {cook.data.pinnedCount === 1 ? 'dish' : 'dishes'} pinned · cooking since{' '}
+            {format(new Date(cook.data.joinedAt), 'MMM yyyy')}
+            {cook.data.mine ? ' · this is you' : ''}
+          </AppText>
+        )}
+      </View>
+    </View>
+  );
+
+  return (
+    <>
+      <Stack.Screen options={{ title: `@${username}` }} />
+      <TavernFeed
+        username={username}
+        header={header}
+        paddingTop={spacing.lg}
+        paddingBottom={insets.bottom + spacing.xl}
+        empty={{ title: 'No dishes pinned yet', description: 'When this cook pins a dish, it shows up here.' }}
+      />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+    padding: spacing.lg,
+    borderRadius: 12,
+    backgroundColor: BOARD.parchment,
+    borderWidth: 1,
+    borderColor: BOARD.edge,
+  },
+  text: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+});

@@ -15,7 +15,7 @@ import (
 const createMeal = `-- name: CreateMeal :one
 INSERT INTO meals (user_id, eaten_at, meal_type, name, note)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, user_id, eaten_at, meal_type, name, note, created_at, updated_at
+RETURNING id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at
 `
 
 type CreateMealParams struct {
@@ -44,6 +44,7 @@ func (q *Queries) CreateMeal(ctx context.Context, arg CreateMealParams) (Meal, e
 		&i.Note,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SharedAt,
 	)
 	return i, err
 }
@@ -76,7 +77,7 @@ func (q *Queries) DeleteMealItems(ctx context.Context, mealID uuid.UUID) error {
 }
 
 const getMeal = `-- name: GetMeal :one
-SELECT id, user_id, eaten_at, meal_type, name, note, created_at, updated_at FROM meals
+SELECT id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at FROM meals
 WHERE id = $1 AND user_id = $2
 `
 
@@ -97,6 +98,7 @@ func (q *Queries) GetMeal(ctx context.Context, arg GetMealParams) (Meal, error) 
 		&i.Note,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SharedAt,
 	)
 	return i, err
 }
@@ -189,7 +191,7 @@ func (q *Queries) ListMealItems(ctx context.Context, mealIds []uuid.UUID) ([]Mea
 }
 
 const listMeals = `-- name: ListMeals :many
-SELECT id, user_id, eaten_at, meal_type, name, note, created_at, updated_at FROM meals
+SELECT id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at FROM meals
 WHERE user_id = $1
   AND eaten_at >= $2
   AND eaten_at < $3
@@ -220,6 +222,7 @@ func (q *Queries) ListMeals(ctx context.Context, arg ListMealsParams) ([]Meal, e
 			&i.Note,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.SharedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -239,7 +242,7 @@ UPDATE meals SET
     note       = $6,
     updated_at = now()
 WHERE id = $1 AND user_id = $2
-RETURNING id, user_id, eaten_at, meal_type, name, note, created_at, updated_at
+RETURNING id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at
 `
 
 type UpdateMealParams struct {
@@ -270,6 +273,7 @@ func (q *Queries) UpdateMeal(ctx context.Context, arg UpdateMealParams) (Meal, e
 		&i.Note,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SharedAt,
 	)
 	return i, err
 }

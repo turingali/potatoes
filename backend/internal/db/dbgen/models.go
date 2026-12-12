@@ -12,14 +12,15 @@ import (
 )
 
 type Meal struct {
-	ID        uuid.UUID `json:"id"`
-	UserID    uuid.UUID `json:"user_id"`
-	EatenAt   time.Time `json:"eaten_at"`
-	MealType  string    `json:"meal_type"`
-	Name      string    `json:"name"`
-	Note      *string   `json:"note"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	EatenAt   time.Time          `json:"eaten_at"`
+	MealType  string             `json:"meal_type"`
+	Name      string             `json:"name"`
+	Note      *string            `json:"note"`
+	CreatedAt time.Time          `json:"created_at"`
+	UpdatedAt time.Time          `json:"updated_at"`
+	SharedAt  pgtype.Timestamptz `json:"shared_at"`
 }
 
 type MealItem struct {
@@ -129,6 +130,7 @@ type User struct {
 	CreatedAt     time.Time `json:"created_at"`
 	Name          *string   `json:"name"`
 	PictureUrl    *string   `json:"picture_url"`
+	Username      *string   `json:"username"`
 }
 
 type UserIdentity struct {

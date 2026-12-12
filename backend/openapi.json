@@ -47,6 +47,53 @@
         ],
         "type": "object"
       },
+      "Cook": {
+        "additionalProperties": false,
+        "properties": {
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "type": "object"
+      },
+      "CookProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CookProfile.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cook": {
+            "$ref": "#/components/schemas/Cook"
+          },
+          "joinedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "pinnedCount": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cook",
+          "pinnedCount",
+          "joinedAt",
+          "mine"
+        ],
+        "type": "object"
+      },
       "CreateIntakeInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -554,6 +601,14 @@
             "$ref": "#/components/schemas/Photo",
             "description": "Absent when the meal has no photo"
           },
+          "sharedAt": {
+            "description": "When it was pinned to the Tavern; null if private",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "totals": {
             "$ref": "#/components/schemas/Totals"
           },
@@ -570,6 +625,7 @@
           "note",
           "items",
           "totals",
+          "sharedAt",
           "createdAt",
           "updatedAt"
         ],
@@ -869,6 +925,52 @@
         "required": [
           "name",
           "items"
+        ],
+        "type": "object"
+      },
+      "SetUsernameInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SetUsernameInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "username": {
+            "description": "3–20 letters, numbers or underscores, starting with a letter. Stored lowercase.",
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "type": "object"
+      },
+      "ShareMealInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ShareMealInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "shared": {
+            "description": "true pins the meal to the Tavern; false makes it private again",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "shared"
         ],
         "type": "object"
       },
@@ -1266,6 +1368,115 @@
         ],
         "type": "object"
       },
+      "TavernItem": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "amount",
+          "unit"
+        ],
+        "type": "object"
+      },
+      "TavernPage": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/TavernPage.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "nextCursor": {
+            "description": "Pass as cursor for the next page; absent on the last page",
+            "type": "string"
+          },
+          "posts": {
+            "items": {
+              "$ref": "#/components/schemas/TavernPost"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "posts"
+        ],
+        "type": "object"
+      },
+      "TavernPost": {
+        "additionalProperties": false,
+        "properties": {
+          "cook": {
+            "$ref": "#/components/schemas/Cook"
+          },
+          "eatenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The meal's ID",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TavernItem"
+            },
+            "type": "array"
+          },
+          "mealType": {
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "type": "string"
+          },
+          "mine": {
+            "description": "Pinned by the signed-in user",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "photo": {
+            "$ref": "#/components/schemas/Photo"
+          },
+          "sharedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals"
+          }
+        },
+        "required": [
+          "id",
+          "cook",
+          "name",
+          "mealType",
+          "eatenAt",
+          "sharedAt",
+          "items",
+          "totals",
+          "mine"
+        ],
+        "type": "object"
+      },
       "Totals": {
         "additionalProperties": false,
         "properties": {
@@ -1338,12 +1549,20 @@
               "string",
               "null"
             ]
+          },
+          "username": {
+            "description": "Cook name shown in the Tavern; null until chosen",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "id",
           "email",
           "name",
+          "username",
           "pictureUrl"
         ],
         "type": "object"
@@ -1602,6 +1821,110 @@
         ]
       }
     },
+    "/cooks/{username}": {
+      "get": {
+        "operationId": "getCook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookProfile"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "A cook's profile",
+        "tags": [
+          "Tavern"
+        ]
+      }
+    },
+    "/cooks/{username}/posts": {
+      "get": {
+        "operationId": "listCookPosts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "From the previous page's nextCursor",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "From the previous page's nextCursor",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "format": "int64",
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TavernPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "A cook's pinned meals, newest first",
+        "tags": [
+          "Tavern"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "health",
@@ -1787,6 +2110,47 @@
         "summary": "Start connecting Strava or Chess.com to the signed-in account",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/me/username": {
+      "put": {
+        "operationId": "setUsername",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetUsernameInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Choose or change your cook name",
+        "tags": [
+          "Tavern"
         ]
       }
     },
@@ -2133,6 +2497,60 @@
         "summary": "Set (or replace) a meal's photo",
         "tags": [
           "Meals"
+        ]
+      }
+    },
+    "/meals/{id}/share": {
+      "put": {
+        "operationId": "shareMeal",
+        "parameters": [
+          {
+            "description": "Meal ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Meal ID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareMealInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meal"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Pin a meal to the Tavern, or make it private again",
+        "tags": [
+          "Tavern"
         ]
       }
     },
@@ -2702,6 +3120,61 @@
         "summary": "Replace a supplement",
         "tags": [
           "Supplements"
+        ]
+      }
+    },
+    "/tavern": {
+      "get": {
+        "operationId": "listTavern",
+        "parameters": [
+          {
+            "description": "From the previous page's nextCursor",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "From the previous page's nextCursor",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "format": "int64",
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TavernPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Everyone's pinned meals, newest first",
+        "tags": [
+          "Tavern"
         ]
       }
     }

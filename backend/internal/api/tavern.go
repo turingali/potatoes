@@ -1,0 +1,308 @@
+package api
+
+// The Tavern: meals people chose to pin to a shared board, plus cook names and profiles.
+// Meals are private unless pinned. Posts show the cook name only, never the person's email,
+// real name or account photo.
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"potatoes/backend/internal/db/dbgen"
+)
+
+// ---- Cook names ----
+
+var usernamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{2,19}$`)
+
+var reservedUsernames = map[string]bool{
+	"admin": true, "administrator": true, "potatoes": true, "tavern": true, "support": true,
+	"help": true, "moderator": true, "mod": true, "staff": true, "system": true, "official": true,
+	"me": true, "you": true, "null": true, "undefined": true, "root": true,
+}
+
+// normalizeUsername lowercases and validates; the error is a message for people.
+func normalizeUsername(raw string) (string, error) {
+	u := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(raw), "@")))
+	switch {
+	case len(u) < 3 || len(u) > 20:
+		return "", errors.New("Cook names are 3 to 20 characters.")
+	case !usernamePattern.MatchString(u):
+		return "", errors.New("Use letters, numbers and underscores, starting with a letter.")
+	case reservedUsernames[u]:
+		return "", errors.New("That cook name is reserved. Try another.")
+	}
+	return u, nil
+}
+
+type SetUsernameInput struct {
+	Body struct {
+		Username string `json:"username" minLength:"1" maxLength:"40" doc:"3–20 letters, numbers or underscores, starting with a letter. Stored lowercase."`
+	}
+}
+
+func (s *Server) setUsername(ctx context.Context, in *SetUsernameInput) (*MeOutput, error) {
+	name, err := normalizeUsername(in.Body.Username)
+	if err != nil {
+		return nil, huma.Error422UnprocessableEntity(err.Error())
+	}
+	u, err := s.q.SetUsername(ctx, dbgen.SetUsernameParams{ID: s.userID(ctx), Username: &name})
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return nil, huma.Error409Conflict("That cook name is taken. Try another.")
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &MeOutput{Body: toUser(u)}, nil
+}
+
+// ---- Pinning ----
+
+type ShareMealInput struct {
+	MealIDParam
+	Body struct {
+		Shared bool `json:"shared" doc:"true pins the meal to the Tavern; false makes it private again"`
+	}
+}
+
+func (s *Server) shareMeal(ctx context.Context, in *ShareMealInput) (*MealOutput, error) {
+	id, err := uuid.Parse(in.ID)
+	if err != nil {
+		return nil, mealNotFound()
+	}
+	userID := s.userID(ctx)
+	if in.Body.Shared {
+		me, err := s.q.GetUserByID(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		if me.Username == nil {
+			return nil, huma.Error409Conflict("Pick a cook name before pinning meals to the Tavern.")
+		}
+	}
+	row, err := s.q.SetMealShared(ctx, dbgen.SetMealSharedParams{ID: id, UserID: userID, Shared: in.Body.Shared})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, mealNotFound()
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.mealOutput(ctx, row)
+}
+
+// ---- Board ----
+
+// Cook is how a person appears in the Tavern: their cook name only.
+type Cook struct {
+	Username string `json:"username"`
+}
+
+type TavernItem struct {
+	Name   string  `json:"name"`
+	Amount float64 `json:"amount"`
+	Unit   string  `json:"unit"`
+}
+
+// TavernPost is a pinned meal as others see it: no note, no exact nutrition per food.
+type TavernPost struct {
+	ID       uuid.UUID    `json:"id" doc:"The meal's ID"`
+	Cook     Cook         `json:"cook"`
+	Name     string       `json:"name"`
+	MealType string       `json:"mealType" enum:"breakfast,lunch,dinner,snack"`
+	EatenAt  time.Time    `json:"eatenAt"`
+	SharedAt time.Time    `json:"sharedAt"`
+	Items    []TavernItem `json:"items"`
+	Totals   Totals       `json:"totals"`
+	Photo    *Photo       `json:"photo,omitempty"`
+	Mine     bool         `json:"mine" doc:"Pinned by the signed-in user"`
+}
+
+type TavernPage struct {
+	Posts      []TavernPost `json:"posts"`
+	NextCursor *string      `json:"nextCursor,omitempty" doc:"Pass as cursor for the next page; absent on the last page"`
+}
+
+type TavernInput struct {
+	Cursor string `query:"cursor" doc:"From the previous page's nextCursor"`
+	Limit  int    `query:"limit" minimum:"1" maximum:"50" default:"20"`
+}
+
+type TavernOutput struct{ Body TavernPage }
+
+type CookPostsInput struct {
+	Username string `path:"username"`
+	TavernInput
+}
+
+type CookProfile struct {
+	Cook        Cook      `json:"cook"`
+	PinnedCount int64     `json:"pinnedCount"`
+	JoinedAt    time.Time `json:"joinedAt"`
+	Mine        bool      `json:"mine"`
+}
+
+type CookProfileOutput struct{ Body CookProfile }
+
+type CookPath struct {
+	Username string `path:"username"`
+}
+
+// Cursors are opaque to clients: base64 of "<shared_at RFC3339Nano>|<id>".
+func encodeCursor(at time.Time, id uuid.UUID) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(at.UTC().Format(time.RFC3339Nano) + "|" + id.String()))
+}
+
+func decodeCursor(c string) (time.Time, uuid.UUID, error) {
+	if c == "" {
+		// Before everything: the far future and the largest ID.
+		return time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC), uuid.Max, nil
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(c)
+	if err != nil {
+		return time.Time{}, uuid.Nil, err
+	}
+	at, id, ok := strings.Cut(string(raw), "|")
+	if !ok {
+		return time.Time{}, uuid.Nil, errors.New("bad cursor")
+	}
+	t, err := time.Parse(time.RFC3339Nano, at)
+	if err != nil {
+		return time.Time{}, uuid.Nil, err
+	}
+	u, err := uuid.Parse(id)
+	return t, u, err
+}
+
+func (s *Server) tavernPage(ctx context.Context, in TavernInput, cookID *uuid.UUID) (*TavernPage, error) {
+	beforeAt, beforeID, err := decodeCursor(in.Cursor)
+	if err != nil {
+		return nil, huma.Error422UnprocessableEntity("Invalid cursor.")
+	}
+	limit := in.Limit
+	if limit == 0 {
+		limit = 20
+	}
+	rows, err := s.q.ListTavern(ctx, dbgen.ListTavernParams{
+		BeforeAt: beforeAt, BeforeID: beforeID, CookID: pgUUID(cookID), PageSize: int32(limit + 1),
+	})
+	if err != nil {
+		return nil, err
+	}
+	hasMore := len(rows) > limit
+	if hasMore {
+		rows = rows[:limit]
+	}
+	meals := make([]dbgen.Meal, len(rows))
+	for i, r := range rows {
+		meals[i] = r.Meal
+	}
+	full, err := s.loadMeals(ctx, s.q, meals)
+	if err != nil {
+		return nil, err
+	}
+	me := s.userID(ctx)
+	page := &TavernPage{Posts: make([]TavernPost, len(rows))}
+	for i, r := range rows {
+		m := full[i]
+		items := make([]TavernItem, len(m.Items))
+		for j, it := range m.Items {
+			items[j] = TavernItem{Name: it.Name, Amount: it.Amount, Unit: it.Unit}
+		}
+		page.Posts[i] = TavernPost{
+			ID: m.ID, Cook: Cook{Username: *r.CookUsername}, Name: m.Name, MealType: m.MealType,
+			EatenAt: m.EatenAt, SharedAt: r.Meal.SharedAt.Time.UTC(), Items: items, Totals: m.Totals,
+			Photo: m.Photo, Mine: r.Meal.UserID == me,
+		}
+	}
+	if hasMore {
+		last := rows[len(rows)-1].Meal
+		c := encodeCursor(last.SharedAt.Time, last.ID)
+		page.NextCursor = &c
+	}
+	return page, nil
+}
+
+func (s *Server) registerTavern(api huma.API) {
+	tags := []string{"Tavern"}
+
+	huma.Register(api, huma.Operation{
+		OperationID: "setUsername", Method: http.MethodPut, Path: "/me/username",
+		Summary: "Choose or change your cook name", Tags: tags,
+	}, s.setUsername)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "shareMeal", Method: http.MethodPut, Path: "/meals/{id}/share",
+		Summary: "Pin a meal to the Tavern, or make it private again", Tags: tags,
+	}, s.shareMeal)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "listTavern", Method: http.MethodGet, Path: "/tavern",
+		Summary: "Everyone's pinned meals, newest first", Tags: tags,
+	}, func(ctx context.Context, in *TavernInput) (*TavernOutput, error) {
+		page, err := s.tavernPage(ctx, *in, nil)
+		if err != nil {
+			return nil, err
+		}
+		return &TavernOutput{Body: *page}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "getCook", Method: http.MethodGet, Path: "/cooks/{username}",
+		Summary: "A cook's profile", Tags: tags,
+	}, func(ctx context.Context, in *CookPath) (*CookProfileOutput, error) {
+		u, err := s.cookByName(ctx, in.Username)
+		if err != nil {
+			return nil, err
+		}
+		n, err := s.q.CountSharedMeals(ctx, u.ID)
+		if err != nil {
+			return nil, err
+		}
+		return &CookProfileOutput{Body: CookProfile{
+			Cook: Cook{Username: *u.Username}, PinnedCount: n, JoinedAt: u.CreatedAt.UTC(), Mine: u.ID == s.userID(ctx),
+		}}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "listCookPosts", Method: http.MethodGet, Path: "/cooks/{username}/posts",
+		Summary: "A cook's pinned meals, newest first", Tags: tags,
+	}, func(ctx context.Context, in *CookPostsInput) (*TavernOutput, error) {
+		u, err := s.cookByName(ctx, in.Username)
+		if err != nil {
+			return nil, err
+		}
+		page, err := s.tavernPage(ctx, in.TavernInput, &u.ID)
+		if err != nil {
+			return nil, err
+		}
+		return &TavernOutput{Body: *page}, nil
+	})
+}
+
+func (s *Server) cookByName(ctx context.Context, username string) (dbgen.User, error) {
+	u, err := s.q.GetUserByUsername(ctx, strings.TrimPrefix(username, "@"))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return dbgen.User{}, huma.Error404NotFound("No cook by that name.")
+	}
+	return u, err
+}
+
+func timePtr(t pgtype.Timestamptz) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	v := t.Time.UTC()
+	return &v
+}

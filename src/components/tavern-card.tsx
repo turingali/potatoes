@@ -1,0 +1,182 @@
+import { formatDistanceToNowStrict } from 'date-fns';
+import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import type { TavernPost } from '@/api/generated/model';
+import { colors, radius, spacing } from '@/constants/theme';
+import { formatNumber, MEAL_TYPE_LABELS, type MealType } from '@/lib/meals';
+
+import { AppText } from './app-text';
+import { CookBadge } from './cook-badge';
+import { MacroLine } from './macro-line';
+import { photoSource } from './meal-photo';
+import { PhotoPeek } from './photo-peek';
+import { Sprite } from './pixel';
+import { QualityStar } from './quality-star';
+
+// Notice-board look: parchment notes, each pinned at a slightly different angle.
+export const BOARD = { cork: '#E9DCC3', parchment: '#FFFBF1', edge: '#DCCBA8' };
+const TILTS = ['-0.6deg', '0.4deg', '-0.2deg', '0.7deg'];
+
+type Props = {
+  post: TavernPost;
+  index: number;
+  /** Hide the cook row on the cook's own profile. */
+  showCook?: boolean;
+};
+
+/** One pinned dish on the Tavern board. */
+export function TavernCard({ post, index, showCook = true }: Props) {
+  const router = useRouter();
+  const [peeking, setPeeking] = useState(false);
+  const when = formatDistanceToNowStrict(new Date(post.sharedAt), { addSuffix: true });
+  const madeOf = post.items.map((i) => i.name).join(', ');
+  const kcal = post.totals.kcal > 0 ? `${formatNumber(post.totals.kcal)} kcal` : null;
+  const ratio = post.photo?.width && post.photo.height ? post.photo.width / post.photo.height : 4 / 3;
+
+  const openCook = () =>
+    router.push({ pathname: '/cook/[username]', params: { username: post.cook.username } });
+
+  return (
+    <View style={[styles.note, { transform: [{ rotate: TILTS[index % TILTS.length] }] }]}>
+      <View style={styles.pin} importantForAccessibility="no-hide-descendants">
+        <Sprite name="pin" scale={3} />
+      </View>
+
+      {post.photo ? (
+        <>
+          <Pressable
+            onPress={() => setPeeking(true)}
+            accessibilityRole="imagebutton"
+            accessibilityLabel={`Photo of ${post.name}. Opens it larger.`}>
+            <Image
+              source={photoSource(post.photo)}
+              style={[styles.photo, { aspectRatio: Math.min(Math.max(ratio, 0.9), 1.6) }]}
+              contentFit="cover"
+              transition={150}
+            />
+          </Pressable>
+          <PhotoPeek
+            visible={peeking}
+            onClose={() => setPeeking(false)}
+            source={photoSource(post.photo)}
+            width={post.photo.width}
+            height={post.photo.height}
+            title={post.name}
+            subtitle={`@${post.cook.username}${kcal ? ` · ${kcal}` : ''}`}
+          />
+        </>
+      ) : null}
+
+      <View style={styles.body}>
+        {showCook ? (
+          <View style={styles.cookRow}>
+            <Pressable
+              onPress={openCook}
+              hitSlop={6}
+              accessibilityRole="link"
+              accessibilityLabel={`Cook ${post.cook.username}${post.mine ? ', you' : ''}. Opens their profile.`}
+              style={({ pressed }) => [styles.cook, pressed && styles.pressed]}>
+              <CookBadge username={post.cook.username} size={28} />
+              <AppText variant="label" numberOfLines={1} style={styles.flexShrink}>
+                @{post.cook.username}
+                {post.mine ? ' (you)' : ''}
+              </AppText>
+            </Pressable>
+            <AppText variant="caption" color="textSecondary">
+              {when}
+            </AppText>
+          </View>
+        ) : (
+          <AppText variant="caption" color="textSecondary">
+            Pinned {when}
+          </AppText>
+        )}
+
+        <View style={styles.titleRow}>
+          <AppText variant="heading" numberOfLines={2} style={styles.flex}>
+            {post.name}
+          </AppText>
+          <QualityStar totals={post.totals} />
+        </View>
+
+        <AppText variant="caption" color="textSecondary" numberOfLines={2}>
+          {MEAL_TYPE_LABELS[post.mealType as MealType]}
+          {madeOf && madeOf !== post.name ? ` · ${madeOf}` : ''}
+        </AppText>
+
+        <View style={styles.macros}>
+          {kcal ? (
+            <AppText variant="label" tabular>
+              {kcal}
+            </AppText>
+          ) : null}
+          <MacroLine grams={post.totals} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  note: {
+    backgroundColor: BOARD.parchment,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: BOARD.edge,
+    paddingTop: spacing.md,
+    // Soft paper shadow
+    shadowColor: '#5A4320',
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  },
+  pin: {
+    position: 'absolute',
+    top: -9,
+    alignSelf: 'center',
+    zIndex: 1,
+  },
+  photo: {
+    width: 'auto',
+    marginHorizontal: spacing.md,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceMuted,
+  },
+  body: {
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  cookRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  cook: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexShrink: 1,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  macros: {
+    gap: spacing.xs,
+  },
+  flex: {
+    flex: 1,
+  },
+  flexShrink: {
+    flexShrink: 1,
+  },
+});

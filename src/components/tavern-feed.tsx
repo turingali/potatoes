@@ -1,0 +1,94 @@
+import type { ReactElement } from 'react';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+
+import { describeError } from '@/api/client';
+import { colors, spacing } from '@/constants/theme';
+import { useTavernFeed } from '@/lib/tavern';
+
+import { Skeleton } from './skeleton';
+import { StateMessage } from './state-message';
+import { BOARD, TavernCard } from './tavern-card';
+
+type Props = {
+  /** One cook's pins; the whole board when absent. */
+  username?: string;
+  header?: ReactElement;
+  empty: { title: string; description: string; action?: { label: string; onPress: () => void } };
+  paddingTop?: number;
+  paddingBottom?: number;
+};
+
+/** Pinned dishes on a cork board, loading more as you scroll. */
+export function TavernFeed({ username, header, empty, paddingTop = 0, paddingBottom = 0 }: Props) {
+  const feed = useTavernFeed(username);
+  const posts = feed.data?.pages.flatMap((p) => p.posts) ?? [];
+
+  return (
+    <FlatList
+      style={styles.board}
+      data={posts}
+      keyExtractor={(p) => p.id}
+      renderItem={({ item, index }) => <TavernCard post={item} index={index} showCook={!username} />}
+      ListHeaderComponent={header}
+      ListHeaderComponentStyle={styles.header}
+      ItemSeparatorComponent={() => <View style={styles.gap} />}
+      contentContainerStyle={[styles.content, { paddingTop, paddingBottom }]}
+      onEndReached={() => {
+        if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage();
+      }}
+      onEndReachedThreshold={0.6}
+      refreshControl={
+        <RefreshControl
+          refreshing={feed.isRefetching && !feed.isFetchingNextPage}
+          onRefresh={() => void feed.refetch()}
+          tintColor={colors.textSecondary}
+        />
+      }
+      ListEmptyComponent={
+        feed.isPending ? (
+          <View style={styles.loading}>
+            <Skeleton height={260} rounded={12} />
+            <Skeleton height={180} rounded={12} />
+          </View>
+        ) : feed.isError ? (
+          <StateMessage
+            title="Couldn't load the board"
+            description={describeError(feed.error)}
+            action={{ label: 'Try again', icon: 'refresh', onPress: () => void feed.refetch() }}
+          />
+        ) : (
+          <StateMessage
+            title={empty.title}
+            description={empty.description}
+            action={empty.action ? { ...empty.action, icon: 'add' } : undefined}
+          />
+        )
+      }
+      ListFooterComponent={
+        feed.isFetchingNextPage ? <ActivityIndicator style={styles.more} color={colors.textSecondary} /> : undefined
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  board: {
+    flex: 1,
+    backgroundColor: BOARD.cork,
+  },
+  content: {
+    paddingHorizontal: spacing.lg,
+  },
+  header: {
+    marginBottom: spacing.xl,
+  },
+  gap: {
+    height: spacing.xl,
+  },
+  loading: {
+    gap: spacing.xl,
+  },
+  more: {
+    marginTop: spacing.lg,
+  },
+});

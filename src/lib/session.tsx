@@ -46,6 +46,8 @@ type SessionContextValue = {
   signInWithProvider: (provider: BrowserProvider) => Promise<boolean>;
   /** Adds Strava / Chess.com as a way to sign in to the current account. */
   connectProvider: (provider: BrowserProvider) => Promise<boolean>;
+  /** After the server changed the user (e.g. a new cook name). */
+  setUser: (user: User) => Promise<void>;
   /** Local development only (server needs DEV_AUTH=1). */
   signInWithEmail: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -166,6 +168,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return true;
   }, []);
 
+  const setUser = useCallback(async (user: User) => {
+    await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+    setState({ status: 'signedIn', user });
+  }, []);
+
   const signInWithEmail = useCallback(
     async (email: string) => {
       const { token, user } = await signInDev({ email });
@@ -192,8 +199,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [clearLocal]);
 
   const value = useMemo(
-    () => ({ state, signInWithGoogle, signInWithProvider, connectProvider, signInWithEmail, signOut }),
-    [state, signInWithGoogle, signInWithProvider, connectProvider, signInWithEmail, signOut],
+    () => ({
+      state,
+      signInWithGoogle,
+      signInWithProvider,
+      connectProvider,
+      setUser,
+      signInWithEmail,
+      signOut,
+    }),
+    [state, signInWithGoogle, signInWithProvider, connectProvider, setUser, signInWithEmail, signOut],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;

@@ -19,4 +19,9 @@ export interface User {
   name: string | null;
   /** @nullable */
   pictureUrl: string | null;
+  /**
+     * Cook name shown in the Tavern; null until chosen
+     * @nullable
+     */
+  username: string | null;
 }

@@ -142,6 +142,31 @@ export const SPRITES = {
     ],
     palette: { o: '#4A3212', y: '#F6C93A', h: '#FFEC96', s: '#D69E2A', b: '#7A5320', t: '#3A2A10' },
   },
+  /** Push pin for notes on the Tavern board. */
+  pin: {
+    rows: ['..rrr..', '.rhrrr.', '.rrrrr.', '..rrr..', '...d...', '...d...', '...d...'],
+    palette: { r: '#C0392B', h: '#F5B7B1', d: '#6E6A63' },
+  },
+  /** Dish quality star; tinted per tier (silver, gold, purple). */
+  star: {
+    rows: ['...s...', '..shs..', 'sssssss', '.sssss.', '..sss..', '.ss.ss.', '.s...s.'],
+    palette: { s: '#E8B923', h: '#FFF1B8' },
+  },
+  /** Tavern sign: a mug of something foamy. */
+  mug: {
+    rows: [
+      '.wwwww...',
+      'wwwwwww..',
+      'ayyyyya..',
+      'ayhyyyaaa',
+      'ayhyyya.a',
+      'ayhyyya.a',
+      'ayyyyyaaa',
+      'ayyyyya..',
+      '.aaaaa...',
+    ],
+    palette: { w: '#FFF8E7', y: '#E8A33A', h: '#F6D27A', a: '#7A5320' },
+  },
   boss: {
     rows: [
       '..d....d..',

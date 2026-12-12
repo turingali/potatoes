@@ -30,7 +30,7 @@ func (q *Queries) CreateIdentity(ctx context.Context, arg CreateIdentityParams) 
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, name, picture_url)
 VALUES ($1, $2, $3)
-RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url
+RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username
 `
 
 type CreateUserParams struct {
@@ -51,6 +51,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.CreatedAt,
 		&i.Name,
 		&i.PictureUrl,
+		&i.Username,
 	)
 	return i, err
 }
@@ -83,7 +84,7 @@ UPDATE users SET
     name        = COALESCE(users.name, $2),
     picture_url = COALESCE(users.picture_url, $3)
 WHERE users.id = $4
-RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url
+RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username
 `
 
 type FillUserProfileParams struct {
@@ -111,12 +112,13 @@ func (q *Queries) FillUserProfile(ctx context.Context, arg FillUserProfileParams
 		&i.CreatedAt,
 		&i.Name,
 		&i.PictureUrl,
+		&i.Username,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url FROM users WHERE lower(email) = lower($1)
+SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username FROM users WHERE lower(email) = lower($1)
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -131,12 +133,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.CreatedAt,
 		&i.Name,
 		&i.PictureUrl,
+		&i.Username,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url FROM users WHERE id = $1
+SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -151,12 +154,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.CreatedAt,
 		&i.Name,
 		&i.PictureUrl,
+		&i.Username,
 	)
 	return i, err
 }
 
 const getUserByIdentity = `-- name: GetUserByIdentity :one
-SELECT u.id, u.email, u.password_hash, u.timezone, u.daily_kcal_goal, u.created_at, u.name, u.picture_url FROM users u
+SELECT u.id, u.email, u.password_hash, u.timezone, u.daily_kcal_goal, u.created_at, u.name, u.picture_url, u.username FROM users u
 JOIN user_identities i ON i.user_id = u.id
 WHERE i.provider = $1 AND i.subject = $2
 `
@@ -178,6 +182,28 @@ func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityPa
 		&i.CreatedAt,
 		&i.Name,
 		&i.PictureUrl,
+		&i.Username,
+	)
+	return i, err
+}
+
+const getUserByUsername = `-- name: GetUserByUsername :one
+SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username FROM users WHERE lower(username) = lower($1)
+`
+
+func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByUsername, username)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Timezone,
+		&i.DailyKcalGoal,
+		&i.CreatedAt,
+		&i.Name,
+		&i.PictureUrl,
+		&i.Username,
 	)
 	return i, err
 }
@@ -227,13 +253,39 @@ func (q *Queries) ListIdentities(ctx context.Context, userID uuid.UUID) ([]ListI
 	return items, nil
 }
 
+const setUsername = `-- name: SetUsername :one
+UPDATE users SET username = $1 WHERE id = $2 RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username
+`
+
+type SetUsernameParams struct {
+	Username *string   `json:"username"`
+	ID       uuid.UUID `json:"id"`
+}
+
+func (q *Queries) SetUsername(ctx context.Context, arg SetUsernameParams) (User, error) {
+	row := q.db.QueryRow(ctx, setUsername, arg.Username, arg.ID)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Timezone,
+		&i.DailyKcalGoal,
+		&i.CreatedAt,
+		&i.Name,
+		&i.PictureUrl,
+		&i.Username,
+	)
+	return i, err
+}
+
 const updateUserProfile = `-- name: UpdateUserProfile :one
 UPDATE users SET
     email       = COALESCE($1, email),
     name        = COALESCE($2, name),
     picture_url = COALESCE($3, picture_url)
 WHERE users.id = $4
-RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url
+RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username
 `
 
 type UpdateUserProfileParams struct {
@@ -261,6 +313,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.CreatedAt,
 		&i.Name,
 		&i.PictureUrl,
+		&i.Username,
 	)
 	return i, err
 }

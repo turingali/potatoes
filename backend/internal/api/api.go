@@ -119,6 +119,7 @@ func (s *Server) Register(api huma.API) {
 	s.registerOAuth(api)
 	s.registerMeals(api)
 	s.registerMealPhotos(api)
+	s.registerTavern(api)
 	s.registerSavedMeals(api)
 	s.registerSupplements(api)
 }

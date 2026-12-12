@@ -26,18 +26,21 @@ import type {
 
 import type {
   CatalogOutputBody,
+  CookProfile,
   CreateIntakeInputBody,
   DevSignInInputBody,
   ErrorModel,
   GoogleSignInInputBody,
   HealthOutputBody,
   IdentitiesOutputBody,
+  ListCookPostsParams,
   ListIntakesOutputBody,
   ListMealsOutputBody,
   ListMealsParams,
   ListSavedMealsOutputBody,
   ListSupplementIntakesParams,
   ListSupplementsOutputBody,
+  ListTavernParams,
   Meal,
   MealInput,
   OAuthFinishInputBody,
@@ -48,10 +51,13 @@ import type {
   SavedMeal,
   SavedMealInput,
   SetMealPhotoBody,
+  SetUsernameInputBody,
+  ShareMealInputBody,
   SignInOutputBody,
   Supplement,
   SupplementInput,
   SupplementIntake,
+  TavernPage,
   User
 } from './model';
 
@@ -600,6 +606,223 @@ export function useGetAuthProviders<TData = Awaited<ReturnType<typeof getAuthPro
 
 
 
+export const getGetCookUrl = (username: string,) => {
+
+
+
+
+  return `/cooks/${username}`
+}
+
+/**
+ * @summary A cook's profile
+ */
+export const getCook = async (username: string, options?: Parameters<typeof customFetch>[1]): Promise<CookProfile> => {
+
+  return customFetch<CookProfile>(getGetCookUrl(username),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCookQueryKey = (username: string,) => {
+    return [
+    `/cooks/${username}`
+    ] as const;
+    }
+
+
+export const getGetCookQueryOptions = <TData = Awaited<ReturnType<typeof getCook>>, TError = ErrorModel>(username: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCook>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCookQueryKey(username);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCook>>> = ({ signal }) => getCook(username, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: username !== null && username !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCook>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCookQueryResult = NonNullable<Awaited<ReturnType<typeof getCook>>>
+export type GetCookQueryError = ErrorModel
+
+
+/** @summary A cook's profile */
+export function useGetCook<TData = Awaited<ReturnType<typeof getCook>>, TError = ErrorModel>(
+ username: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCook>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCook>>,
+          TError,
+          Awaited<ReturnType<typeof getCook>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary A cook's profile */
+export function useGetCook<TData = Awaited<ReturnType<typeof getCook>>, TError = ErrorModel>(
+ username: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCook>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCook>>,
+          TError,
+          Awaited<ReturnType<typeof getCook>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary A cook's profile */
+export function useGetCook<TData = Awaited<ReturnType<typeof getCook>>, TError = ErrorModel>(
+ username: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCook>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary A cook's profile */
+export function useGetCook<TData = Awaited<ReturnType<typeof getCook>>, TError = ErrorModel>(
+ username: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCook>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCookQueryOptions(username,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListCookPostsUrl = (username: string,
+    params?: ListCookPostsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/cooks/${username}/posts?${stringifiedParams}` : `/cooks/${username}/posts`
+}
+
+/**
+ * @summary A cook's pinned meals, newest first
+ */
+export const listCookPosts = async (username: string,
+    params?: ListCookPostsParams, options?: Parameters<typeof customFetch>[1]): Promise<TavernPage> => {
+
+  return customFetch<TavernPage>(getListCookPostsUrl(username,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCookPostsQueryKey = (username: string,
+    params?: ListCookPostsParams,) => {
+    return [
+    `/cooks/${username}/posts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListCookPostsQueryOptions = <TData = Awaited<ReturnType<typeof listCookPosts>>, TError = ErrorModel>(username: string,
+    params?: ListCookPostsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCookPosts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCookPostsQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCookPosts>>> = ({ signal }) => listCookPosts(username,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: username !== null && username !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCookPosts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCookPostsQueryResult = NonNullable<Awaited<ReturnType<typeof listCookPosts>>>
+export type ListCookPostsQueryError = ErrorModel
+
+
+/** @summary A cook's pinned meals, newest first */
+export function useListCookPosts<TData = Awaited<ReturnType<typeof listCookPosts>>, TError = ErrorModel>(
+ username: string,
+    params: undefined |  ListCookPostsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCookPosts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCookPosts>>,
+          TError,
+          Awaited<ReturnType<typeof listCookPosts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary A cook's pinned meals, newest first */
+export function useListCookPosts<TData = Awaited<ReturnType<typeof listCookPosts>>, TError = ErrorModel>(
+ username: string,
+    params?: ListCookPostsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCookPosts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCookPosts>>,
+          TError,
+          Awaited<ReturnType<typeof listCookPosts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary A cook's pinned meals, newest first */
+export function useListCookPosts<TData = Awaited<ReturnType<typeof listCookPosts>>, TError = ErrorModel>(
+ username: string,
+    params?: ListCookPostsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCookPosts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary A cook's pinned meals, newest first */
+export function useListCookPosts<TData = Awaited<ReturnType<typeof listCookPosts>>, TError = ErrorModel>(
+ username: string,
+    params?: ListCookPostsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCookPosts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCookPostsQueryOptions(username,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getHealthUrl = () => {
 
 
@@ -1046,6 +1269,78 @@ export const useStartConnectIdentity = <TError = ErrorModel,
         TContext
       > => {
       return useMutation(getStartConnectIdentityMutationOptions(options), queryClient);
+    }
+
+export const getSetUsernameUrl = () => {
+
+
+
+
+  return `/me/username`
+}
+
+/**
+ * @summary Choose or change your cook name
+ */
+export const setUsername = async (setUsernameInputBody: NonReadonly<SetUsernameInputBody>, options?: Parameters<typeof customFetch>[1]): Promise<User> => {
+
+  return customFetch<User>(getSetUsernameUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setUsernameInputBody)
+  }
+);}
+
+
+
+
+
+export const getSetUsernameMutationKey = () => ['setUsername'] as const;
+
+export const getSetUsernameMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setUsername>>, TError,SetUsernameMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setUsername>>, TError,SetUsernameMutationVariables, TContext> => {
+
+const mutationKey = getSetUsernameMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setUsername>>, SetUsernameMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  setUsername(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetUsernameMutationResult = NonNullable<Awaited<ReturnType<typeof setUsername>>>
+    export type SetUsernameMutationBody = NonReadonly<SetUsernameInputBody>
+    export type SetUsernameMutationError = ErrorModel
+    export type SetUsernameMutationVariables = {data: NonReadonly<SetUsernameInputBody>}
+
+    /** @summary Choose or change your cook name */
+export const useSetUsername = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setUsername>>, TError,SetUsernameMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setUsername>>,
+        TError,
+        SetUsernameMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetUsernameMutationOptions(options), queryClient);
     }
 
 export const getListMealsUrl = (params: ListMealsParams,) => {
@@ -1647,6 +1942,79 @@ export const useSetMealPhoto = <TError = ErrorModel,
         TContext
       > => {
       return useMutation(getSetMealPhotoMutationOptions(options), queryClient);
+    }
+
+export const getShareMealUrl = (id: string,) => {
+
+
+
+
+  return `/meals/${id}/share`
+}
+
+/**
+ * @summary Pin a meal to the Tavern, or make it private again
+ */
+export const shareMeal = async (id: string,
+    shareMealInputBody: NonReadonly<ShareMealInputBody>, options?: Parameters<typeof customFetch>[1]): Promise<Meal> => {
+
+  return customFetch<Meal>(getShareMealUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(shareMealInputBody)
+  }
+);}
+
+
+
+
+
+export const getShareMealMutationKey = () => ['shareMeal'] as const;
+
+export const getShareMealMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareMeal>>, TError,ShareMealMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof shareMeal>>, TError,ShareMealMutationVariables, TContext> => {
+
+const mutationKey = getShareMealMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof shareMeal>>, ShareMealMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  shareMeal(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ShareMealMutationResult = NonNullable<Awaited<ReturnType<typeof shareMeal>>>
+    export type ShareMealMutationBody = NonReadonly<ShareMealInputBody>
+    export type ShareMealMutationError = ErrorModel
+    export type ShareMealMutationVariables = {id: string;data: NonReadonly<ShareMealInputBody>}
+
+    /** @summary Pin a meal to the Tavern, or make it private again */
+export const useShareMeal = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareMeal>>, TError,ShareMealMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof shareMeal>>,
+        TError,
+        ShareMealMutationVariables,
+        TContext
+      > => {
+      return useMutation(getShareMealMutationOptions(options), queryClient);
     }
 
 export const getListSavedMealsUrl = () => {
@@ -2851,3 +3219,105 @@ export const useUpdateSupplement = <TError = ErrorModel,
       > => {
       return useMutation(getUpdateSupplementMutationOptions(options), queryClient);
     }
+
+export const getListTavernUrl = (params?: ListTavernParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/tavern?${stringifiedParams}` : `/tavern`
+}
+
+/**
+ * @summary Everyone's pinned meals, newest first
+ */
+export const listTavern = async (params?: ListTavernParams, options?: Parameters<typeof customFetch>[1]): Promise<TavernPage> => {
+
+  return customFetch<TavernPage>(getListTavernUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTavernQueryKey = (params?: ListTavernParams,) => {
+    return [
+    `/tavern`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListTavernQueryOptions = <TData = Awaited<ReturnType<typeof listTavern>>, TError = ErrorModel>(params?: ListTavernParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTavern>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTavernQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTavern>>> = ({ signal }) => listTavern(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTavern>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTavernQueryResult = NonNullable<Awaited<ReturnType<typeof listTavern>>>
+export type ListTavernQueryError = ErrorModel
+
+
+/** @summary Everyone's pinned meals, newest first */
+export function useListTavern<TData = Awaited<ReturnType<typeof listTavern>>, TError = ErrorModel>(
+ params: undefined |  ListTavernParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTavern>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTavern>>,
+          TError,
+          Awaited<ReturnType<typeof listTavern>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Everyone's pinned meals, newest first */
+export function useListTavern<TData = Awaited<ReturnType<typeof listTavern>>, TError = ErrorModel>(
+ params?: ListTavernParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTavern>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTavern>>,
+          TError,
+          Awaited<ReturnType<typeof listTavern>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Everyone's pinned meals, newest first */
+export function useListTavern<TData = Awaited<ReturnType<typeof listTavern>>, TError = ErrorModel>(
+ params?: ListTavernParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTavern>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Everyone's pinned meals, newest first */
+export function useListTavern<TData = Awaited<ReturnType<typeof listTavern>>, TError = ErrorModel>(
+ params?: ListTavernParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTavern>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListTavernQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}

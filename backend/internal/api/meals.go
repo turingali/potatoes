@@ -18,16 +18,17 @@ const maxListRange = 62 * 24 * time.Hour
 
 // Meal is a logged meal: a name, when it was eaten, and the items in it.
 type Meal struct {
-	ID        uuid.UUID `json:"id"`
-	EatenAt   time.Time `json:"eatenAt"`
-	MealType  string    `json:"mealType" enum:"breakfast,lunch,dinner,snack"`
-	Name      string    `json:"name"`
-	Note      *string   `json:"note" nullable:"true"`
-	Items     []Item    `json:"items"`
-	Totals    Totals    `json:"totals"`
-	Photo     *Photo    `json:"photo,omitempty" doc:"Absent when the meal has no photo"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	ID        uuid.UUID  `json:"id"`
+	EatenAt   time.Time  `json:"eatenAt"`
+	MealType  string     `json:"mealType" enum:"breakfast,lunch,dinner,snack"`
+	Name      string     `json:"name"`
+	Note      *string    `json:"note" nullable:"true"`
+	Items     []Item     `json:"items"`
+	Totals    Totals     `json:"totals"`
+	Photo     *Photo     `json:"photo,omitempty" doc:"Absent when the meal has no photo"`
+	SharedAt  *time.Time `json:"sharedAt" nullable:"true" doc:"When it was pinned to the Tavern; null if private"`
+	CreatedAt time.Time  `json:"createdAt"`
+	UpdatedAt time.Time  `json:"updatedAt"`
 }
 
 // MealInput is the body for creating or replacing a meal, including all its items.
@@ -303,6 +304,7 @@ func toMeal(r dbgen.Meal, items []Item) Meal {
 		Note:      r.Note,
 		Items:     items,
 		Totals:    totalsOf(items),
+		SharedAt:  timePtr(r.SharedAt),
 		CreatedAt: r.CreatedAt.UTC(),
 		UpdatedAt: r.UpdatedAt.UTC(),
 	}

@@ -13,6 +13,9 @@ export default function TabsLayout() {
           <TabTrigger name="index" href="/" asChild>
             <TabButton icon="meal" label="Today" />
           </TabTrigger>
+          <TabTrigger name="tavern" href="/tavern" asChild>
+            <TabButton icon="tavern" label="Tavern" />
+          </TabTrigger>
           <TabTrigger name="saved" href="/saved" asChild>
             <TabButton icon="bookmark" label="Saved" />
           </TabTrigger>

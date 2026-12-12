@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
@@ -12,6 +13,7 @@ import {
 import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
+import { CookBadge } from '@/components/cook-badge';
 import { SheetFrame } from '@/components/sheet-frame';
 import { Skeleton } from '@/components/skeleton';
 import { colors, radius, spacing } from '@/constants/theme';
@@ -24,6 +26,7 @@ const PROVIDERS: Provider[] = ['google', 'strava', 'chesscom'];
 export default function AccountScreen() {
   const { state, signOut, connectProvider } = useSession();
   const queryClient = useQueryClient();
+  const router = useRouter();
   const identities = useListIdentities();
   const available = useGetAuthProviders({ query: { staleTime: 5 * 60 * 1000 } }).data;
   const [busy, setBusy] = useState<Provider | 'signOut' | null>(null);
@@ -86,6 +89,27 @@ export default function AccountScreen() {
               {user.email}
             </AppText>
           ) : null}
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <AppText variant="label" color="textSecondary" accessibilityRole="header">
+          Tavern
+        </AppText>
+        <View style={[styles.list, styles.row]}>
+          {user.username ? <CookBadge username={user.username} size={32} /> : null}
+          <View style={styles.who}>
+            <AppText variant="body">{user.username ? `@${user.username}` : 'No cook name yet'}</AppText>
+            <AppText variant="caption" color="textSecondary">
+              Your public name in the Tavern
+            </AppText>
+          </View>
+          <Button
+            label={user.username ? 'Change' : 'Choose'}
+            variant="secondary"
+            compact
+            onPress={() => router.push('/cook-name')}
+          />
         </View>
       </View>
 

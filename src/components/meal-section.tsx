@@ -19,6 +19,7 @@ import { AppText } from './app-text';
 import { Icon } from './icon';
 import { photoSource } from './meal-photo';
 import { PhotoPeek } from './photo-peek';
+import { Sprite } from './pixel';
 
 type Props = {
   mealType: MealType;
@@ -115,9 +116,16 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
           ) : null}
         </View>
         <View style={styles.rowText}>
-          <AppText variant="body" numberOfLines={1}>
-            {meal.name}
-          </AppText>
+          <View style={styles.nameRow}>
+            <AppText variant="body" numberOfLines={1} style={styles.flexShrink}>
+              {meal.name}
+            </AppText>
+            {meal.sharedAt ? (
+              <View accessible accessibilityLabel="Pinned to the Tavern">
+                <Sprite name="pin" scale={2} />
+              </View>
+            ) : null}
+          </View>
           <AppText variant="caption" color="textSecondary" numberOfLines={1}>
             {detail} · {time}
           </AppText>
@@ -192,6 +200,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  flexShrink: {
+    flexShrink: 1,
   },
   rowText: {
     flex: 1,

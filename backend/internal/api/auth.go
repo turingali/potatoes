@@ -168,11 +168,12 @@ type User struct {
 	ID         uuid.UUID `json:"id"`
 	Email      *string   `json:"email" doc:"Null for accounts made with Strava, which doesn't share emails"`
 	Name       *string   `json:"name"`
+	Username   *string   `json:"username" doc:"Cook name shown in the Tavern; null until chosen"`
 	PictureURL *string   `json:"pictureUrl"`
 }
 
 func toUser(u dbgen.User) User {
-	return User{ID: u.ID, Email: u.Email, Name: u.Name, PictureURL: u.PictureUrl}
+	return User{ID: u.ID, Email: u.Email, Name: u.Name, Username: u.Username, PictureURL: u.PictureUrl}
 }
 
 type SignInOutput struct {

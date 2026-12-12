@@ -12,6 +12,7 @@ import {
   useCreateSavedMeal,
   useDeleteMeal,
   useDeleteSavedMeal,
+  shareMeal,
   useListSavedMeals,
   useUpdateMeal,
   useUpdateSavedMeal,
@@ -33,7 +34,8 @@ import {
 import { defaultEatenAt, formatNumber, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
 import { startPhotoUpload } from '@/lib/photo-uploads';
 import { removeMealPhoto, type PhotoDraft } from '@/lib/photos';
-import { MEALS_LIST_KEY, SAVED_MEALS_LIST_KEY } from '@/lib/query-client';
+import { COOKS_KEY, MEALS_LIST_KEY, SAVED_MEALS_LIST_KEY, TAVERN_KEY } from '@/lib/query-client';
+import { useSession } from '@/lib/session';
 
 import { AppText } from './app-text';
 import { Button } from './button';
@@ -85,6 +87,21 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
   const savedPhoto = isLog ? mode.meal?.photo : undefined;
   const [photo, setPhoto] = useState<PhotoDraft>(savedPhoto ? { kind: 'saved', photo: savedPhoto } : null);
   const [photoSaving, setPhotoSaving] = useState(false);
+  const { state: session } = useSession();
+  const cookName = session.status === 'signedIn' ? session.user.username : null;
+  const wasPinned = isLog && !!mode.meal?.sharedAt;
+  const [pinned, setPinned] = useState(wasPinned);
+
+  const togglePin = (on: boolean) => {
+    if (on && !cookName) {
+      Alert.alert('Pick a cook name first', 'It’s how you appear in the Tavern. Your real name and email stay private.', [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Choose cook name', onPress: () => router.push('/cook-name') },
+      ]);
+      return;
+    }
+    setPinned(on);
+  };
 
   const createMeal = useCreateMeal();
   const updateMeal = useUpdateMeal();
@@ -174,8 +191,19 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
             setPhotoSaving(false);
           }
         }
+        if (pinned !== wasPinned || (pinned && !mode.meal)) {
+          try {
+            saved = await shareMeal(saved.id, { shared: pinned });
+          } catch (e) {
+            Alert.alert('Meal saved', `It couldn’t be ${pinned ? 'pinned to' : 'taken off'} the Tavern: ${describeError(e)}`);
+          }
+        }
         queryClient.setQueryData(getGetMealQueryKey(saved.id), saved);
         queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });
+        if (pinned || wasPinned) {
+          queryClient.invalidateQueries({ queryKey: TAVERN_KEY });
+          queryClient.invalidateQueries({ queryKey: COOKS_KEY });
+        }
 
         if (addToSaved) {
           try {
@@ -227,6 +255,10 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
                 await deleteMeal.mutateAsync({ id: editing.id });
                 queryClient.removeQueries({ queryKey: getGetMealQueryKey(editing.id) });
                 queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });
+                if (wasPinned) {
+                  queryClient.invalidateQueries({ queryKey: TAVERN_KEY });
+                  queryClient.invalidateQueries({ queryKey: COOKS_KEY });
+                }
               }
               router.back();
             } catch {
@@ -377,6 +409,27 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
           </AppText>
         ) : null}
       </View>
+
+      {isLog ? (
+        <View style={styles.switchRow}>
+          <View style={styles.flex}>
+            <AppText variant="label">Pin to the Tavern</AppText>
+            <AppText variant="caption" color="textSecondary">
+              {pinned
+                ? `Everyone in the Tavern sees this dish${cookName ? ` from @${cookName}` : ''}, with its photo.`
+                : 'Off: only you can see this meal.'}
+            </AppText>
+          </View>
+          <Switch
+            value={pinned}
+            onValueChange={togglePin}
+            accessibilityLabel="Pin to the Tavern"
+            trackColor={{ true: colors.accent, false: colors.border }}
+            thumbColor={colors.surface}
+            ios_backgroundColor={colors.border}
+          />
+        </View>
+      ) : null}
 
       {isLog && !pickedSaved ? (
         <View style={styles.switchRow}>

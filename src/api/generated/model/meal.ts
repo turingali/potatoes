@@ -23,6 +23,11 @@ export interface Meal {
   note: string | null;
   /** Absent when the meal has no photo */
   photo?: Photo;
+  /**
+     * When it was pinned to the Tavern; null if private
+     * @nullable
+     */
+  sharedAt: string | null;
   totals: Totals;
   updatedAt: string;
 }
