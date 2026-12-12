@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Meal } from '@/api/generated/model';
 import { colors, radius, spacing } from '@/constants/theme';
@@ -12,10 +13,12 @@ import {
   sumNutrition,
   type MealType,
 } from '@/lib/meals';
+import { usePendingPhoto } from '@/lib/photo-uploads';
 
 import { AppText } from './app-text';
 import { Icon } from './icon';
 import { photoSource } from './meal-photo';
+import { PhotoPeek } from './photo-peek';
 
 type Props = {
   mealType: MealType;
@@ -61,33 +64,80 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
       : meal.items.map((i) => i.name).join(', ');
   const kcal = hasAnyKcal(meal) ? `${formatNumber(meal.totals.kcal)} kcal` : '—';
 
+  // A photo still uploading shows from the phone until the server has it.
+  const pending = usePendingPhoto(meal.id);
+  const photo = pending
+    ? { source: { uri: pending.photo.uri }, width: pending.photo.width, height: pending.photo.height }
+    : meal.photo
+      ? { source: photoSource(meal.photo), width: meal.photo.width, height: meal.photo.height }
+      : null;
+
+  // Hold to peek at the photo. Letting go closes it — unless the finger lifted right as it
+  // opened (Android hands the touch to the popup), in which case a tap closes it.
+  const [peeking, setPeeking] = useState(false);
+  const peekOpenedAt = useRef(0);
+
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${meal.name}, ${detail}, ${time}, ${hasAnyKcal(meal) ? kcal : 'no calories'}`}
-      accessibilityHint="Opens the meal to edit"
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
-      {divider ? <View style={styles.divider} /> : null}
-      <View style={styles.thumb}>
-        {meal.photo ? (
-          <Image source={photoSource(meal.photo)} style={styles.thumbImage} contentFit="cover" transition={150} />
-        ) : (
-          <Icon name="meal" size={22} color="textTertiary" />
-        )}
-      </View>
-      <View style={styles.rowText}>
-        <AppText variant="body" numberOfLines={1}>
-          {meal.name}
+    <>
+      <Pressable
+        onPress={onPress}
+        onLongPress={
+          photo
+            ? () => {
+                peekOpenedAt.current = Date.now();
+                setPeeking(true);
+              }
+            : undefined
+        }
+        delayLongPress={300}
+        onPressOut={() => {
+          if (peeking && Date.now() - peekOpenedAt.current > 250) setPeeking(false);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={`${meal.name}, ${detail}, ${time}, ${hasAnyKcal(meal) ? kcal : 'no calories'}`}
+        accessibilityHint={photo ? 'Opens the meal to edit. Hold to see the photo.' : 'Opens the meal to edit'}
+        accessibilityActions={photo ? [{ name: 'longpress', label: 'See photo' }] : undefined}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'longpress') setPeeking(true);
+        }}
+        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+        {divider ? <View style={styles.divider} /> : null}
+        <View style={styles.thumb}>
+          {photo ? (
+            <Image source={photo.source} style={styles.thumbImage} contentFit="cover" transition={150} />
+          ) : (
+            <Icon name="meal" size={22} color="textTertiary" />
+          )}
+          {pending ? (
+            <View style={styles.uploading} accessibilityLabel="Photo uploading">
+              <ActivityIndicator size="small" color={colors.onAccent} />
+            </View>
+          ) : null}
+        </View>
+        <View style={styles.rowText}>
+          <AppText variant="body" numberOfLines={1}>
+            {meal.name}
+          </AppText>
+          <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+            {detail} · {time}
+          </AppText>
+        </View>
+        <AppText variant="label" color={hasAnyKcal(meal) ? 'text' : 'textTertiary'} tabular>
+          {kcal}
         </AppText>
-        <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-          {detail} · {time}
-        </AppText>
-      </View>
-      <AppText variant="label" color={hasAnyKcal(meal) ? 'text' : 'textTertiary'} tabular>
-        {kcal}
-      </AppText>
-    </Pressable>
+      </Pressable>
+      {photo ? (
+        <PhotoPeek
+          visible={peeking}
+          onClose={() => setPeeking(false)}
+          source={photo.source}
+          width={photo.width}
+          height={photo.height}
+          title={meal.name}
+          subtitle={`${detail} · ${time} · ${kcal}`}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -136,6 +186,12 @@ const styles = StyleSheet.create({
   thumbImage: {
     width: '100%',
     height: '100%',
+  },
+  uploading: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.35)',
   },
   rowText: {
     flex: 1,

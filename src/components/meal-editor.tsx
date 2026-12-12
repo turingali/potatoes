@@ -31,7 +31,8 @@ import {
   type MealFormValues,
 } from '@/lib/meal-form';
 import { defaultEatenAt, formatNumber, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
-import { removeMealPhoto, uploadMealPhoto, type PhotoDraft } from '@/lib/photos';
+import { startPhotoUpload } from '@/lib/photo-uploads';
+import { removeMealPhoto, type PhotoDraft } from '@/lib/photos';
 import { MEALS_LIST_KEY, SAVED_MEALS_LIST_KEY } from '@/lib/query-client';
 
 import { AppText } from './app-text';
@@ -159,19 +160,16 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
           ? await updateMeal.mutateAsync({ id: mode.meal.id, data })
           : await createMeal.mutateAsync({ data });
 
-        // The meal is saved either way; a photo problem shouldn't lose it.
-        if (photo?.kind === 'picked' || (!photo && savedPhoto)) {
+        // A new photo uploads after the sheet closes; Today shows it right away from the phone.
+        if (photo?.kind === 'picked') {
+          startPhotoUpload(saved.id, saved.name, photo.picked);
+        } else if (!photo && savedPhoto) {
+          // Removing is quick (no file to send); the meal is saved either way.
           setPhotoSaving(true);
           try {
-            saved =
-              photo?.kind === 'picked'
-                ? await uploadMealPhoto(saved.id, photo.picked)
-                : await removeMealPhoto(saved.id);
+            saved = await removeMealPhoto(saved.id);
           } catch (e) {
-            Alert.alert(
-              'Meal saved',
-              `The photo couldn’t be ${photo ? 'uploaded' : 'removed'}: ${describeError(e)} Open the meal to try again.`,
-            );
+            Alert.alert('Meal saved', `The photo couldn’t be removed: ${describeError(e)} Open the meal to try again.`);
           } finally {
             setPhotoSaving(false);
           }

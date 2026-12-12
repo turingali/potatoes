@@ -102,7 +102,12 @@ func processPhoto(data []byte) (out []byte, width, height int, err error) {
 		w, h = max(1, w*photoMaxEdge/long), max(1, h*photoMaxEdge/long)
 	}
 	scaled := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.CatmullRom.Scale(scaled, scaled.Bounds(), src, b, draw.Src, nil)
+	if w == b.Dx() && h == b.Dy() {
+		// Already small enough (the app shrinks before upload): a plain copy, no resampling.
+		draw.Draw(scaled, scaled.Bounds(), src, b.Min, draw.Src)
+	} else {
+		draw.CatmullRom.Scale(scaled, scaled.Bounds(), src, b, draw.Src, nil)
+	}
 	upright := orient(scaled, exifOrientation(data)) // after scaling: fewer pixels to move
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, upright, &jpeg.Options{Quality: photoQuality}); err != nil {

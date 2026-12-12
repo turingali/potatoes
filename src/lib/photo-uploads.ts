@@ -1,0 +1,52 @@
+import { useSyncExternalStore } from 'react';
+import { Alert } from 'react-native';
+
+import { describeError } from '@/api/client';
+import { getGetMealQueryKey } from '@/api/generated/endpoints';
+import { MEALS_LIST_KEY, queryClient } from '@/lib/query-client';
+import { uploadMealPhoto, type PickedPhoto } from '@/lib/photos';
+
+/**
+ * Photo uploads that run after the meal sheet has closed, so saving feels instant.
+ * While one is in flight, the meal shows the local photo (see usePendingPhoto).
+ */
+export type PendingPhoto = { mealId: string; photo: PickedPhoto };
+
+let pending: ReadonlyMap<string, PendingPhoto> = new Map();
+const listeners = new Set<() => void>();
+
+function update(fn: (next: Map<string, PendingPhoto>) => void) {
+  const next = new Map(pending);
+  fn(next);
+  pending = next;
+  listeners.forEach((l) => l());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** The photo still uploading for this meal, if any. */
+export function usePendingPhoto(mealId: string): PendingPhoto | undefined {
+  return useSyncExternalStore(subscribe, () => pending.get(mealId));
+}
+
+export function startPhotoUpload(mealId: string, mealName: string, photo: PickedPhoto) {
+  update((m) => m.set(mealId, { mealId, photo }));
+  void (async () => {
+    try {
+      const meal = await uploadMealPhoto(mealId, photo);
+      queryClient.setQueryData(getGetMealQueryKey(mealId), meal);
+      // Keep showing the local copy until the list has the uploaded one, so it never flickers.
+      await queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });
+      update((m) => m.delete(mealId));
+    } catch (e) {
+      update((m) => m.delete(mealId));
+      Alert.alert(`Photo for “${mealName}” didn’t upload`, describeError(e), [
+        { text: 'Skip photo', style: 'cancel' },
+        { text: 'Try again', onPress: () => startPhotoUpload(mealId, mealName, photo) },
+      ]);
+    }
+  })();
+}
