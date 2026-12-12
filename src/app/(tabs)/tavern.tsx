@@ -5,9 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/app-text';
 import { PixelFrame, PixelText, Sprite } from '@/components/pixel';
 import { useTabBarSpace } from '@/components/tab-bar';
-import { BOARD } from '@/components/tavern-card';
 import { TavernFeed } from '@/components/tavern-feed';
-import { spacing } from '@/constants/theme';
+import { colors, spacing } from '@/constants/theme';
 import { mealTypeForTime, toDayParam } from '@/lib/meals';
 
 export default function TavernScreen() {
@@ -60,7 +59,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     padding: spacing.md,
-    backgroundColor: BOARD.parchment,
+    backgroundColor: colors.surface,
   },
   signText: {
     flex: 1,

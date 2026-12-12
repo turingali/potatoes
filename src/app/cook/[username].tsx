@@ -10,9 +10,8 @@ import { Button } from '@/components/button';
 import { CookBadge } from '@/components/cook-badge';
 import { PixelText } from '@/components/pixel';
 import { Skeleton } from '@/components/skeleton';
-import { BOARD } from '@/components/tavern-card';
 import { TavernFeed } from '@/components/tavern-feed';
-import { spacing } from '@/constants/theme';
+import { colors, spacing } from '@/constants/theme';
 
 /** A cook's character card and the dishes they've pinned. */
 export default function CookScreen() {
@@ -71,9 +70,9 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     padding: spacing.lg,
     borderRadius: 12,
-    backgroundColor: BOARD.parchment,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: BOARD.edge,
+    borderColor: colors.border,
   },
   text: {
     flex: 1,

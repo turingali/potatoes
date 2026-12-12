@@ -16,8 +16,7 @@ import { PhotoPeek } from './photo-peek';
 import { Sprite } from './pixel';
 import { QualityStar } from './quality-star';
 
-// Notice-board look: parchment notes, each pinned at a slightly different angle.
-export const BOARD = { parchment: '#FFFBF1', edge: '#DCCBA8' };
+// Notes pinned to the board, each at a slightly different angle.
 const TILTS = ['-0.6deg', '0.4deg', '-0.2deg', '0.7deg'];
 
 type Props = {
@@ -122,10 +121,10 @@ export function TavernCard({ post, index, showCook = true }: Props) {
 
 const styles = StyleSheet.create({
   note: {
-    backgroundColor: BOARD.parchment,
+    backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: BOARD.edge,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
     paddingTop: spacing.md,
     // Soft paper shadow
     shadowColor: '#5A4320',
