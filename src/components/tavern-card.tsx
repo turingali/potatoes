@@ -17,7 +17,7 @@ import { Sprite } from './pixel';
 import { QualityStar } from './quality-star';
 
 // Notice-board look: parchment notes, each pinned at a slightly different angle.
-export const BOARD = { cork: '#E9DCC3', parchment: '#FFFBF1', edge: '#DCCBA8' };
+export const BOARD = { parchment: '#FFFBF1', edge: '#DCCBA8' };
 const TILTS = ['-0.6deg', '0.4deg', '-0.2deg', '0.7deg'];
 
 type Props = {

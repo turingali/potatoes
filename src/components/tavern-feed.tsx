@@ -7,7 +7,7 @@ import { useTavernFeed } from '@/lib/tavern';
 
 import { Skeleton } from './skeleton';
 import { StateMessage } from './state-message';
-import { BOARD, TavernCard } from './tavern-card';
+import { TavernCard } from './tavern-card';
 
 type Props = {
   /** One cook's pins; the whole board when absent. */
@@ -18,7 +18,7 @@ type Props = {
   paddingBottom?: number;
 };
 
-/** Pinned dishes on a cork board, loading more as you scroll. */
+/** Pinned dishes, loading more as you scroll. */
 export function TavernFeed({ username, header, empty, paddingTop = 0, paddingBottom = 0 }: Props) {
   const feed = useTavernFeed(username);
   const posts = feed.data?.pages.flatMap((p) => p.posts) ?? [];
@@ -74,7 +74,7 @@ export function TavernFeed({ username, header, empty, paddingTop = 0, paddingBot
 const styles = StyleSheet.create({
   board: {
     flex: 1,
-    backgroundColor: BOARD.cork,
+    backgroundColor: colors.background,
   },
   content: {
     paddingHorizontal: spacing.lg,
