@@ -3,22 +3,17 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
-import { Button } from '@/components/button';
-import { CookBadge } from '@/components/cook-badge';
 import { PixelFrame, PixelText, Sprite } from '@/components/pixel';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { BOARD } from '@/components/tavern-card';
 import { TavernFeed } from '@/components/tavern-feed';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { mealTypeForTime, toDayParam } from '@/lib/meals';
-import { useSession } from '@/lib/session';
 
 export default function TavernScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
-  const { state } = useSession();
-  const username = state.status === 'signedIn' ? state.user.username : null;
 
   const logMeal = () =>
     router.push({
@@ -39,23 +34,6 @@ export default function TavernScreen() {
           </AppText>
         </View>
       </PixelFrame>
-
-      {username ? (
-        <View style={styles.you}>
-          <CookBadge username={username} size={24} />
-          <AppText variant="caption" color="textSecondary" style={styles.flex}>
-            You’re <AppText variant="caption">@{username}</AppText>. Pin a dish from its meal sheet.
-          </AppText>
-        </View>
-      ) : (
-        <View style={styles.prompt}>
-          <AppText variant="label">Pick a cook name to pin dishes</AppText>
-          <AppText variant="caption" color="textSecondary">
-            It’s how you appear here. Your real name, email and photo stay private.
-          </AppText>
-          <Button label="Choose cook name" compact onPress={() => router.push('/cook-name')} />
-        </View>
-      )}
     </View>
   );
 
@@ -87,23 +65,5 @@ const styles = StyleSheet.create({
   signText: {
     flex: 1,
     gap: spacing.xs,
-  },
-  you: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  prompt: {
-    gap: spacing.sm,
-    padding: spacing.lg,
-    borderRadius: 12,
-    backgroundColor: BOARD.parchment,
-    borderWidth: 1,
-    borderColor: BOARD.edge,
-    alignItems: 'flex-start',
-  },
-  flex: {
-    flex: 1,
-    color: colors.textSecondary,
   },
 });

@@ -28,8 +28,12 @@ func TestTavern(t *testing.T) {
 				t.Errorf("%q: %d, want 422", bad, s)
 			}
 		}
-		if s, _ := alice.do("PUT", "/meals/"+mealID+"/share", map[string]bool{"shared": true}); s != 409 {
-			t.Errorf("pin without a cook name: %d, want 409", s)
+		if _, me := alice.do("GET", "/me", nil); me["username"] != "alice" {
+			t.Errorf("starting cook name = %v, want alice (from the email)", me["username"])
+		}
+		twin := &client{t: t, srv: srv}
+		if u := twin.signIn("google:alice2:Alice@elsewhere.org"); u["username"] != "alice_2" {
+			t.Errorf("second alice got %v, want alice_2", u["username"])
 		}
 		s, u := alice.do("PUT", "/me/username", map[string]string{"username": "@Chef_Alice"})
 		if s != 200 || u["username"] != "chef_alice" {

@@ -54,3 +54,9 @@ UPDATE users SET username = sqlc.arg(username) WHERE id = sqlc.arg(id) RETURNING
 
 -- name: GetUserByUsername :one
 SELECT * FROM users WHERE lower(username) = lower(sqlc.arg(username));
+
+-- name: SetUsernameIfMissing :one
+-- Assigns a starting cook name; never overwrites one the person chose.
+UPDATE users SET username = sqlc.arg(username)
+WHERE id = sqlc.arg(id) AND username IS NULL
+RETURNING *;

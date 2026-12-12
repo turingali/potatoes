@@ -8,6 +8,8 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"regexp"
 	"strings"
@@ -305,4 +307,70 @@ func timePtr(t pgtype.Timestamptz) *time.Time {
 	}
 	v := t.Time.UTC()
 	return &v
+}
+
+// ---- Starting cook names ----
+
+var notUsernameChars = regexp.MustCompile(`[^a-z0-9_]+`)
+
+// usernameBase turns an email (or, failing that, a display name) into a valid cook name:
+// "Ali.Faizan+food@gmail.com" -> "ali_faizan".
+func usernameBase(email, name string) string {
+	src := name
+	if local, _, ok := strings.Cut(email, "@"); ok && local != "" {
+		src, _, _ = strings.Cut(local, "+")
+	}
+	b := strings.Trim(notUsernameChars.ReplaceAllString(strings.ToLower(src), "_"), "_")
+	if b == "" || b[0] < 'a' || b[0] > 'z' {
+		b = "cook_" + b
+	}
+	if len(b) > 16 { // room for a "_12" suffix
+		b = strings.TrimRight(b[:16], "_")
+	}
+	for len(b) < 3 {
+		b += "_"
+	}
+	if reservedUsernames[b] {
+		b += "_cook"
+	}
+	return b
+}
+
+// ensureUsername gives a user without a cook name one based on their email, adding a number
+// if it's taken. People can change it later.
+func (s *Server) ensureUsername(ctx context.Context, u dbgen.User) (dbgen.User, error) {
+	if u.Username != nil {
+		return u, nil
+	}
+	email := ""
+	if u.Email != nil {
+		email = *u.Email
+	}
+	name := ""
+	if u.Name != nil {
+		name = *u.Name
+	}
+	base := usernameBase(email, name)
+	for i := 1; i <= 50; i++ {
+		candidate := base
+		if i > 1 {
+			candidate = fmt.Sprintf("%s_%d", base, i)
+		}
+		if i > 20 { // very common names: fall back to random digits
+			candidate = fmt.Sprintf("%s_%d", base, 1000+rand.IntN(9000))
+		}
+		updated, err := s.q.SetUsernameIfMissing(ctx, dbgen.SetUsernameIfMissingParams{ID: u.ID, Username: &candidate})
+		var pgErr *pgconn.PgError
+		switch {
+		case err == nil:
+			return updated, nil
+		case errors.Is(err, pgx.ErrNoRows):
+			return s.q.GetUserByID(ctx, u.ID) // someone set it meanwhile
+		case errors.As(err, &pgErr) && pgErr.Code == "23505":
+			continue // taken
+		default:
+			return u, err
+		}
+	}
+	return u, errors.New("couldn't find a free cook name")
 }

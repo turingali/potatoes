@@ -218,6 +218,9 @@ func (s *Server) finishOAuth(ctx context.Context, in *OAuthFinishInput) (*OAuthF
 	if err != nil {
 		return nil, err
 	}
+	if user, err = s.ensureUsername(ctx, user); err != nil {
+		return nil, err
+	}
 	out := &OAuthFinishOutput{}
 	out.Body.User = toUser(user)
 	if !row.LinkUserID.Valid {

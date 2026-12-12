@@ -279,6 +279,35 @@ func (q *Queries) SetUsername(ctx context.Context, arg SetUsernameParams) (User,
 	return i, err
 }
 
+const setUsernameIfMissing = `-- name: SetUsernameIfMissing :one
+UPDATE users SET username = $1
+WHERE id = $2 AND username IS NULL
+RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username
+`
+
+type SetUsernameIfMissingParams struct {
+	Username *string   `json:"username"`
+	ID       uuid.UUID `json:"id"`
+}
+
+// Assigns a starting cook name; never overwrites one the person chose.
+func (q *Queries) SetUsernameIfMissing(ctx context.Context, arg SetUsernameIfMissingParams) (User, error) {
+	row := q.db.QueryRow(ctx, setUsernameIfMissing, arg.Username, arg.ID)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Timezone,
+		&i.DailyKcalGoal,
+		&i.CreatedAt,
+		&i.Name,
+		&i.PictureUrl,
+		&i.Username,
+	)
+	return i, err
+}
+
 const updateUserProfile = `-- name: UpdateUserProfile :one
 UPDATE users SET
     email       = COALESCE($1, email),

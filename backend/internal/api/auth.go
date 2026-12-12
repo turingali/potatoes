@@ -261,11 +261,19 @@ func (s *Server) registerAuth(api huma.API) {
 		if err != nil {
 			return nil, err
 		}
+		// Accounts from before cook names existed get theirs here.
+		if u, err = s.ensureUsername(ctx, u); err != nil {
+			return nil, err
+		}
 		return &MeOutput{Body: toUser(u)}, nil
 	})
 }
 
 func (s *Server) signedIn(ctx context.Context, user dbgen.User) (*SignInOutput, error) {
+	user, err := s.ensureUsername(ctx, user)
+	if err != nil {
+		return nil, err
+	}
 	token, err := s.newSession(ctx, user.ID)
 	if err != nil {
 		return nil, err

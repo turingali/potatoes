@@ -1,11 +1,12 @@
 import { format } from 'date-fns';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
 import { useGetCook } from '@/api/generated/endpoints';
 import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
 import { CookBadge } from '@/components/cook-badge';
 import { PixelText } from '@/components/pixel';
 import { Skeleton } from '@/components/skeleton';
@@ -16,6 +17,7 @@ import { spacing } from '@/constants/theme';
 /** A cook's character card and the dishes they've pinned. */
 export default function CookScreen() {
   const { username } = useLocalSearchParams<{ username: string }>();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const cook = useGetCook(username);
 
@@ -39,6 +41,11 @@ export default function CookScreen() {
             {cook.data.mine ? ' · this is you' : ''}
           </AppText>
         )}
+        {cook.data?.mine ? (
+          <View style={styles.edit}>
+            <Button label="Change cook name" variant="secondary" compact icon="edit" onPress={() => router.push('/cook-name')} />
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -71,5 +78,9 @@ const styles = StyleSheet.create({
   text: {
     flex: 1,
     gap: spacing.xs,
+  },
+  edit: {
+    alignItems: 'flex-start',
+    marginTop: spacing.xs,
   },
 });
