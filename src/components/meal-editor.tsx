@@ -31,6 +31,7 @@ import {
   type MealFormValues,
 } from '@/lib/meal-form';
 import { defaultEatenAt, formatNumber, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
+import { removeMealPhoto, uploadMealPhoto, type PhotoDraft } from '@/lib/photos';
 import { MEALS_LIST_KEY, SAVED_MEALS_LIST_KEY } from '@/lib/query-client';
 
 import { AppText } from './app-text';
@@ -40,6 +41,7 @@ import { Dropdown } from './dropdown';
 import { FoodRow } from './food-row';
 import { Icon } from './icon';
 import { MacroLine } from './macro-line';
+import { MealPhotoField } from './meal-photo';
 import { SheetFrame } from './sheet-frame';
 
 export type MealEditorMode =
@@ -79,6 +81,9 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
   );
   const [pickedSaved, setPickedSaved] = useState<string | undefined>(fromSavedName);
   const [addToSaved, setAddToSaved] = useState(false);
+  const savedPhoto = isLog ? mode.meal?.photo : undefined;
+  const [photo, setPhoto] = useState<PhotoDraft>(savedPhoto ? { kind: 'saved', photo: savedPhoto } : null);
+  const [photoSaving, setPhotoSaving] = useState(false);
 
   const createMeal = useCreateMeal();
   const updateMeal = useUpdateMeal();
@@ -88,7 +93,11 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
   const deleteSaved = useDeleteSavedMeal();
 
   const saving =
-    createMeal.isPending || updateMeal.isPending || createSaved.isPending || updateSaved.isPending;
+    createMeal.isPending ||
+    updateMeal.isPending ||
+    createSaved.isPending ||
+    updateSaved.isPending ||
+    photoSaving;
   const deleting = deleteMeal.isPending || deleteSaved.isPending;
   const saveError = createMeal.error ?? updateMeal.error ?? updateSaved.error ?? (!isLog ? createSaved.error : null);
   const deleteError = deleteMeal.error ?? deleteSaved.error;
@@ -146,12 +155,28 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
           ? mode.meal.eatenAt
           : defaultEatenAt(mode.day, parsed.mealType).toISOString();
         const data = { ...parsed, eatenAt, note: mode.meal?.note ?? null };
-        if (mode.meal) {
-          const updated = await updateMeal.mutateAsync({ id: mode.meal.id, data });
-          queryClient.setQueryData(getGetMealQueryKey(mode.meal.id), updated);
-        } else {
-          await createMeal.mutateAsync({ data });
+        let saved = mode.meal
+          ? await updateMeal.mutateAsync({ id: mode.meal.id, data })
+          : await createMeal.mutateAsync({ data });
+
+        // The meal is saved either way; a photo problem shouldn't lose it.
+        if (photo?.kind === 'picked' || (!photo && savedPhoto)) {
+          setPhotoSaving(true);
+          try {
+            saved =
+              photo?.kind === 'picked'
+                ? await uploadMealPhoto(saved.id, photo.picked)
+                : await removeMealPhoto(saved.id);
+          } catch (e) {
+            Alert.alert(
+              'Meal saved',
+              `The photo couldn’t be ${photo ? 'uploaded' : 'removed'}: ${describeError(e)} Open the meal to try again.`,
+            );
+          } finally {
+            setPhotoSaving(false);
+          }
         }
+        queryClient.setQueryData(getGetMealQueryKey(saved.id), saved);
         queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });
 
         if (addToSaved) {
@@ -303,6 +328,8 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
           </AppText>
         </View>
       ) : null}
+
+      {isLog ? <MealPhotoField value={photo} onChange={setPhoto} disabled={saving || deleting} /> : null}
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>

@@ -47,6 +47,7 @@ import type {
   ProvidersOutputBody,
   SavedMeal,
   SavedMealInput,
+  SetMealPhotoBody,
   SignInOutputBody,
   Supplement,
   SupplementInput,
@@ -1484,6 +1485,168 @@ export const useUpdateMeal = <TError = ErrorModel,
         TContext
       > => {
       return useMutation(getUpdateMealMutationOptions(options), queryClient);
+    }
+
+export const getDeleteMealPhotoUrl = (id: string,) => {
+
+
+
+
+  return `/meals/${id}/photo`
+}
+
+/**
+ * @summary Remove a meal's photo
+ */
+export const deleteMealPhoto = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Meal> => {
+
+  return customFetch<Meal>(getDeleteMealPhotoUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteMealPhotoMutationKey = () => ['deleteMealPhoto'] as const;
+
+export const getDeleteMealPhotoMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMealPhoto>>, TError,DeleteMealPhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteMealPhoto>>, TError,DeleteMealPhotoMutationVariables, TContext> => {
+
+const mutationKey = getDeleteMealPhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteMealPhoto>>, DeleteMealPhotoMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteMealPhoto(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteMealPhotoMutationResult = NonNullable<Awaited<ReturnType<typeof deleteMealPhoto>>>
+
+    export type DeleteMealPhotoMutationError = ErrorModel
+    export type DeleteMealPhotoMutationVariables = {id: string}
+
+    /** @summary Remove a meal's photo */
+export const useDeleteMealPhoto = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMealPhoto>>, TError,DeleteMealPhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteMealPhoto>>,
+        TError,
+        DeleteMealPhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteMealPhotoMutationOptions(options), queryClient);
+    }
+
+export const getSetMealPhotoUrl = (id: string,) => {
+
+
+
+
+  return `/meals/${id}/photo`
+}
+
+/**
+ * JPEG, PNG or WebP up to 15 MB. Stored as a JPEG at most 1600px on the long edge, with all metadata (including location) removed.
+ * @summary Set (or replace) a meal's photo
+ */
+export const setMealPhoto = async (id: string,
+    setMealPhotoBody?: SetMealPhotoBody, options?: Parameters<typeof customFetch>[1]): Promise<Meal> => {
+    const formData = setMealPhotoBody === undefined ? undefined : (() => {
+const formData = new FormData();
+if(setMealPhotoBody?.photo !== undefined) {
+ formData.append(`photo`, setMealPhotoBody.photo);
+ }
+return formData;
+})();
+
+  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof customFetch>[1]> = {
+    ...options,
+    method: 'PUT'
+
+
+  };
+  if (formData === undefined) {
+    delete requestInit.body;
+  } else {
+    requestInit.body = formData;
+  }
+  return customFetch<Meal>(getSetMealPhotoUrl(id),
+  requestInit
+);}
+
+
+
+
+
+export const getSetMealPhotoMutationKey = () => ['setMealPhoto'] as const;
+
+export const getSetMealPhotoMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMealPhoto>>, TError,SetMealPhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setMealPhoto>>, TError,SetMealPhotoMutationVariables, TContext> => {
+
+const mutationKey = getSetMealPhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setMealPhoto>>, SetMealPhotoMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setMealPhoto(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetMealPhotoMutationResult = NonNullable<Awaited<ReturnType<typeof setMealPhoto>>>
+    export type SetMealPhotoMutationBody = SetMealPhotoBody | undefined
+    export type SetMealPhotoMutationError = ErrorModel
+    export type SetMealPhotoMutationVariables = {id: string;data?: SetMealPhotoBody}
+
+    /**
+ * JPEG, PNG or WebP up to 15 MB. Stored as a JPEG at most 1600px on the long edge, with all metadata (including location) removed.
+ * @summary Set (or replace) a meal's photo
+ */
+export const useSetMealPhoto = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMealPhoto>>, TError,SetMealPhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setMealPhoto>>,
+        TError,
+        SetMealPhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetMealPhotoMutationOptions(options), queryClient);
     }
 
 export const getListSavedMealsUrl = () => {

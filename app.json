@@ -38,7 +38,15 @@
         }
       ],
       "expo-status-bar",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow potatoes to use photos you pick for your meals.",
+          "cameraPermission": "Allow potatoes to take photos of your meals.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

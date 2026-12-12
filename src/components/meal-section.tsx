@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Meal } from '@/api/generated/model';
@@ -14,6 +15,7 @@ import {
 
 import { AppText } from './app-text';
 import { Icon } from './icon';
+import { photoSource } from './meal-photo';
 
 type Props = {
   mealType: MealType;
@@ -68,7 +70,11 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
       {divider ? <View style={styles.divider} /> : null}
       <View style={styles.thumb}>
-        <Icon name="meal" size={22} color="textTertiary" />
+        {meal.photo ? (
+          <Image source={photoSource(meal.photo)} style={styles.thumbImage} contentFit="cover" transition={150} />
+        ) : (
+          <Icon name="meal" size={22} color="textTertiary" />
+        )}
       </View>
       <View style={styles.rowText}>
         <AppText variant="body" numberOfLines={1}>
@@ -125,6 +131,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  thumbImage: {
+    width: '100%',
+    height: '100%',
   },
   rowText: {
     flex: 1,

@@ -550,6 +550,10 @@
               "null"
             ]
           },
+          "photo": {
+            "$ref": "#/components/schemas/Photo",
+            "description": "Absent when the meal has no photo"
+          },
           "totals": {
             "$ref": "#/components/schemas/Totals"
           },
@@ -728,6 +732,33 @@
         "required": [
           "authorizeUrl",
           "flowSecret"
+        ],
+        "type": "object"
+      },
+      "Photo": {
+        "additionalProperties": false,
+        "properties": {
+          "height": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "description": "Signed link, valid for about a day",
+            "type": "string"
+          },
+          "width": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "width",
+          "height"
         ],
         "type": "object"
       },
@@ -1988,6 +2019,118 @@
           }
         },
         "summary": "Replace a meal and its items",
+        "tags": [
+          "Meals"
+        ]
+      }
+    },
+    "/meals/{id}/photo": {
+      "delete": {
+        "operationId": "deleteMealPhoto",
+        "parameters": [
+          {
+            "description": "Meal ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Meal ID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meal"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Remove a meal's photo",
+        "tags": [
+          "Meals"
+        ]
+      },
+      "put": {
+        "description": "JPEG, PNG or WebP up to 15 MB. Stored as a JPEG at most 1600px on the long edge, with all metadata (including location) removed.",
+        "operationId": "setMealPhoto",
+        "parameters": [
+          {
+            "description": "Meal ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Meal ID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "photo": {
+                  "contentType": "image/jpeg,image/png,image/webp"
+                }
+              },
+              "schema": {
+                "properties": {
+                  "photo": {
+                    "contentEncoding": "binary",
+                    "contentMediaType": "application/octet-stream",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "photo"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meal"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set (or replace) a meal's photo",
         "tags": [
           "Meals"
         ]

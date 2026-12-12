@@ -7,6 +7,7 @@
  */
 import type { Item } from './item';
 import type { MealMealType } from './mealMealType';
+import type { Photo } from './photo';
 import type { Totals } from './totals';
 
 export interface Meal {
@@ -20,6 +21,8 @@ export interface Meal {
   name: string;
   /** @nullable */
   note: string | null;
+  /** Absent when the meal has no photo */
+  photo?: Photo;
   totals: Totals;
   updatedAt: string;
 }

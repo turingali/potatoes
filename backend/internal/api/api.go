@@ -25,6 +25,8 @@ type Server struct {
 	oauth map[string]OAuthProvider
 	// publicURL is where providers send the browser back: <publicURL>/auth/oauth/{provider}/callback.
 	publicURL string
+	// photos stores meal photos; nil disables photo uploads.
+	photos PhotoStore
 	// devAuth enables POST /auth/dev (local development only).
 	devAuth bool
 }
@@ -33,13 +35,15 @@ type Options struct {
 	VerifyGoogle GoogleVerifier
 	OAuth        map[string]OAuthProvider
 	PublicURL    string
+	Photos       PhotoStore
 	DevAuth      bool
 }
 
 func NewServer(pool *pgxpool.Pool, opts Options) *Server {
 	return &Server{
 		pool: pool, q: dbgen.New(pool),
-		verifyGoogle: opts.VerifyGoogle, oauth: opts.OAuth, publicURL: opts.PublicURL, devAuth: opts.DevAuth,
+		verifyGoogle: opts.VerifyGoogle, oauth: opts.OAuth, publicURL: opts.PublicURL,
+		photos: opts.Photos, devAuth: opts.DevAuth,
 	}
 }
 
@@ -114,6 +118,7 @@ func (s *Server) Register(api huma.API) {
 	s.registerAuth(api)
 	s.registerOAuth(api)
 	s.registerMeals(api)
+	s.registerMealPhotos(api)
 	s.registerSavedMeals(api)
 	s.registerSupplements(api)
 }

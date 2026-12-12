@@ -25,6 +25,7 @@ type Meal struct {
 	Note      *string   `json:"note" nullable:"true"`
 	Items     []Item    `json:"items"`
 	Totals    Totals    `json:"totals"`
+	Photo     *Photo    `json:"photo,omitempty" doc:"Absent when the meal has no photo"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
@@ -128,7 +129,7 @@ func (s *Server) listMeals(ctx context.Context, in *ListMealsInput) (*ListMealsO
 	if err != nil {
 		return nil, err
 	}
-	meals, err := withMealItems(ctx, s.q, rows)
+	meals, err := s.loadMeals(ctx, s.q, rows)
 	if err != nil {
 		return nil, err
 	}
@@ -176,11 +177,7 @@ func (s *Server) getMeal(ctx context.Context, in *MealIDParam) (*MealOutput, err
 	if err != nil {
 		return nil, err
 	}
-	meals, err := withMealItems(ctx, s.q, []dbgen.Meal{row})
-	if err != nil {
-		return nil, err
-	}
-	return &MealOutput{Body: meals[0]}, nil
+	return s.mealOutput(ctx, row)
 }
 
 func (s *Server) updateMeal(ctx context.Context, in *UpdateMealInput) (*MealOutput, error) {
@@ -189,9 +186,10 @@ func (s *Server) updateMeal(ctx context.Context, in *UpdateMealInput) (*MealOutp
 		return nil, mealNotFound()
 	}
 	b := in.Body
-	var meal Meal
+	var row dbgen.Meal
 	err = s.inTx(ctx, func(q *dbgen.Queries) error {
-		row, err := q.UpdateMeal(ctx, dbgen.UpdateMealParams{
+		var err error
+		row, err = q.UpdateMeal(ctx, dbgen.UpdateMealParams{
 			ID:       id,
 			UserID:   s.userID(ctx),
 			EatenAt:  b.EatenAt,
@@ -205,12 +203,8 @@ func (s *Server) updateMeal(ctx context.Context, in *UpdateMealInput) (*MealOutp
 		if err := q.DeleteMealItems(ctx, id); err != nil {
 			return err
 		}
-		items, err := insertMealItems(ctx, q, id, b.Items)
-		if err != nil {
-			return err
-		}
-		meal = toMeal(row, items)
-		return nil
+		_, err = insertMealItems(ctx, q, id, b.Items)
+		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, mealNotFound()
@@ -218,13 +212,18 @@ func (s *Server) updateMeal(ctx context.Context, in *UpdateMealInput) (*MealOutp
 	if err != nil {
 		return nil, err
 	}
-	return &MealOutput{Body: meal}, nil
+	return s.mealOutput(ctx, row)
 }
 
 func (s *Server) deleteMeal(ctx context.Context, in *MealIDParam) (*struct{}, error) {
 	id, err := uuid.Parse(in.ID)
 	if err != nil {
 		return nil, mealNotFound()
+	}
+	// Photo rows go with the meal (cascade); collect their files first.
+	photos, err := s.q.ListMealPhotos(ctx, []uuid.UUID{id})
+	if err != nil {
+		return nil, err
 	}
 	n, err := s.q.DeleteMeal(ctx, dbgen.DeleteMealParams{ID: id, UserID: s.userID(ctx)})
 	if err != nil {
@@ -233,13 +232,18 @@ func (s *Server) deleteMeal(ctx context.Context, in *MealIDParam) (*struct{}, er
 	if n == 0 {
 		return nil, mealNotFound()
 	}
+	keys := make([]string, len(photos))
+	for i, p := range photos {
+		keys[i] = p.StorageKey
+	}
+	s.deletePhotoFiles(keys)
 	return nil, nil
 }
 
 func mealNotFound() error { return huma.Error404NotFound("meal not found") }
 
-// withMealItems loads the items for all given meals in one query.
-func withMealItems(ctx context.Context, q *dbgen.Queries, rows []dbgen.Meal) ([]Meal, error) {
+// loadMeals loads the items and photos for all given meals in two queries.
+func (s *Server) loadMeals(ctx context.Context, q *dbgen.Queries, rows []dbgen.Meal) ([]Meal, error) {
 	ids := make([]uuid.UUID, len(rows))
 	for i, r := range rows {
 		ids[i] = r.ID
@@ -252,9 +256,14 @@ func withMealItems(ctx context.Context, q *dbgen.Queries, rows []dbgen.Meal) ([]
 	for _, it := range itemRows {
 		byMeal[it.MealID] = append(byMeal[it.MealID], fromMealItem(it))
 	}
+	photos, err := s.mealPhotos(ctx, q, ids)
+	if err != nil {
+		return nil, err
+	}
 	meals := make([]Meal, len(rows))
 	for i, r := range rows {
 		meals[i] = toMeal(r, byMeal[r.ID])
+		meals[i].Photo = photos[r.ID]
 	}
 	return meals, nil
 }

@@ -24,6 +24,8 @@ const ICONS = {
   calendar: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },
   edit: { ios: 'pencil', android: 'edit', web: 'edit' },
   remove: { ios: 'minus.circle', android: 'do_not_disturb_on', web: 'do_not_disturb_on' },
+  camera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },
+  photo: { ios: 'photo', android: 'image', web: 'image' },
 } as const satisfies Record<string, SymbolName>;
 
 export type IconName = keyof typeof ICONS;

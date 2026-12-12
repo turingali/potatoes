@@ -1,0 +1,161 @@
+import { Image } from 'expo-image';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+
+import type { Photo } from '@/api/generated/model';
+import { colors, radius, spacing } from '@/constants/theme';
+import { pickPhoto, type PhotoDraft } from '@/lib/photos';
+
+import { AppText } from './app-text';
+import { Button } from './button';
+import { Icon, type IconName } from './icon';
+
+type Props = {
+  value: PhotoDraft;
+  onChange: (value: PhotoDraft) => void;
+  disabled?: boolean;
+};
+
+/** The photo section of the meal sheet. Changes are kept here until the meal is saved. */
+export function MealPhotoField({ value, onChange, disabled }: Props) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const pick = async (source: 'camera' | 'library') => {
+    setBusy(true);
+    setError(null);
+    try {
+      const picked = await pickPhoto(source);
+      if (picked) onChange({ kind: 'picked', picked });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const replace = () =>
+    Alert.alert('Replace photo', undefined, [
+      { text: 'Take photo', onPress: () => pick('camera') },
+      { text: 'Choose photo', onPress: () => pick('library') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+
+  return (
+    <View style={styles.section}>
+      {value ? (
+        <>
+          <View>
+            <Image
+              source={value.kind === 'saved' ? photoSource(value.photo) : { uri: value.picked.uri }}
+              style={[styles.preview, { aspectRatio: previewRatio(value) }]}
+              contentFit="cover"
+              transition={150}
+              accessibilityLabel="Meal photo"
+            />
+            {busy ? (
+              <View style={styles.busyOverlay}>
+                <ActivityIndicator color={colors.onAccent} />
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.actions}>
+            <Button label="Replace photo" variant="secondary" compact icon="camera" onPress={replace} disabled={busy || disabled} />
+            <Button label="Remove photo" variant="danger" compact onPress={() => onChange(null)} disabled={busy || disabled} />
+          </View>
+        </>
+      ) : (
+        <View style={styles.empty}>
+          <PickButton icon="camera" label="Take photo" onPress={() => pick('camera')} disabled={busy || disabled} />
+          <View style={styles.emptyDivider} />
+          <PickButton icon="photo" label="Choose photo" onPress={() => pick('library')} disabled={busy || disabled} />
+          {busy ? (
+            <View style={[styles.busyOverlay, styles.busyLight]}>
+              <ActivityIndicator color={colors.accent} />
+            </View>
+          ) : null}
+        </View>
+      )}
+      {error ? (
+        <AppText variant="caption" color="danger" accessibilityLiveRegion="polite">
+          {error}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
+function PickButton({ icon, label, onPress, disabled }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.pick, pressed && styles.pickPressed]}>
+      <Icon name={icon} size={22} color="accent" />
+      <AppText variant="label" color="accent">
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
+/** Signed URLs change on every fetch; caching by photo ID keeps images from re-downloading. */
+export function photoSource(photo: Photo) {
+  return { uri: photo.url, cacheKey: photo.id };
+}
+
+function previewRatio(value: NonNullable<PhotoDraft>) {
+  const { width, height } = value.kind === 'saved' ? value.photo : value.picked;
+  const ratio = width && height ? width / height : 4 / 3;
+  return Math.min(Math.max(ratio, 0.8), 1.8); // keep very tall or wide photos reasonable
+}
+
+const styles = StyleSheet.create({
+  section: {
+    gap: spacing.sm,
+  },
+  preview: {
+    width: '100%',
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceMuted,
+  },
+  busyOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.lg,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+  busyLight: {
+    backgroundColor: 'rgba(255,255,255,0.7)',
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  empty: {
+    flexDirection: 'row',
+    minHeight: 88,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.accent,
+    overflow: 'hidden',
+  },
+  emptyDivider: {
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border,
+    marginVertical: spacing.md,
+  },
+  pick: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
+  pickPressed: {
+    backgroundColor: colors.accentSoft,
+  },
+});

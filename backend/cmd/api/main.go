@@ -82,6 +82,18 @@ func run() error {
 		slog.Info("oauth provider enabled", "provider", name, "callback", opts.PublicURL+"/auth/oauth/"+name+"/callback")
 	}
 
+	// Meal photos in Cloudflare R2.
+	if acct, bucket := os.Getenv("R2_ACCOUNT_ID"), os.Getenv("R2_BUCKET"); acct != "" && bucket != "" {
+		store, err := api.NewR2Store(acct, os.Getenv("R2_ACCESS_KEY_ID"), os.Getenv("R2_SECRET_ACCESS_KEY"), bucket)
+		if err != nil {
+			return err
+		}
+		opts.Photos = store
+		slog.Info("photo storage: R2", "bucket", bucket)
+	} else {
+		slog.Warn("R2_ACCOUNT_ID / R2_BUCKET not set: photo uploads are disabled")
+	}
+
 	if opts.DevAuth {
 		if onRailway {
 			return errors.New("DEV_AUTH must never be enabled when deployed")
