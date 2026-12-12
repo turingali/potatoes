@@ -79,6 +79,11 @@ function RootNavigator() {
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
       </Stack.Protected>
+      {/* Browser sign-in lands here and it closes itself; signed in or not. */}
+      <Stack.Screen
+        name="oauth-return"
+        options={{ headerShown: false, presentation: 'transparentModal', animation: 'none' }}
+      />
     </Stack>
   );
 }

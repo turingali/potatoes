@@ -45,6 +45,20 @@ type MealPhoto struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
+type OauthFlow struct {
+	ID           uuid.UUID   `json:"id"`
+	Provider     string      `json:"provider"`
+	StateHash    []byte      `json:"state_hash"`
+	SecretHash   []byte      `json:"secret_hash"`
+	CodeVerifier string      `json:"code_verifier"`
+	Nonce        string      `json:"nonce"`
+	ReturnUrl    string      `json:"return_url"`
+	LinkUserID   pgtype.UUID `json:"link_user_id"`
+	TicketHash   []byte      `json:"ticket_hash"`
+	ResultUserID pgtype.UUID `json:"result_user_id"`
+	ExpiresAt    time.Time   `json:"expires_at"`
+}
+
 type SavedMeal struct {
 	ID        uuid.UUID `json:"id"`
 	UserID    uuid.UUID `json:"user_id"`
@@ -108,14 +122,20 @@ type SupplementIntake struct {
 
 type User struct {
 	ID            uuid.UUID `json:"id"`
-	Email         string    `json:"email"`
+	Email         *string   `json:"email"`
 	PasswordHash  *string   `json:"password_hash"`
 	Timezone      string    `json:"timezone"`
 	DailyKcalGoal *int32    `json:"daily_kcal_goal"`
 	CreatedAt     time.Time `json:"created_at"`
-	GoogleSub     *string   `json:"google_sub"`
 	Name          *string   `json:"name"`
 	PictureUrl    *string   `json:"picture_url"`
+}
+
+type UserIdentity struct {
+	UserID    uuid.UUID `json:"user_id"`
+	Provider  string    `json:"provider"`
+	Subject   string    `json:"subject"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type UserSupplement struct {

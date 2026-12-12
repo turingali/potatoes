@@ -1,23 +1,30 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
+import { useGetAuthProviders } from '@/api/generated/endpoints';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { PixelText, Sprite } from '@/components/pixel';
+import { ProviderButton } from '@/components/provider-button';
 import { TextField } from '@/components/text-field';
 import { colors, radius, spacing } from '@/constants/theme';
+import { PROVIDER_LABELS, type BrowserProvider } from '@/lib/oauth';
 import { GOOGLE_SIGN_IN_AVAILABLE, useSession } from '@/lib/session';
+
+type Busy = 'google' | BrowserProvider | 'email';
 
 export default function SignInScreen() {
   const insets = useSafeAreaInsets();
-  const { signInWithGoogle, signInWithEmail } = useSession();
-  const [busy, setBusy] = useState<'google' | 'email' | null>(null);
+  const { signInWithGoogle, signInWithProvider, signInWithEmail } = useSession();
+  // Unknown (loading/offline) counts as available; the server explains if it isn't.
+  const providers = useGetAuthProviders({ query: { staleTime: 5 * 60 * 1000 } }).data;
+  const [busy, setBusy] = useState<Busy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
 
-  const run = async (kind: 'google' | 'email', action: () => Promise<unknown>) => {
+  const run = async (kind: Busy, action: () => Promise<unknown>) => {
     setBusy(kind);
     setError(null);
     try {
@@ -46,29 +53,26 @@ export default function SignInScreen() {
 
       <View style={styles.actions}>
         {GOOGLE_SIGN_IN_AVAILABLE ? (
-          <Pressable
-            onPress={() => run('google', signInWithGoogle)}
+          <ProviderButton
+            provider="google"
+            label="Continue with Google"
+            primary
+            loading={busy === 'google'}
             disabled={busy !== null}
-            accessibilityRole="button"
-            accessibilityLabel="Continue with Google"
-            accessibilityState={{ busy: busy === 'google', disabled: busy !== null }}
-            style={({ pressed }) => [styles.google, pressed && styles.googlePressed]}>
-            {busy === 'google' ? (
-              <ActivityIndicator color={colors.onAccent} />
-            ) : (
-              <>
-                <View style={styles.gBadge}>
-                  <AppText variant="label" style={styles.gLetter}>
-                    G
-                  </AppText>
-                </View>
-                <AppText variant="label" color="onAccent">
-                  Continue with Google
-                </AppText>
-              </>
-            )}
-          </Pressable>
+            onPress={() => run('google', signInWithGoogle)}
+          />
         ) : null}
+        {(['strava', 'chesscom'] as const).map((p) => (
+          <ProviderButton
+            key={p}
+            provider={p}
+            label={`Continue with ${PROVIDER_LABELS[p]}`}
+            loading={busy === p}
+            disabled={busy !== null}
+            note={providers?.[p] === false ? 'Coming soon' : undefined}
+            onPress={() => run(p, () => signInWithProvider(p))}
+          />
+        ))}
 
         {error ? (
           <AppText variant="caption" color="danger" accessibilityLiveRegion="polite" style={styles.center}>
@@ -101,7 +105,8 @@ export default function SignInScreen() {
         ) : null}
 
         <AppText variant="caption" color="textTertiary" style={styles.center}>
-          New here? Signing in creates your account.
+          New here? Signing in creates your account. Already use potatoes? Sign in with Google, then
+          connect Strava or Chess.com under Account.
         </AppText>
       </View>
     </View>
@@ -131,30 +136,6 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: spacing.md,
-  },
-  google: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.md,
-    minHeight: 52,
-    borderRadius: radius.md,
-    backgroundColor: colors.text,
-  },
-  googlePressed: {
-    opacity: 0.85,
-  },
-  gBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  gLetter: {
-    color: '#4285F4',
-    lineHeight: 18,
   },
   center: {
     textAlign: 'center',

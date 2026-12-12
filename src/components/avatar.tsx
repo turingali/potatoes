@@ -7,7 +7,7 @@ import { colors } from '@/constants/theme';
 import { AppText } from './app-text';
 
 function initial(user: User) {
-  return (user.name?.trim() || user.email).charAt(0).toUpperCase();
+  return (user.name?.trim() || user.email || '?').charAt(0).toUpperCase();
 }
 
 /** Google profile photo, or the first letter of the name when there isn't one. */

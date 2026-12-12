@@ -31,6 +31,7 @@ import type {
   ErrorModel,
   GoogleSignInInputBody,
   HealthOutputBody,
+  IdentitiesOutputBody,
   ListIntakesOutputBody,
   ListMealsOutputBody,
   ListMealsParams,
@@ -39,6 +40,11 @@ import type {
   ListSupplementsOutputBody,
   Meal,
   MealInput,
+  OAuthFinishInputBody,
+  OAuthFinishOutputBody,
+  OAuthStartInputBody,
+  OAuthStartOutputBody,
+  ProvidersOutputBody,
   SavedMeal,
   SavedMealInput,
   SignInOutputBody,
@@ -347,6 +353,252 @@ export const useSignOut = <TError = ErrorModel,
       return useMutation(getSignOutMutationOptions(options), queryClient);
     }
 
+export const getFinishOAuthUrl = () => {
+
+
+
+
+  return `/auth/oauth/finish`
+}
+
+/**
+ * @summary Finish a browser sign-in or connection with the ticket from the redirect
+ */
+export const finishOAuth = async (oAuthFinishInputBody: NonReadonly<OAuthFinishInputBody>, options?: Parameters<typeof customFetch>[1]): Promise<OAuthFinishOutputBody> => {
+
+  return customFetch<OAuthFinishOutputBody>(getFinishOAuthUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(oAuthFinishInputBody)
+  }
+);}
+
+
+
+
+
+export const getFinishOAuthMutationKey = () => ['finishOAuth'] as const;
+
+export const getFinishOAuthMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishOAuth>>, TError,FinishOAuthMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof finishOAuth>>, TError,FinishOAuthMutationVariables, TContext> => {
+
+const mutationKey = getFinishOAuthMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof finishOAuth>>, FinishOAuthMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  finishOAuth(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FinishOAuthMutationResult = NonNullable<Awaited<ReturnType<typeof finishOAuth>>>
+    export type FinishOAuthMutationBody = NonReadonly<OAuthFinishInputBody>
+    export type FinishOAuthMutationError = ErrorModel
+    export type FinishOAuthMutationVariables = {data: NonReadonly<OAuthFinishInputBody>}
+
+    /** @summary Finish a browser sign-in or connection with the ticket from the redirect */
+export const useFinishOAuth = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishOAuth>>, TError,FinishOAuthMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof finishOAuth>>,
+        TError,
+        FinishOAuthMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFinishOAuthMutationOptions(options), queryClient);
+    }
+
+export const getStartOAuthSignInUrl = (provider: 'strava' | 'chesscom',) => {
+
+
+
+
+  return `/auth/oauth/${provider}/start`
+}
+
+/**
+ * @summary Start signing in (or up) with Strava or Chess.com in a browser
+ */
+export const startOAuthSignIn = async (provider: 'strava' | 'chesscom',
+    oAuthStartInputBody: NonReadonly<OAuthStartInputBody>, options?: Parameters<typeof customFetch>[1]): Promise<OAuthStartOutputBody> => {
+
+  return customFetch<OAuthStartOutputBody>(getStartOAuthSignInUrl(provider),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(oAuthStartInputBody)
+  }
+);}
+
+
+
+
+
+export const getStartOAuthSignInMutationKey = () => ['startOAuthSignIn'] as const;
+
+export const getStartOAuthSignInMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startOAuthSignIn>>, TError,StartOAuthSignInMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startOAuthSignIn>>, TError,StartOAuthSignInMutationVariables, TContext> => {
+
+const mutationKey = getStartOAuthSignInMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startOAuthSignIn>>, StartOAuthSignInMutationVariables> = (props) => {
+          const {provider,data} = props ?? {};
+
+          return  startOAuthSignIn(provider,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartOAuthSignInMutationResult = NonNullable<Awaited<ReturnType<typeof startOAuthSignIn>>>
+    export type StartOAuthSignInMutationBody = NonReadonly<OAuthStartInputBody>
+    export type StartOAuthSignInMutationError = ErrorModel
+    export type StartOAuthSignInMutationVariables = {provider: 'strava' | 'chesscom';data: NonReadonly<OAuthStartInputBody>}
+
+    /** @summary Start signing in (or up) with Strava or Chess.com in a browser */
+export const useStartOAuthSignIn = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startOAuthSignIn>>, TError,StartOAuthSignInMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startOAuthSignIn>>,
+        TError,
+        StartOAuthSignInMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStartOAuthSignInMutationOptions(options), queryClient);
+    }
+
+export const getGetAuthProvidersUrl = () => {
+
+
+
+
+  return `/auth/providers`
+}
+
+/**
+ * @summary Which sign-in providers this server has set up
+ */
+export const getAuthProviders = async ( options?: Parameters<typeof customFetch>[1]): Promise<ProvidersOutputBody> => {
+
+  return customFetch<ProvidersOutputBody>(getGetAuthProvidersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAuthProvidersQueryKey = () => {
+    return [
+    `/auth/providers`
+    ] as const;
+    }
+
+
+export const getGetAuthProvidersQueryOptions = <TData = Awaited<ReturnType<typeof getAuthProviders>>, TError = ErrorModel>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAuthProvidersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthProviders>>> = ({ signal }) => getAuthProviders({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAuthProviders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAuthProvidersQueryResult = NonNullable<Awaited<ReturnType<typeof getAuthProviders>>>
+export type GetAuthProvidersQueryError = ErrorModel
+
+
+/** @summary Which sign-in providers this server has set up */
+export function useGetAuthProviders<TData = Awaited<ReturnType<typeof getAuthProviders>>, TError = ErrorModel>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAuthProviders>>,
+          TError,
+          Awaited<ReturnType<typeof getAuthProviders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Which sign-in providers this server has set up */
+export function useGetAuthProviders<TData = Awaited<ReturnType<typeof getAuthProviders>>, TError = ErrorModel>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAuthProviders>>,
+          TError,
+          Awaited<ReturnType<typeof getAuthProviders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Which sign-in providers this server has set up */
+export function useGetAuthProviders<TData = Awaited<ReturnType<typeof getAuthProviders>>, TError = ErrorModel>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Which sign-in providers this server has set up */
+export function useGetAuthProviders<TData = Awaited<ReturnType<typeof getAuthProviders>>, TError = ErrorModel>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAuthProvidersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getHealthUrl = () => {
 
 
@@ -548,6 +800,252 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
 
 
 
+
+export const getListIdentitiesUrl = () => {
+
+
+
+
+  return `/me/identities`
+}
+
+/**
+ * @summary Sign-in methods connected to this account
+ */
+export const listIdentities = async ( options?: Parameters<typeof customFetch>[1]): Promise<IdentitiesOutputBody> => {
+
+  return customFetch<IdentitiesOutputBody>(getListIdentitiesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListIdentitiesQueryKey = () => {
+    return [
+    `/me/identities`
+    ] as const;
+    }
+
+
+export const getListIdentitiesQueryOptions = <TData = Awaited<ReturnType<typeof listIdentities>>, TError = ErrorModel>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIdentities>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListIdentitiesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listIdentities>>> = ({ signal }) => listIdentities({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listIdentities>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListIdentitiesQueryResult = NonNullable<Awaited<ReturnType<typeof listIdentities>>>
+export type ListIdentitiesQueryError = ErrorModel
+
+
+/** @summary Sign-in methods connected to this account */
+export function useListIdentities<TData = Awaited<ReturnType<typeof listIdentities>>, TError = ErrorModel>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIdentities>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIdentities>>,
+          TError,
+          Awaited<ReturnType<typeof listIdentities>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Sign-in methods connected to this account */
+export function useListIdentities<TData = Awaited<ReturnType<typeof listIdentities>>, TError = ErrorModel>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIdentities>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIdentities>>,
+          TError,
+          Awaited<ReturnType<typeof listIdentities>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Sign-in methods connected to this account */
+export function useListIdentities<TData = Awaited<ReturnType<typeof listIdentities>>, TError = ErrorModel>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIdentities>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Sign-in methods connected to this account */
+export function useListIdentities<TData = Awaited<ReturnType<typeof listIdentities>>, TError = ErrorModel>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIdentities>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListIdentitiesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDisconnectIdentityUrl = (provider: 'google' | 'strava' | 'chesscom',) => {
+
+
+
+
+  return `/me/identities/${provider}`
+}
+
+/**
+ * @summary Disconnect a sign-in method (not the last one)
+ */
+export const disconnectIdentity = async (provider: 'google' | 'strava' | 'chesscom', options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDisconnectIdentityUrl(provider),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDisconnectIdentityMutationKey = () => ['disconnectIdentity'] as const;
+
+export const getDisconnectIdentityMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectIdentity>>, TError,DisconnectIdentityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof disconnectIdentity>>, TError,DisconnectIdentityMutationVariables, TContext> => {
+
+const mutationKey = getDisconnectIdentityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof disconnectIdentity>>, DisconnectIdentityMutationVariables> = (props) => {
+          const {provider} = props ?? {};
+
+          return  disconnectIdentity(provider,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DisconnectIdentityMutationResult = NonNullable<Awaited<ReturnType<typeof disconnectIdentity>>>
+
+    export type DisconnectIdentityMutationError = ErrorModel
+    export type DisconnectIdentityMutationVariables = {provider: 'google' | 'strava' | 'chesscom'}
+
+    /** @summary Disconnect a sign-in method (not the last one) */
+export const useDisconnectIdentity = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectIdentity>>, TError,DisconnectIdentityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof disconnectIdentity>>,
+        TError,
+        DisconnectIdentityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDisconnectIdentityMutationOptions(options), queryClient);
+    }
+
+export const getStartConnectIdentityUrl = (provider: 'strava' | 'chesscom',) => {
+
+
+
+
+  return `/me/identities/${provider}/start`
+}
+
+/**
+ * @summary Start connecting Strava or Chess.com to the signed-in account
+ */
+export const startConnectIdentity = async (provider: 'strava' | 'chesscom',
+    oAuthStartInputBody: NonReadonly<OAuthStartInputBody>, options?: Parameters<typeof customFetch>[1]): Promise<OAuthStartOutputBody> => {
+
+  return customFetch<OAuthStartOutputBody>(getStartConnectIdentityUrl(provider),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(oAuthStartInputBody)
+  }
+);}
+
+
+
+
+
+export const getStartConnectIdentityMutationKey = () => ['startConnectIdentity'] as const;
+
+export const getStartConnectIdentityMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startConnectIdentity>>, TError,StartConnectIdentityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startConnectIdentity>>, TError,StartConnectIdentityMutationVariables, TContext> => {
+
+const mutationKey = getStartConnectIdentityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startConnectIdentity>>, StartConnectIdentityMutationVariables> = (props) => {
+          const {provider,data} = props ?? {};
+
+          return  startConnectIdentity(provider,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartConnectIdentityMutationResult = NonNullable<Awaited<ReturnType<typeof startConnectIdentity>>>
+    export type StartConnectIdentityMutationBody = NonReadonly<OAuthStartInputBody>
+    export type StartConnectIdentityMutationError = ErrorModel
+    export type StartConnectIdentityMutationVariables = {provider: 'strava' | 'chesscom';data: NonReadonly<OAuthStartInputBody>}
+
+    /** @summary Start connecting Strava or Chess.com to the signed-in account */
+export const useStartConnectIdentity = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startConnectIdentity>>, TError,StartConnectIdentityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startConnectIdentity>>,
+        TError,
+        StartConnectIdentityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStartConnectIdentityMutationOptions(options), queryClient);
+    }
 
 export const getListMealsUrl = (params: ListMealsParams,) => {
   const normalizedParams = new URLSearchParams();

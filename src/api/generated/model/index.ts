@@ -7,12 +7,15 @@
  */
 
 export * from './catalogOutputBody';
+export * from './connectedIdentity';
+export * from './connectedIdentityProvider';
 export * from './createIntakeInputBody';
 export * from './devSignInInputBody';
 export * from './errorDetail';
 export * from './errorModel';
 export * from './googleSignInInputBody';
 export * from './healthOutputBody';
+export * from './identitiesOutputBody';
 export * from './item';
 export * from './itemInput';
 export * from './itemInputUnit';
@@ -27,6 +30,11 @@ export * from './meal';
 export * from './mealInput';
 export * from './mealInputMealType';
 export * from './mealMealType';
+export * from './oAuthFinishInputBody';
+export * from './oAuthFinishOutputBody';
+export * from './oAuthStartInputBody';
+export * from './oAuthStartOutputBody';
+export * from './providersOutputBody';
 export * from './savedMeal';
 export * from './savedMealInput';
 export * from './signInOutputBody';

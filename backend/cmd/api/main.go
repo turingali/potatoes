@@ -69,6 +69,19 @@ func run() error {
 	} else {
 		slog.Warn("GOOGLE_CLIENT_IDS not set: Google sign-in is disabled")
 	}
+	// Browser sign-in providers; each is enabled once its keys are set.
+	opts.PublicURL = publicURL(addr)
+	opts.OAuth = map[string]api.OAuthProvider{}
+	if id, secret := os.Getenv("STRAVA_CLIENT_ID"), os.Getenv("STRAVA_CLIENT_SECRET"); id != "" && secret != "" {
+		opts.OAuth[api.ProviderStrava] = api.Strava{ClientID: id, ClientSecret: secret}
+	}
+	if id := os.Getenv("CHESSCOM_CLIENT_ID"); id != "" {
+		opts.OAuth[api.ProviderChessCom] = api.ChessCom{ClientID: id, ClientSecret: os.Getenv("CHESSCOM_CLIENT_SECRET")}
+	}
+	for name := range opts.OAuth {
+		slog.Info("oauth provider enabled", "provider", name, "callback", opts.PublicURL+"/auth/oauth/"+name+"/callback")
+	}
+
 	if opts.DevAuth {
 		if onRailway {
 			return errors.New("DEV_AUTH must never be enabled when deployed")
@@ -110,6 +123,17 @@ func run() error {
 		return srv.Shutdown(shutdownCtx)
 	}
 	return nil
+}
+
+// publicURL is this server's address as seen from a phone's browser (for OAuth callbacks).
+func publicURL(addr string) string {
+	if u := os.Getenv("PUBLIC_URL"); u != "" {
+		return strings.TrimRight(u, "/")
+	}
+	if d := os.Getenv("RAILWAY_PUBLIC_DOMAIN"); d != "" {
+		return "https://" + d
+	}
+	return "http://localhost" + addr
 }
 
 func printSpec() error {

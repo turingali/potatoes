@@ -18,6 +18,9 @@ Migrations in `internal/db/migrations` are embedded and applied on startup.
 | `DATABASE_URL` | `postgres:///potatoes?host=/var/run/postgresql`  |
 | `PORT`         | `8090`                                           |
 | `GOOGLE_CLIENT_IDS` | Comma-separated OAuth client IDs whose Google ID tokens are accepted (the Web client ID). Required on Railway. |
+| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Enable "Continue with Strava" (strava.com/settings/api; callback domain = this server's domain) |
+| `CHESSCOM_CLIENT_ID` (+ optional `CHESSCOM_CLIENT_SECRET`) | Enable "Continue with Chess.com" once Chess.com approves OAuth access |
+| `PUBLIC_URL`   | This server's public base URL for OAuth callbacks. Defaults to `https://$RAILWAY_PUBLIC_DOMAIN`, else `http://localhost:$PORT` |
 | `DEV_AUTH`     | `1` enables `POST /auth/dev` (sign in by email, no Google) — local only; refused on Railway |
 
 ## Auth
@@ -25,7 +28,13 @@ Migrations in `internal/db/migrations` are embedded and applied on startup.
 The app signs in with Google and sends the ID token to `POST /auth/google`. The server verifies it, finds or
 creates the user (by Google account, else by verified email), and returns a session token the app sends as
 `Authorization: Bearer …`. Sessions last 180 days from last use; only their SHA-256 hash is stored. Every query
-is scoped to the signed-in user. Integration tests: `TEST_DATABASE_URL=… go test ./internal/api/`.
+is scoped to the signed-in user.
+
+Strava and Chess.com sign in through a browser tab (`internal/api/oauth.go`): the provider redirects
+to `/auth/oauth/{provider}/callback`, which exchanges the code server-side and sends the browser back to
+`potatoes://oauth-return?ticket=…`. The app finishes with that ticket plus a secret it kept from the
+start call, so neither a stolen redirect nor a phished link is enough. Accounts link by verified email
+(Chess.com; Strava shares none) or from Account → Sign-in methods. Linked accounts live in `user_identities`. Integration tests: `TEST_DATABASE_URL=… go test ./internal/api/`.
 
 ## Layout
 

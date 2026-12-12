@@ -20,12 +20,12 @@ import (
 	"potatoes/backend/internal/db"
 )
 
-func fakeGoogle(_ context.Context, tok string) (*api.GoogleIdentity, error) {
+func fakeGoogle(_ context.Context, tok string) (*api.Identity, error) {
 	parts := strings.Split(tok, ":")
 	if len(parts) != 3 || parts[0] != "google" {
 		return nil, errors.New("bad token")
 	}
-	return &api.GoogleIdentity{Subject: parts[1], Email: parts[2], Name: "Test " + parts[1]}, nil
+	return &api.Identity{Provider: api.ProviderGoogle, Subject: parts[1], Email: parts[2], Name: "Test " + parts[1]}, nil
 }
 
 type client struct {
@@ -66,6 +66,10 @@ func (c *client) signIn(idToken string) map[string]any {
 }
 
 func setup(t *testing.T, devAuth bool) *httptest.Server {
+	return setupWith(t, api.Options{VerifyGoogle: fakeGoogle, DevAuth: devAuth})
+}
+
+func setupWith(t *testing.T, opts api.Options) *httptest.Server {
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("TEST_DATABASE_URL not set")
@@ -82,7 +86,7 @@ func setup(t *testing.T, devAuth bool) *httptest.Server {
 	if _, err := pool.Exec(ctx, "TRUNCATE users CASCADE"); err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(api.NewServer(pool, api.Options{VerifyGoogle: fakeGoogle, DevAuth: devAuth}).Handler())
+	srv := httptest.NewServer(api.NewServer(pool, opts).Handler())
 	t.Cleanup(srv.Close)
 	return srv
 }

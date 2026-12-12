@@ -77,11 +77,12 @@ func (s *Server) userID(ctx context.Context) uuid.UUID {
 
 func isPublic(path string) bool {
 	switch path {
-	case "/health", "/auth/google", "/auth/dev",
+	case "/health", "/auth/google", "/auth/dev", "/auth/providers",
 		"/docs", "/openapi.json", "/openapi.yaml", "/openapi-3.0.json", "/openapi-3.0.yaml":
 		return true
 	}
-	return strings.HasPrefix(path, "/schemas/")
+	// Browser sign-in: start, provider callback, finish.
+	return strings.HasPrefix(path, "/schemas/") || strings.HasPrefix(path, "/auth/oauth/")
 }
 
 func unauthorized(w http.ResponseWriter, detail string) {
@@ -93,13 +94,9 @@ func unauthorized(w http.ResponseWriter, detail string) {
 
 // ---- Sessions ----
 
-// newSessionToken returns a random token for the client and stores only its hash.
+// newSession returns a random token for the client and stores only its hash.
 func (s *Server) newSession(ctx context.Context, userID uuid.UUID) (string, error) {
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
-		return "", err
-	}
-	token := base64.RawURLEncoding.EncodeToString(raw)
+	token := randomToken()
 	if err := s.q.DeleteExpiredSessions(ctx, userID); err != nil {
 		slog.Warn("delete expired sessions", "err", err)
 	}
@@ -109,6 +106,13 @@ func (s *Server) newSession(ctx context.Context, userID uuid.UUID) (string, erro
 	return token, nil
 }
 
+// randomToken is 256 random bits, URL-safe. crypto/rand.Read never fails (Go 1.24+).
+func randomToken() string {
+	raw := make([]byte, 32)
+	_, _ = rand.Read(raw)
+	return base64.RawURLEncoding.EncodeToString(raw)
+}
+
 func hashToken(token string) []byte {
 	sum := sha256.Sum256([]byte(token))
 	return sum[:]
@@ -116,19 +120,15 @@ func hashToken(token string) []byte {
 
 // ---- Google sign-in ----
 
-// GoogleVerifier checks a Google ID token and returns its verified claims.
-type GoogleVerifier func(ctx context.Context, idToken string) (*GoogleIdentity, error)
-
-type GoogleIdentity struct {
-	Subject, Email, Name, Picture string
-}
+// GoogleVerifier checks a Google ID token and returns the verified account.
+type GoogleVerifier func(ctx context.Context, idToken string) (*Identity, error)
 
 var errInvalidGoogleToken = errors.New("invalid Google token")
 
 // NewGoogleVerifier accepts ID tokens issued by Google for one of `audiences`
 // (the OAuth web client ID the app passes as webClientId).
 func NewGoogleVerifier(audiences []string) GoogleVerifier {
-	return func(ctx context.Context, raw string) (*GoogleIdentity, error) {
+	return func(ctx context.Context, raw string) (*Identity, error) {
 		var payload *idtoken.Payload
 		var err error
 		for _, aud := range audiences {
@@ -155,54 +155,18 @@ func NewGoogleVerifier(audiences []string) GoogleVerifier {
 		}
 		name, _ := payload.Claims["name"].(string)
 		picture, _ := payload.Claims["picture"].(string)
-		return &GoogleIdentity{Subject: payload.Subject, Email: strings.ToLower(email), Name: name, Picture: picture}, nil
+		return &Identity{
+			Provider: ProviderGoogle, Subject: payload.Subject,
+			Email: strings.ToLower(email), Name: name, Picture: picture,
+		}, nil
 	}
-}
-
-// signInWithGoogle finds the user for a Google account, links an existing account with the
-// same verified email (that's how pre-auth data gets claimed), or creates a new user.
-func (s *Server) signInWithGoogle(ctx context.Context, id *GoogleIdentity) (dbgen.User, error) {
-	var user dbgen.User
-	err := s.inTx(ctx, func(q *dbgen.Queries) error {
-		existing, err := q.GetUserByGoogleSub(ctx, &id.Subject)
-		if errors.Is(err, pgx.ErrNoRows) {
-			existing, err = q.GetUserByEmail(ctx, id.Email)
-			if err == nil && existing.GoogleSub != nil {
-				// Same email but a different Google account: don't take it over.
-				return huma.Error409Conflict("This email is linked to a different Google account.")
-			}
-		}
-		switch {
-		case err == nil:
-			user, err = q.UpdateGoogleProfile(ctx, dbgen.UpdateGoogleProfileParams{
-				ID: existing.ID, GoogleSub: &id.Subject, Email: id.Email,
-				Name: optional(id.Name), PictureUrl: optional(id.Picture),
-			})
-			return err
-		case errors.Is(err, pgx.ErrNoRows):
-			user, err = q.CreateUser(ctx, dbgen.CreateUserParams{
-				Email: id.Email, GoogleSub: &id.Subject, Name: optional(id.Name), PictureUrl: optional(id.Picture),
-			})
-			return err
-		default:
-			return err
-		}
-	})
-	return user, err
-}
-
-func optional(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 // ---- Endpoints ----
 
 type User struct {
 	ID         uuid.UUID `json:"id"`
-	Email      string    `json:"email"`
+	Email      *string   `json:"email" doc:"Null for accounts made with Strava, which doesn't share emails"`
 	Name       *string   `json:"name"`
 	PictureURL *string   `json:"pictureUrl"`
 }
@@ -247,7 +211,7 @@ func (s *Server) registerAuth(api huma.API) {
 		if err != nil {
 			return nil, huma.Error401Unauthorized("Google sign-in failed. Try again.")
 		}
-		user, err := s.signInWithGoogle(ctx, id)
+		user, err := s.resolveIdentity(ctx, *id, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -268,7 +232,7 @@ func (s *Server) registerAuth(api huma.API) {
 		}
 		user, err := s.q.GetUserByEmail(ctx, email)
 		if errors.Is(err, pgx.ErrNoRows) {
-			user, err = s.q.CreateUser(ctx, dbgen.CreateUserParams{Email: email})
+			user, err = s.q.CreateUser(ctx, dbgen.CreateUserParams{Email: &email})
 		}
 		if err != nil {
 			return nil, err

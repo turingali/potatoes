@@ -12,12 +12,16 @@ import {
 
 import { setOnSessionExpired, setSessionToken } from '@/api/client';
 import {
+  getListIdentitiesQueryKey,
   getMe,
   signInDev,
+  startConnectIdentity,
+  startOAuthSignIn,
   signInWithGoogle as exchangeGoogleToken,
   signOut as endServerSession,
 } from '@/api/generated/endpoints';
 import type { User } from '@/api/generated/model';
+import { runBrowserAuth, type BrowserProvider } from '@/lib/oauth';
 import { queryClient } from '@/lib/query-client';
 
 const TOKEN_KEY = 'potatoes.session';
@@ -38,6 +42,10 @@ type SessionContextValue = {
   state: SessionState;
   /** Resolves false if the person closed the Google picker. Throws a readable Error on failure. */
   signInWithGoogle: () => Promise<boolean>;
+  /** Strava / Chess.com in a browser tab. Resolves false if the person backed out. */
+  signInWithProvider: (provider: BrowserProvider) => Promise<boolean>;
+  /** Adds Strava / Chess.com as a way to sign in to the current account. */
+  connectProvider: (provider: BrowserProvider) => Promise<boolean>;
   /** Local development only (server needs DEV_AUTH=1). */
   signInWithEmail: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -137,6 +145,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [save]);
 
+  const signInWithProvider = useCallback(
+    async (provider: BrowserProvider) => {
+      const result = await runBrowserAuth((returnUrl) => startOAuthSignIn(provider, { returnUrl }));
+      if (!result) return false;
+      if (!result.token) throw new Error('Sign-in didn’t finish. Try again.');
+      await save(result.token, result.user);
+      return true;
+    },
+    [save],
+  );
+
+  const connectProvider = useCallback(async (provider: BrowserProvider) => {
+    const result = await runBrowserAuth((returnUrl) => startConnectIdentity(provider, { returnUrl }));
+    if (!result) return false;
+    // Connecting can fill in a missing name or photo.
+    await SecureStore.setItemAsync(USER_KEY, JSON.stringify(result.user));
+    setState({ status: 'signedIn', user: result.user });
+    await queryClient.invalidateQueries({ queryKey: getListIdentitiesQueryKey() });
+    return true;
+  }, []);
+
   const signInWithEmail = useCallback(
     async (email: string) => {
       const { token, user } = await signInDev({ email });
@@ -163,8 +192,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [clearLocal]);
 
   const value = useMemo(
-    () => ({ state, signInWithGoogle, signInWithEmail, signOut }),
-    [state, signInWithGoogle, signInWithEmail, signOut],
+    () => ({ state, signInWithGoogle, signInWithProvider, connectProvider, signInWithEmail, signOut }),
+    [state, signInWithGoogle, signInWithProvider, connectProvider, signInWithEmail, signOut],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;

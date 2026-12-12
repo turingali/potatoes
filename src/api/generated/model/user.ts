@@ -9,7 +9,11 @@
 export interface User {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  email: string;
+  /**
+     * Null for accounts made with Strava, which doesn't share emails
+     * @nullable
+     */
+  email: string | null;
   id: string;
   /** @nullable */
   name: string | null;

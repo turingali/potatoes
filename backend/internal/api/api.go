@@ -21,17 +21,26 @@ type Server struct {
 
 	// verifyGoogle checks Google ID tokens; nil disables Google sign-in.
 	verifyGoogle GoogleVerifier
+	// oauth holds the browser sign-in providers that are set up (Strava, Chess.com), by name.
+	oauth map[string]OAuthProvider
+	// publicURL is where providers send the browser back: <publicURL>/auth/oauth/{provider}/callback.
+	publicURL string
 	// devAuth enables POST /auth/dev (local development only).
 	devAuth bool
 }
 
 type Options struct {
 	VerifyGoogle GoogleVerifier
+	OAuth        map[string]OAuthProvider
+	PublicURL    string
 	DevAuth      bool
 }
 
 func NewServer(pool *pgxpool.Pool, opts Options) *Server {
-	return &Server{pool: pool, q: dbgen.New(pool), verifyGoogle: opts.VerifyGoogle, devAuth: opts.DevAuth}
+	return &Server{
+		pool: pool, q: dbgen.New(pool),
+		verifyGoogle: opts.VerifyGoogle, oauth: opts.OAuth, publicURL: opts.PublicURL, devAuth: opts.DevAuth,
+	}
 }
 
 func init() {
@@ -46,7 +55,7 @@ func Config() huma.Config {
 	cfg.DocsRenderer = huma.DocsRendererSwaggerUI
 	// Adds Swagger's "Authorize" button for the API token.
 	cfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
-		"bearer": {Type: "http", Scheme: "bearer", Description: "Session token from /auth/google (or /auth/dev locally)."},
+		"bearer": {Type: "http", Scheme: "bearer", Description: "Session token from /auth/google, /auth/oauth/finish (or /auth/dev locally)."},
 	}
 	cfg.Security = []map[string][]string{{"bearer": {}}}
 	return cfg
@@ -57,6 +66,8 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	api := humago.New(mux, Config())
 	s.Register(api)
+	// Browser-only redirect target, so it's not part of the OpenAPI spec.
+	mux.HandleFunc("GET /auth/oauth/{provider}/callback", s.oauthCallback)
 	return logRequests(s.requireSession(mux))
 }
 
@@ -101,6 +112,7 @@ func (s *Server) Register(api huma.API) {
 	})
 
 	s.registerAuth(api)
+	s.registerOAuth(api)
 	s.registerMeals(api)
 	s.registerSavedMeals(api)
 	s.registerSupplements(api)

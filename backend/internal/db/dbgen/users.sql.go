@@ -7,29 +7,99 @@ package dbgen
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
 
+const createIdentity = `-- name: CreateIdentity :exec
+INSERT INTO user_identities (user_id, provider, subject) VALUES ($1, $2, $3)
+`
+
+type CreateIdentityParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	Provider string    `json:"provider"`
+	Subject  string    `json:"subject"`
+}
+
+func (q *Queries) CreateIdentity(ctx context.Context, arg CreateIdentityParams) error {
+	_, err := q.db.Exec(ctx, createIdentity, arg.UserID, arg.Provider, arg.Subject)
+	return err
+}
+
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (email, google_sub, name, picture_url)
-VALUES ($1, $2, $3, $4)
-RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, google_sub, name, picture_url
+INSERT INTO users (email, name, picture_url)
+VALUES ($1, $2, $3)
+RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url
 `
 
 type CreateUserParams struct {
-	Email      string  `json:"email"`
-	GoogleSub  *string `json:"google_sub"`
+	Email      *string `json:"email"`
 	Name       *string `json:"name"`
 	PictureUrl *string `json:"picture_url"`
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
-	row := q.db.QueryRow(ctx, createUser,
+	row := q.db.QueryRow(ctx, createUser, arg.Email, arg.Name, arg.PictureUrl)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Timezone,
+		&i.DailyKcalGoal,
+		&i.CreatedAt,
+		&i.Name,
+		&i.PictureUrl,
+	)
+	return i, err
+}
+
+const deleteIdentity = `-- name: DeleteIdentity :execrows
+DELETE FROM user_identities i
+WHERE i.user_id = $1 AND i.provider = $2
+  AND (SELECT count(*) FROM user_identities WHERE user_id = $1) > 1
+`
+
+type DeleteIdentityParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	Provider string    `json:"provider"`
+}
+
+// Never removes the last one, so nobody locks themselves out.
+func (q *Queries) DeleteIdentity(ctx context.Context, arg DeleteIdentityParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteIdentity, arg.UserID, arg.Provider)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const fillUserProfile = `-- name: FillUserProfile :one
+UPDATE users SET
+    email = COALESCE(users.email, CASE WHEN NOT EXISTS (
+        SELECT 1 FROM users o WHERE lower(o.email) = lower($1)
+    ) THEN $1 END),
+    name        = COALESCE(users.name, $2),
+    picture_url = COALESCE(users.picture_url, $3)
+WHERE users.id = $4
+RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url
+`
+
+type FillUserProfileParams struct {
+	Email      *string   `json:"email"`
+	Name       *string   `json:"name"`
+	PictureUrl *string   `json:"picture_url"`
+	ID         uuid.UUID `json:"id"`
+}
+
+// From other providers: only fill gaps; an email is skipped if another user already has it.
+func (q *Queries) FillUserProfile(ctx context.Context, arg FillUserProfileParams) (User, error) {
+	row := q.db.QueryRow(ctx, fillUserProfile,
 		arg.Email,
-		arg.GoogleSub,
 		arg.Name,
 		arg.PictureUrl,
+		arg.ID,
 	)
 	var i User
 	err := row.Scan(
@@ -39,7 +109,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Timezone,
 		&i.DailyKcalGoal,
 		&i.CreatedAt,
-		&i.GoogleSub,
 		&i.Name,
 		&i.PictureUrl,
 	)
@@ -47,7 +116,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, google_sub, name, picture_url FROM users WHERE lower(email) = lower($1)
+SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url FROM users WHERE lower(email) = lower($1)
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -60,28 +129,6 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Timezone,
 		&i.DailyKcalGoal,
 		&i.CreatedAt,
-		&i.GoogleSub,
-		&i.Name,
-		&i.PictureUrl,
-	)
-	return i, err
-}
-
-const getUserByGoogleSub = `-- name: GetUserByGoogleSub :one
-SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, google_sub, name, picture_url FROM users WHERE google_sub = $1
-`
-
-func (q *Queries) GetUserByGoogleSub(ctx context.Context, googleSub *string) (User, error) {
-	row := q.db.QueryRow(ctx, getUserByGoogleSub, googleSub)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.Email,
-		&i.PasswordHash,
-		&i.Timezone,
-		&i.DailyKcalGoal,
-		&i.CreatedAt,
-		&i.GoogleSub,
 		&i.Name,
 		&i.PictureUrl,
 	)
@@ -89,7 +136,7 @@ func (q *Queries) GetUserByGoogleSub(ctx context.Context, googleSub *string) (Us
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, google_sub, name, picture_url FROM users WHERE id = $1
+SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -102,35 +149,107 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Timezone,
 		&i.DailyKcalGoal,
 		&i.CreatedAt,
-		&i.GoogleSub,
 		&i.Name,
 		&i.PictureUrl,
 	)
 	return i, err
 }
 
-const updateGoogleProfile = `-- name: UpdateGoogleProfile :one
-UPDATE users SET google_sub = $2, email = $3, name = $4, picture_url = $5
-WHERE id = $1
-RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, google_sub, name, picture_url
+const getUserByIdentity = `-- name: GetUserByIdentity :one
+SELECT u.id, u.email, u.password_hash, u.timezone, u.daily_kcal_goal, u.created_at, u.name, u.picture_url FROM users u
+JOIN user_identities i ON i.user_id = u.id
+WHERE i.provider = $1 AND i.subject = $2
 `
 
-type UpdateGoogleProfileParams struct {
-	ID         uuid.UUID `json:"id"`
-	GoogleSub  *string   `json:"google_sub"`
-	Email      string    `json:"email"`
-	Name       *string   `json:"name"`
-	PictureUrl *string   `json:"picture_url"`
+type GetUserByIdentityParams struct {
+	Provider string `json:"provider"`
+	Subject  string `json:"subject"`
 }
 
-// Links a Google account and refreshes name/picture on every sign-in.
-func (q *Queries) UpdateGoogleProfile(ctx context.Context, arg UpdateGoogleProfileParams) (User, error) {
-	row := q.db.QueryRow(ctx, updateGoogleProfile,
-		arg.ID,
-		arg.GoogleSub,
+func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityParams) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByIdentity, arg.Provider, arg.Subject)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Timezone,
+		&i.DailyKcalGoal,
+		&i.CreatedAt,
+		&i.Name,
+		&i.PictureUrl,
+	)
+	return i, err
+}
+
+const hasIdentity = `-- name: HasIdentity :one
+SELECT EXISTS (SELECT 1 FROM user_identities WHERE user_id = $1 AND provider = $2)
+`
+
+type HasIdentityParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	Provider string    `json:"provider"`
+}
+
+func (q *Queries) HasIdentity(ctx context.Context, arg HasIdentityParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasIdentity, arg.UserID, arg.Provider)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const listIdentities = `-- name: ListIdentities :many
+SELECT provider, created_at FROM user_identities WHERE user_id = $1 ORDER BY created_at
+`
+
+type ListIdentitiesRow struct {
+	Provider  string    `json:"provider"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (q *Queries) ListIdentities(ctx context.Context, userID uuid.UUID) ([]ListIdentitiesRow, error) {
+	rows, err := q.db.Query(ctx, listIdentities, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListIdentitiesRow
+	for rows.Next() {
+		var i ListIdentitiesRow
+		if err := rows.Scan(&i.Provider, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateUserProfile = `-- name: UpdateUserProfile :one
+UPDATE users SET
+    email       = COALESCE($1, email),
+    name        = COALESCE($2, name),
+    picture_url = COALESCE($3, picture_url)
+WHERE users.id = $4
+RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url
+`
+
+type UpdateUserProfileParams struct {
+	Email      *string   `json:"email"`
+	Name       *string   `json:"name"`
+	PictureUrl *string   `json:"picture_url"`
+	ID         uuid.UUID `json:"id"`
+}
+
+// From the primary provider (Google): overwrite with whatever it sends.
+func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateUserProfile,
 		arg.Email,
 		arg.Name,
 		arg.PictureUrl,
+		arg.ID,
 	)
 	var i User
 	err := row.Scan(
@@ -140,7 +259,6 @@ func (q *Queries) UpdateGoogleProfile(ctx context.Context, arg UpdateGoogleProfi
 		&i.Timezone,
 		&i.DailyKcalGoal,
 		&i.CreatedAt,
-		&i.GoogleSub,
 		&i.Name,
 		&i.PictureUrl,
 	)

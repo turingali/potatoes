@@ -25,6 +25,28 @@
         ],
         "type": "object"
       },
+      "ConnectedIdentity": {
+        "additionalProperties": false,
+        "properties": {
+          "connectedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "google",
+              "strava",
+              "chesscom"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "connectedAt"
+        ],
+        "type": "object"
+      },
       "CreateIntakeInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -197,6 +219,30 @@
         },
         "required": [
           "status"
+        ],
+        "type": "object"
+      },
+      "IdentitiesOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/IdentitiesOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "identities": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectedIdentity"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "identities"
         ],
         "type": "object"
       },
@@ -581,6 +627,136 @@
           "mealType",
           "name",
           "items"
+        ],
+        "type": "object"
+      },
+      "OAuthFinishInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/OAuthFinishInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "flowSecret": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "ticket": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "flowSecret"
+        ],
+        "type": "object"
+      },
+      "OAuthFinishOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/OAuthFinishOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "token": {
+            "description": "New session token; absent when this connected a provider to an already signed-in account",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        },
+        "required": [
+          "user"
+        ],
+        "type": "object"
+      },
+      "OAuthStartInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/OAuthStartInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "returnUrl": {
+            "description": "App deep link the browser returns to, e.g. potatoes://oauth-return",
+            "type": "string"
+          }
+        },
+        "required": [
+          "returnUrl"
+        ],
+        "type": "object"
+      },
+      "OAuthStartOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/OAuthStartOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "authorizeUrl": {
+            "description": "Open this in a browser tab",
+            "type": "string"
+          },
+          "flowSecret": {
+            "description": "Keep in the app; send to /auth/oauth/finish",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorizeUrl",
+          "flowSecret"
+        ],
+        "type": "object"
+      },
+      "ProvidersOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ProvidersOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "chesscom": {
+            "type": "boolean"
+          },
+          "google": {
+            "type": "boolean"
+          },
+          "strava": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "google",
+          "strava",
+          "chesscom"
         ],
         "type": "object"
       },
@@ -1111,7 +1287,11 @@
             "type": "string"
           },
           "email": {
-            "type": "string"
+            "description": "Null for accounts made with Strava, which doesn't share emails",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "id": {
             "type": "string"
@@ -1140,7 +1320,7 @@
     },
     "securitySchemes": {
       "bearer": {
-        "description": "Session token from /auth/google (or /auth/dev locally).",
+        "description": "Session token from /auth/google, /auth/oauth/finish (or /auth/dev locally).",
         "scheme": "bearer",
         "type": "http"
       }
@@ -1261,6 +1441,136 @@
         ]
       }
     },
+    "/auth/oauth/finish": {
+      "post": {
+        "operationId": "finishOAuth",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthFinishInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthFinishOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [],
+        "summary": "Finish a browser sign-in or connection with the ticket from the redirect",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/oauth/{provider}/start": {
+      "post": {
+        "operationId": "startOAuthSignIn",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "strava",
+                "chesscom"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthStartInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthStartOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [],
+        "summary": "Start signing in (or up) with Strava or Chess.com in a browser",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/providers": {
+      "get": {
+        "operationId": "getAuthProviders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvidersOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [],
+        "summary": "Which sign-in providers this server has set up",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "health",
@@ -1319,6 +1629,131 @@
           }
         },
         "summary": "The signed-in user",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/me/identities": {
+      "get": {
+        "operationId": "listIdentities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitiesOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Sign-in methods connected to this account",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/me/identities/{provider}": {
+      "delete": {
+        "operationId": "disconnectIdentity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "google",
+                "strava",
+                "chesscom"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Disconnect a sign-in method (not the last one)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/me/identities/{provider}/start": {
+      "post": {
+        "operationId": "startConnectIdentity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "strava",
+                "chesscom"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthStartInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthStartOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Start connecting Strava or Chess.com to the signed-in account",
         "tags": [
           "Auth"
         ]

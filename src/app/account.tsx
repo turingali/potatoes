@@ -1,40 +1,74 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { describeError } from '@/api/client';
+import {
+  disconnectIdentity,
+  getListIdentitiesQueryKey,
+  useGetAuthProviders,
+  useListIdentities,
+} from '@/api/generated/endpoints';
 import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { SheetFrame } from '@/components/sheet-frame';
+import { Skeleton } from '@/components/skeleton';
 import { colors, radius, spacing } from '@/constants/theme';
+import { PROVIDER_LABELS, type BrowserProvider } from '@/lib/oauth';
 import { useSession } from '@/lib/session';
 
+type Provider = 'google' | BrowserProvider;
+const PROVIDERS: Provider[] = ['google', 'strava', 'chesscom'];
+
 export default function AccountScreen() {
-  const { state, signOut } = useSession();
-  const [busy, setBusy] = useState(false);
+  const { state, signOut, connectProvider } = useSession();
+  const queryClient = useQueryClient();
+  const identities = useListIdentities();
+  const available = useGetAuthProviders({ query: { staleTime: 5 * 60 * 1000 } }).data;
+  const [busy, setBusy] = useState<Provider | 'signOut' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Signing out swaps this screen away; render nothing for that last frame.
   if (state.status !== 'signedIn') return null;
   const { user } = state;
 
-  const confirmSignOut = () =>
-    Alert.alert('Sign out of potatoes?', `You'll need to sign in with Google again to see your meals.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign out',
-        style: 'destructive',
-        onPress: async () => {
-          setBusy(true);
-          setError(null);
-          try {
-            await signOut();
-          } catch (e) {
-            setError(describeError(e));
-            setBusy(false);
-          }
+  const connected = new Set(identities.data?.identities.map((i) => i.provider));
+
+  const act = async (kind: Provider | 'signOut', action: () => Promise<unknown>) => {
+    setBusy(kind);
+    setError(null);
+    try {
+      await action();
+    } catch (e) {
+      setError(describeError(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const confirmDisconnect = (p: Provider) =>
+    Alert.alert(
+      `Disconnect ${PROVIDER_LABELS[p]}?`,
+      `You won't be able to sign in to this account with ${PROVIDER_LABELS[p]} anymore. You can connect it again later.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: `Disconnect ${PROVIDER_LABELS[p]}`,
+          style: 'destructive',
+          onPress: () =>
+            act(p, async () => {
+              await disconnectIdentity(p);
+              await queryClient.invalidateQueries({ queryKey: getListIdentitiesQueryKey() });
+            }),
         },
-      },
+      ],
+    );
+
+  const confirmSignOut = () =>
+    Alert.alert('Sign out of potatoes?', 'Your meals stay saved. Sign in again to see them.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: () => act('signOut', signOut) },
     ]);
 
   return (
@@ -47,18 +81,79 @@ export default function AccountScreen() {
               {user.name}
             </AppText>
           ) : null}
-          <AppText variant="body" color="textSecondary" numberOfLines={1}>
-            {user.email}
-          </AppText>
+          {user.email ? (
+            <AppText variant="body" color="textSecondary" numberOfLines={1}>
+              {user.email}
+            </AppText>
+          ) : null}
         </View>
       </View>
 
-      <Button label="Sign out" variant="danger" loading={busy} onPress={confirmSignOut} />
+      <View style={styles.section}>
+        <AppText variant="label" color="textSecondary" accessibilityRole="header">
+          Sign-in methods
+        </AppText>
+        <View style={styles.list}>
+          {PROVIDERS.map((p, i) => {
+            const isConnected = connected.has(p);
+            const canConnect = p !== 'google' && available?.[p] !== false;
+            return (
+              <View key={p} style={[styles.row, i > 0 && styles.rowDivider]}>
+                <View style={styles.who}>
+                  <AppText variant="body">{PROVIDER_LABELS[p]}</AppText>
+                  <AppText variant="caption" color="textSecondary">
+                    {identities.isPending
+                      ? ' '
+                      : isConnected
+                        ? 'Connected'
+                        : canConnect || p === 'google'
+                          ? 'Not connected'
+                          : 'Coming soon'}
+                  </AppText>
+                </View>
+                {identities.isPending ? (
+                  <Skeleton width={96} height={36} />
+                ) : isConnected ? (
+                  <Button
+                    label="Disconnect"
+                    variant="ghost"
+                    compact
+                    loading={busy === p}
+                    disabled={busy !== null || connected.size <= 1}
+                    onPress={() => confirmDisconnect(p)}
+                  />
+                ) : p !== 'google' ? (
+                  <Button
+                    label="Connect"
+                    variant="secondary"
+                    compact
+                    loading={busy === p}
+                    disabled={busy !== null || !canConnect}
+                    onPress={() => act(p, () => connectProvider(p))}
+                  />
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+        {identities.isError ? (
+          <AppText variant="caption" color="danger">
+            {describeError(identities.error)}
+          </AppText>
+        ) : connected.size === 1 ? (
+          <AppText variant="caption" color="textTertiary">
+            Your only sign-in method can&apos;t be disconnected.
+          </AppText>
+        ) : null}
+      </View>
+
       {error ? (
-        <AppText variant="caption" color="danger">
+        <AppText variant="caption" color="danger" accessibilityLiveRegion="polite">
           {error}
         </AppText>
       ) : null}
+
+      <Button label="Sign out" variant="danger" loading={busy === 'signOut'} onPress={confirmSignOut} />
     </SheetFrame>
   );
 }
@@ -77,5 +172,26 @@ const styles = StyleSheet.create({
   who: {
     flex: 1,
     gap: 2,
+  },
+  section: {
+    gap: spacing.sm,
+  },
+  list: {
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    minHeight: 60,
+  },
+  rowDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
 });
