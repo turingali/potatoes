@@ -5,6 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import { DialogHost } from '@/components/dialog';
 import { colors, FONT_FILES, fonts, radius } from '@/constants/theme';
 import { queryClient } from '@/lib/query-client';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -47,6 +48,7 @@ export default function RootLayout() {
         <ThemeProvider value={navTheme}>
           <StatusBar style="dark" />
           <RootNavigator />
+          <DialogHost />
         </ThemeProvider>
       </SessionProvider>
     </QueryClientProvider>

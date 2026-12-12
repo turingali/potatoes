@@ -5,13 +5,15 @@ import { colors, radius, spacing, type ColorName } from '@/constants/theme';
 import { AppText } from './app-text';
 import { Icon, type IconName } from './icon';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'destructive';
 
 const VARIANTS: Record<Variant, { bg: string; pressedBg: string; fg: ColorName; border?: string }> = {
   primary: { bg: colors.accent, pressedBg: colors.accentPressed, fg: 'onAccent' },
   secondary: { bg: colors.surface, pressedBg: colors.surfaceMuted, fg: 'text', border: colors.border },
   ghost: { bg: 'transparent', pressedBg: colors.surfaceMuted, fg: 'accent' },
   danger: { bg: 'transparent', pressedBg: colors.dangerSoft, fg: 'danger' },
+  /** Filled red: the confirming button of a destructive dialog. */
+  destructive: { bg: colors.danger, pressedBg: '#8F1C13', fg: 'onAccent' },
 };
 
 type Props = {

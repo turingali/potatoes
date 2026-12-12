@@ -1,6 +1,8 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+
+import { showAlert } from '@/components/dialog';
 
 import type { Photo } from '@/api/generated/model';
 import { colors, radius, spacing } from '@/constants/theme';
@@ -35,7 +37,7 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
   };
 
   const replace = () =>
-    Alert.alert('Replace photo', undefined, [
+    showAlert('Replace photo', undefined, [
       { text: 'Take photo', onPress: () => pick('camera') },
       { text: 'Choose photo', onPress: () => pick('library') },
       { text: 'Cancel', style: 'cancel' },

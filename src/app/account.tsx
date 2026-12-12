@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+
+import { showAlert } from '@/components/dialog';
 
 import { describeError } from '@/api/client';
 import {
@@ -51,7 +53,7 @@ export default function AccountScreen() {
   };
 
   const confirmDisconnect = (p: Provider) =>
-    Alert.alert(
+    showAlert(
       `Disconnect ${PROVIDER_LABELS[p]}?`,
       `You won't be able to sign in to this account with ${PROVIDER_LABELS[p]} anymore. You can connect it again later.`,
       [
@@ -69,7 +71,7 @@ export default function AccountScreen() {
     );
 
   const confirmSignOut = () =>
-    Alert.alert('Sign out of potatoes?', 'Your meals stay saved. Sign in again to see them.', [
+    showAlert('Sign out of potatoes?', 'Your meals stay saved. Sign in again to see them.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => act('signOut', signOut) },
     ]);

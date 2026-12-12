@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { showAlert } from '@/components/dialog';
 
 import { describeError } from '@/api/client';
 import {
@@ -138,7 +140,7 @@ export function SupplementEditor({ categories, initial, supplement }: Props) {
 
   const confirmRemove = () => {
     if (!supplement) return;
-    Alert.alert(
+    showAlert(
       `Remove ${supplement.displayName}?`,
       'It won’t show up for daily check-off anymore. Days you already took it stay in your history.',
       [

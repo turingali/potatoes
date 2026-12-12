@@ -2,7 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { format, isToday, isYesterday } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+
+import { showAlert } from '@/components/dialog';
 
 import { describeError } from '@/api/client';
 import {
@@ -94,7 +96,7 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
 
   const togglePin = (on: boolean) => {
     if (on && !cookName) {
-      Alert.alert('Pick a cook name first', 'It’s how you appear in the Tavern. Your real name and email stay private.', [
+      showAlert('Pick a cook name first', 'It’s how you appear in the Tavern. Your real name and email stay private.', [
         { text: 'Not now', style: 'cancel' },
         { text: 'Choose cook name', onPress: () => router.push('/cook-name') },
       ]);
@@ -186,7 +188,7 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
           try {
             saved = await removeMealPhoto(saved.id);
           } catch (e) {
-            Alert.alert('Meal saved', `The photo couldn’t be removed: ${describeError(e)} Open the meal to try again.`);
+            showAlert('Meal saved', `The photo couldn’t be removed: ${describeError(e)} Open the meal to try again.`);
           } finally {
             setPhotoSaving(false);
           }
@@ -195,7 +197,7 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
           try {
             saved = await shareMeal(saved.id, { shared: pinned });
           } catch (e) {
-            Alert.alert('Meal saved', `It couldn’t be ${pinned ? 'pinned to' : 'taken off'} the Tavern: ${describeError(e)}`);
+            showAlert('Meal saved', `It couldn’t be ${pinned ? 'pinned to' : 'taken off'} the Tavern: ${describeError(e)}`);
           }
         }
         queryClient.setQueryData(getGetMealQueryKey(saved.id), saved);
@@ -210,7 +212,7 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
             await createSaved.mutateAsync({ data: { name: parsed.name, items: parsed.items } });
             queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
           } catch (e) {
-            Alert.alert(
+            showAlert(
               'Meal logged',
               `It couldn’t be added to your saved meals: ${describeError(e)} You can add it from the Saved tab.`,
             );
@@ -235,7 +237,7 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
   const confirmDelete = () => {
     if (!editing) return;
     const isSaved = mode.kind === 'saved';
-    Alert.alert(
+    showAlert(
       `Delete "${editing.name}"?`,
       isSaved
         ? 'It’s removed from your saved meals. Meals you already logged stay in your history.'

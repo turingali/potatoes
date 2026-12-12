@@ -2,7 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isToday, setHours, startOfDay } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+
+import { showAlert } from '@/components/dialog';
 
 import { describeError } from '@/api/client';
 import {
@@ -107,7 +109,7 @@ export function SupplementsCard({ day, intakes }: Props) {
       }
       await queryClient.invalidateQueries({ queryKey: SUPPLEMENT_INTAKES_KEY });
     } catch (e) {
-      Alert.alert(row.intake ? 'Couldn’t undo' : 'Couldn’t mark as taken', describeError(e));
+      showAlert(row.intake ? 'Couldn’t undo' : 'Couldn’t mark as taken', describeError(e));
     } finally {
       setPendingId(null);
     }

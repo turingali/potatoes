@@ -2,7 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { showAlert } from '@/components/dialog';
 import Animated, { FadeIn, FadeOut, FadeOutUp } from 'react-native-reanimated';
 
 import { describeError } from '@/api/client';
@@ -154,7 +156,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
       showToast({ kind: 'logged', name: entry.name, mealId: created.id });
       await refresh();
     } catch (e) {
-      Alert.alert(`Couldn’t log ${entry.name}`, describeError(e));
+      showAlert(`Couldn’t log ${entry.name}`, describeError(e));
     } finally {
       setPendingKey(null);
     }
@@ -175,7 +177,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
       showToast({ kind: 'removed', name: entry.name, meal: latest });
       await refresh();
     } catch (e) {
-      Alert.alert(`Couldn’t remove ${entry.name}`, describeError(e));
+      showAlert(`Couldn’t remove ${entry.name}`, describeError(e));
     } finally {
       setPendingKey(null);
     }
@@ -221,7 +223,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
       setToast(null);
       await refresh();
     } catch (e) {
-      Alert.alert('Couldn’t undo', describeError(e));
+      showAlert('Couldn’t undo', describeError(e));
     }
   };
 
