@@ -2088,7 +2088,7 @@
             "multipart/form-data": {
               "encoding": {
                 "photo": {
-                  "contentType": "image/jpeg,image/png,image/webp"
+                  "contentType": "image/jpeg,image/png,image/webp,application/octet-stream"
                 }
               },
               "schema": {

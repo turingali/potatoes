@@ -159,7 +159,8 @@ func (s *Server) deletePhotoFiles(keys []string) {
 type MealPhotoUpload struct {
 	MealIDParam
 	RawBody huma.MultipartFormFiles[struct {
-		Photo huma.FormFile `form:"photo" contentType:"image/jpeg,image/png,image/webp" required:"true"`
+		// Some phones label files generically; every upload is decoded, so the label isn't trusted anyway.
+		Photo huma.FormFile `form:"photo" contentType:"image/jpeg,image/png,image/webp,application/octet-stream" required:"true"`
 	}]
 }
 

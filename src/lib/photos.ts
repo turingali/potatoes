@@ -1,3 +1,4 @@
+import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -54,9 +55,10 @@ async function shrink(asset: ImagePicker.ImagePickerAsset): Promise<PickedPhoto>
 
 /** Uploads a picked photo as the meal's photo and returns the updated meal. */
 export function uploadMealPhoto(mealId: string, photo: PickedPhoto): Promise<Meal> {
-  // React Native's FormData takes a file as { uri, name, type }; the generated type says string.
-  const file = { uri: photo.uri, name: 'meal.jpg', type: 'image/jpeg' } as unknown as string;
-  return setMealPhoto(mealId, { photo: file });
+  // Expo's fetch only accepts real Blobs in FormData (not React Native's { uri, name, type }),
+  // and expo-file-system's File is one. The generated type says string, hence the cast.
+  const file = new File(photo.uri);
+  return setMealPhoto(mealId, { photo: file as unknown as string });
 }
 
 export function removeMealPhoto(mealId: string): Promise<Meal> {
