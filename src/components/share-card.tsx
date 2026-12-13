@@ -1,6 +1,16 @@
+import { format as formatDate } from 'date-fns';
 import * as Sharing from 'expo-sharing';
 import { useRef, useState, type ComponentRef, type Ref } from 'react';
-import { Image, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  Image,
+  Modal,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { describeError } from '@/api/client';
@@ -19,17 +29,28 @@ import { MacroLine } from './macro-line';
 import { PixelText, Sprite } from './pixel';
 import { QualityStar } from './quality-star';
 
-/** Shared pictures are 1080 px wide; the height depends on the format. */
+/**
+ * Both pictures are laid out at a fixed 360-point width (so text is the same size on every
+ * phone) and exported at 1080 px wide. The on-screen preview is just scaled down.
+ */
+const BASE_WIDTH = 360;
 const EXPORT_WIDTH = 1080;
 
 type Format = 'post' | 'story';
 
-const FORMATS: Record<Format, { label: string; hint: string; ratio: number }> = {
+const FORMATS: Record<Format, { label: string; ratio: number; description: string }> = {
   // 1080 × 1350: Instagram feed, WhatsApp, X.
-  post: { label: 'Post', hint: '4:5', ratio: 5 / 4 },
+  post: { label: 'Post', ratio: 5 / 4, description: 'Square-ish picture for feeds and chats' },
   // 1080 × 1920: Instagram and WhatsApp stories.
-  story: { label: 'Story', hint: '9:16', ratio: 16 / 9 },
+  story: { label: 'Story', ratio: 16 / 9, description: 'Tall picture for stories' },
 };
+
+const MACROS = [
+  { field: 'proteinG', label: 'Protein', color: colors.protein },
+  { field: 'carbsG', label: 'Carbs', color: colors.carbs },
+  { field: 'fatG', label: 'Fat', color: colors.fat },
+  { field: 'fiberG', label: 'Fiber', color: colors.fiber },
+] as const;
 
 type Props = {
   post: TavernPost;
@@ -47,11 +68,11 @@ export function ShareCardSheet({ post, visible, onClose }: Props) {
   const [sharing, setSharing] = useState(false);
   const [format, setFormat] = useState<Format>('post');
   const { ratio } = FORMATS[format];
-  // Fit the preview on screen (the shared file is always full size). The sheet keeps the
-  // post width so it doesn't jump when switching; the taller story preview is narrower.
+  // The sheet keeps the post width so it doesn't jump when switching; the story preview is narrower.
   const fit = (r: number) => Math.min(window.width - spacing.xl * 2, (window.height * 0.58) / r, 400);
   const sheetWidth = fit(FORMATS.post.ratio);
-  const width = fit(ratio);
+  const previewWidth = fit(ratio);
+  const scale = previewWidth / BASE_WIDTH;
 
   const share = async () => {
     setSharing(true);
@@ -76,24 +97,41 @@ export function ShareCardSheet({ post, visible, onClose }: Props) {
     }
   };
 
+  const fullHeight = BASE_WIDTH * ratio;
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
         <View style={[styles.sheet, { width: sheetWidth + spacing.lg * 2 }]}>
-          <View style={styles.formats} accessibilityRole="radiogroup" accessibilityLabel="Picture size">
+          <View style={styles.formats} accessibilityRole="radiogroup" accessibilityLabel="Picture shape">
             {(Object.keys(FORMATS) as Format[]).map((f) => (
               <Chip
                 key={f}
-                label={`${FORMATS[f].label} · ${FORMATS[f].hint}`}
+                label={FORMATS[f].label}
                 selected={format === f}
                 onPress={() => setFormat(f)}
-                accessibilityLabel={`${FORMATS[f].label}, ${FORMATS[f].hint}`}
+                accessibilityLabel={`${FORMATS[f].label}: ${FORMATS[f].description}`}
               />
             ))}
           </View>
           <View style={styles.preview}>
-            <ShareCard ref={cardRef} post={post} width={width} format={format} />
+            <View style={[styles.previewBox, { width: previewWidth, height: previewWidth * ratio }]}>
+              <View
+                style={{
+                  position: 'absolute',
+                  width: BASE_WIDTH,
+                  height: fullHeight,
+                  left: (previewWidth - BASE_WIDTH) / 2,
+                  top: (previewWidth * ratio - fullHeight) / 2,
+                  transform: [{ scale }],
+                }}>
+                {format === 'post' ? (
+                  <PostCard ref={cardRef} post={post} />
+                ) : (
+                  <StoryCard ref={cardRef} post={post} />
+                )}
+              </View>
+            </View>
           </View>
           <View style={styles.actions}>
             <View style={styles.flex}>
@@ -109,38 +147,62 @@ export function ShareCardSheet({ post, visible, onClose }: Props) {
   );
 }
 
-/**
- * The picture itself. Uses React Native's own Image (not expo-image) so Android can draw it
- * into a bitmap when it's captured.
- */
-function ShareCard({
-  post,
-  width,
-  format,
-  ref,
-}: {
-  post: TavernPost;
-  width: number;
-  format: Format;
-  ref: Ref<ComponentRef<typeof View>>;
-}) {
-  const height = width * FORMATS[format].ratio;
-  // Stories: keep the content clear of Instagram's profile bar (top) and reply box (bottom).
-  const storyPadding = format === 'story' ? { paddingTop: height * 0.11, paddingBottom: height * 0.13 } : null;
-  const kcal = post.totals.kcal > 0 ? `${formatNumber(post.totals.kcal)} kcal` : null;
-  const madeOf = post.items.map((i) => i.name).join(', ');
-  const star = qualityStar(post.totals);
+type CardProps = { post: TavernPost; ref: Ref<ComponentRef<typeof View>> };
 
+// These use React Native's own Image (not expo-image) so Android can draw them into a bitmap.
+
+function DishPhoto({ post, style }: { post: TavernPost; style: StyleProp<ViewStyle> }) {
+  return post.photo ? (
+    <Image source={{ uri: post.photo.url }} style={[styles.photo, style as object]} resizeMode="cover" />
+  ) : (
+    <View style={[styles.photo, styles.noPhoto, style]}>
+      <Sprite name="banana" scale={8} />
+    </View>
+  );
+}
+
+function CookTag({ post }: { post: TavernPost }) {
   return (
-    <View ref={ref} collapsable={false} style={[styles.card, { width, height }, storyPadding]}>
-      {post.photo ? (
-        <Image source={{ uri: post.photo.url }} style={styles.photo} resizeMode="cover" accessibilityIgnoresInvertColors />
+    <View style={styles.cook}>
+      {post.cook.pictureUrl ? (
+        <Image source={{ uri: post.cook.pictureUrl }} style={styles.cookPhoto} />
       ) : (
-        <View style={[styles.photo, styles.noPhoto]}>
-          <Sprite name="banana" scale={8} />
+        <View style={[styles.cookPhoto, styles.cookInitial, { backgroundColor: toneFor(post.cook.username) }]}>
+          <PixelText size={10} bold color="onAccent">
+            {post.cook.username.charAt(0).toUpperCase()}
+          </PixelText>
         </View>
       )}
+      <AppText variant="label" numberOfLines={1} style={styles.flexShrink}>
+        @{post.cook.username}
+      </AppText>
+    </View>
+  );
+}
 
+function Brand() {
+  return (
+    <View style={styles.brand}>
+      <Sprite name="banana" scale={2} />
+      <PixelText size={10} bold color="accent">
+        POTATOES
+      </PixelText>
+    </View>
+  );
+}
+
+function madeOfText(post: TavernPost) {
+  const madeOf = post.items.map((i) => i.name).join(', ');
+  return `${MEAL_TYPE_LABELS[post.mealType as MealType]}${madeOf && madeOf !== post.name ? ` · ${madeOf}` : ''}`;
+}
+
+/** 4:5: photo on top, dish and numbers below. */
+function PostCard({ post, ref }: CardProps) {
+  const kcal = post.totals.kcal > 0 ? `${formatNumber(post.totals.kcal)} kcal` : null;
+  const star = qualityStar(post.totals);
+  return (
+    <View ref={ref} collapsable={false} style={[styles.card, styles.postCard]}>
+      <DishPhoto post={post} style={styles.flex} />
       <View style={styles.info}>
         <View style={styles.titleRow}>
           <AppText variant="heading" numberOfLines={2} style={styles.flex}>
@@ -149,8 +211,7 @@ function ShareCard({
           <QualityStar totals={post.totals} />
         </View>
         <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-          {MEAL_TYPE_LABELS[post.mealType as MealType]}
-          {madeOf && madeOf !== post.name ? ` · ${madeOf}` : ''}
+          {madeOfText(post)}
         </AppText>
         <View style={styles.numbers}>
           {kcal ? (
@@ -166,29 +227,93 @@ function ShareCard({
           ) : null}
         </View>
       </View>
-
       <View style={styles.footer}>
-        <View style={styles.cook}>
-          {post.cook.pictureUrl ? (
-            <Image source={{ uri: post.cook.pictureUrl }} style={styles.cookPhoto} />
-          ) : (
-            <View style={[styles.cookPhoto, styles.cookInitial, { backgroundColor: toneFor(post.cook.username) }]}>
-              <PixelText size={10} bold color="onAccent">
-                {post.cook.username.charAt(0).toUpperCase()}
-              </PixelText>
-            </View>
-          )}
-          <AppText variant="label" numberOfLines={1} style={styles.flexShrink}>
-            @{post.cook.username}
+        <CookTag post={post} />
+        <Brand />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * 9:16: uses the extra height for detail rather than a bigger photo: a header, the dish,
+ * calories, a macro grid, the star and what's in it. Content stays clear of Instagram's
+ * profile bar (top) and reply box (bottom).
+ */
+function StoryCard({ post, ref }: CardProps) {
+  const star = qualityStar(post.totals);
+  const shownItems = post.items.slice(0, 3);
+  const moreItems = post.items.length - shownItems.length;
+  return (
+    <View ref={ref} collapsable={false} style={[styles.card, styles.storyCard]}>
+      <View style={styles.storyHeader}>
+        <Brand />
+        <AppText variant="caption" color="textSecondary">
+          {formatDate(new Date(post.eatenAt), 'EEE d MMM')}
+        </AppText>
+      </View>
+
+      <DishPhoto post={post} style={styles.storyPhoto} />
+
+      <View style={styles.info}>
+        <View style={styles.titleRow}>
+          <AppText variant="heading" numberOfLines={2} style={styles.flex}>
+            {post.name}
+          </AppText>
+          <QualityStar totals={post.totals} />
+        </View>
+        <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+          {MEAL_TYPE_LABELS[post.mealType as MealType]}
+          {star ? ` · ${star.label}: ${star.reason}` : ''}
+        </AppText>
+      </View>
+
+      <View style={styles.stats}>
+        <View style={styles.kcalRow}>
+          <AppText variant="title" tabular>
+            {post.totals.kcal > 0 ? formatNumber(post.totals.kcal) : '–'}
+          </AppText>
+          <AppText variant="label" color="textSecondary">
+            kcal
           </AppText>
         </View>
-        <View style={styles.brand}>
-          <Sprite name="banana" scale={2} />
-          <PixelText size={10} bold color="accent">
-            POTATOES
-          </PixelText>
+        <View style={styles.macroGrid}>
+          {MACROS.map((m) => (
+            <View key={m.field} style={styles.macroTile}>
+              <View style={[styles.macroDot, { backgroundColor: m.color }]} />
+              <AppText variant="caption" color="textSecondary" style={styles.flex}>
+                {m.label}
+              </AppText>
+              <AppText variant="label" tabular>
+                {Math.round(post.totals[m.field])}g
+              </AppText>
+            </View>
+          ))}
         </View>
       </View>
+
+      {post.items.length > 0 ? (
+        <View style={styles.itemList}>
+          {shownItems.map((item, i) => (
+            <View key={i} style={styles.itemRow}>
+              <AppText variant="caption" numberOfLines={1} style={styles.flex}>
+                {item.name}
+              </AppText>
+              <AppText variant="caption" color="textSecondary" tabular>
+                {formatNumber(item.amount)} {item.unit}
+              </AppText>
+            </View>
+          ))}
+          {moreItems > 0 ? (
+            <AppText variant="caption" color="textSecondary">
+              + {moreItems} more
+            </AppText>
+          ) : null}
+        </View>
+      ) : null}
+
+      <View style={styles.flex} />
+      <CookTag post={post} />
     </View>
   );
 }
@@ -214,22 +339,47 @@ const styles = StyleSheet.create({
   preview: {
     alignItems: 'center',
   },
+  previewBox: {
+    overflow: 'hidden',
+    borderRadius: radius.md,
+  },
   actions: {
     flexDirection: 'row',
     gap: spacing.sm,
   },
   card: {
+    width: BASE_WIDTH,
+    backgroundColor: colors.background,
+  },
+  postCard: {
+    height: BASE_WIDTH * FORMATS.post.ratio,
     padding: spacing.md,
     gap: spacing.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.background,
+  },
+  storyCard: {
+    height: BASE_WIDTH * FORMATS.story.ratio,
+    paddingHorizontal: spacing.xl,
+    // Instagram covers roughly the top 11% and bottom 13% of a story.
+    paddingTop: 72,
+    paddingBottom: 84,
+    gap: spacing.md,
     overflow: 'hidden',
   },
+  storyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   photo: {
-    flex: 1,
     width: '100%',
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
+  },
+  // Takes the room the text leaves, within limits, so long names never push content off the card.
+  storyPhoto: {
+    flex: 1,
+    minHeight: 110,
+    maxHeight: 220,
   },
   noPhoto: {
     alignItems: 'center',
@@ -247,6 +397,43 @@ const styles = StyleSheet.create({
   numbers: {
     gap: spacing.xs,
     marginTop: spacing.xs,
+  },
+  stats: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  kcalRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: spacing.xs,
+  },
+  macroGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: spacing.xs,
+    columnGap: spacing.lg,
+  },
+  macroTile: {
+    width: '45%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  macroDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  itemList: {
+    gap: 2,
+  },
+  itemRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
   footer: {
     flexDirection: 'row',
