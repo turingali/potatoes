@@ -67,7 +67,7 @@ func (s *Server) setUsername(ctx context.Context, in *SetUsernameInput) (*MeOutp
 	if err != nil {
 		return nil, err
 	}
-	return &MeOutput{Body: toUser(u)}, nil
+	return &MeOutput{Body: s.toUser(u)}, nil
 }
 
 // ---- Pinning ----

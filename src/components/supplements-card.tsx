@@ -4,8 +4,6 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { showAlert } from '@/components/dialog';
-
 import { describeError } from '@/api/client';
 import {
   useCreateSupplementIntake,
@@ -19,6 +17,7 @@ import { formatDose, type DoseUnit } from '@/lib/supplements';
 
 import { AppText } from './app-text';
 import { Button } from './button';
+import { showAlert } from './dialog';
 import { Icon } from './icon';
 import { Skeleton } from './skeleton';
 

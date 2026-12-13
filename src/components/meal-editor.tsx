@@ -4,8 +4,6 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 
-import { showAlert } from '@/components/dialog';
-
 import { describeError } from '@/api/client';
 import {
   getGetMealQueryKey,
@@ -42,6 +40,7 @@ import { useSession } from '@/lib/session';
 import { AppText } from './app-text';
 import { Button } from './button';
 import { Chip } from './chip';
+import { showAlert } from './dialog';
 import { Dropdown } from './dropdown';
 import { FoodRow } from './food-row';
 import { Icon } from './icon';

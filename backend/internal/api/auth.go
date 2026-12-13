@@ -62,6 +62,7 @@ func (s *Server) requireSession(next http.Handler) http.Handler {
 				slog.Warn("touch session", "err", err)
 			}
 		}
+		s.recordActivity(r.Context(), sess.UserID)
 		ctx := context.WithValue(r.Context(), userIDKey, sess.UserID)
 		ctx = context.WithValue(ctx, sessionIDKey, sess.ID)
 		next.ServeHTTP(w, r.WithContext(ctx))
@@ -170,10 +171,14 @@ type User struct {
 	Name       *string   `json:"name"`
 	Username   *string   `json:"username" doc:"Cook name shown in the Tavern; null until chosen"`
 	PictureURL *string   `json:"pictureUrl"`
+	IsAdmin    bool      `json:"isAdmin" doc:"Can see app-wide stats (GET /admin/stats)"`
 }
 
-func toUser(u dbgen.User) User {
-	return User{ID: u.ID, Email: u.Email, Name: u.Name, Username: u.Username, PictureURL: u.PictureUrl}
+func (s *Server) toUser(u dbgen.User) User {
+	return User{
+		ID: u.ID, Email: u.Email, Name: u.Name, Username: u.Username, PictureURL: u.PictureUrl,
+		IsAdmin: s.isAdmin(u),
+	}
 }
 
 type SignInOutput struct {
@@ -265,7 +270,7 @@ func (s *Server) registerAuth(api huma.API) {
 		if u, err = s.ensureUsername(ctx, u); err != nil {
 			return nil, err
 		}
-		return &MeOutput{Body: toUser(u)}, nil
+		return &MeOutput{Body: s.toUser(u)}, nil
 	})
 }
 
@@ -280,6 +285,6 @@ func (s *Server) signedIn(ctx context.Context, user dbgen.User) (*SignInOutput, 
 	}
 	out := &SignInOutput{}
 	out.Body.Token = token
-	out.Body.User = toUser(user)
+	out.Body.User = s.toUser(user)
 	return out, nil
 }

@@ -21,6 +21,7 @@ Migrations in `internal/db/migrations` are embedded and applied on startup.
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Enable "Continue with Strava" (strava.com/settings/api; callback domain = this server's domain) |
 | `CHESSCOM_CLIENT_ID` (+ optional `CHESSCOM_CLIENT_SECRET`) | Enable "Continue with Chess.com" once Chess.com approves OAuth access |
 | `PUBLIC_URL`   | This server's public base URL for OAuth callbacks. Defaults to `https://$RAILWAY_PUBLIC_DOMAIN`, else `http://localhost:$PORT` |
+| `ADMIN_EMAILS` | Comma-separated emails that can see app-wide stats (`GET /admin/stats`, the Stats screen in Account) |
 | `DEV_AUTH`     | `1` enables `POST /auth/dev` (sign in by email, no Google) — local only; refused on Railway |
 
 ## Auth

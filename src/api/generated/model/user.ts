@@ -15,6 +15,8 @@ export interface User {
      */
   email: string | null;
   id: string;
+  /** Can see app-wide stats (GET /admin/stats) */
+  isAdmin: boolean;
   /** @nullable */
   name: string | null;
   /** @nullable */

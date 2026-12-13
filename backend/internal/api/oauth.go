@@ -222,7 +222,7 @@ func (s *Server) finishOAuth(ctx context.Context, in *OAuthFinishInput) (*OAuthF
 		return nil, err
 	}
 	out := &OAuthFinishOutput{}
-	out.Body.User = toUser(user)
+	out.Body.User = s.toUser(user)
 	if !row.LinkUserID.Valid {
 		token, err := s.newSession(ctx, user.ID)
 		if err != nil {

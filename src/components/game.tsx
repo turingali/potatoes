@@ -3,8 +3,6 @@ import { format } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-
-import { showAlert } from '@/components/dialog';
 import Animated, { FadeIn, FadeOut, FadeOutUp } from 'react-native-reanimated';
 
 import { describeError } from '@/api/client';
@@ -25,6 +23,7 @@ import { MEALS_LIST_KEY } from '@/lib/query-client';
 
 import { AppText } from './app-text';
 import { Button } from './button';
+import { showAlert } from './dialog';
 import { PixelFrame, PixelText, SegmentBar, Sprite } from './pixel';
 
 // ---- Tier badge ----

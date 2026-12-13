@@ -133,6 +133,11 @@ type User struct {
 	Username      *string   `json:"username"`
 }
 
+type UserActivityDay struct {
+	UserID uuid.UUID   `json:"user_id"`
+	Day    pgtype.Date `json:"day"`
+}
+
 type UserIdentity struct {
 	UserID    uuid.UUID `json:"user_id"`
 	Provider  string    `json:"provider"`

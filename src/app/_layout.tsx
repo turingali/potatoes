@@ -79,6 +79,7 @@ function RootNavigator() {
         <Stack.Screen name="account" options={sheetOptions} />
         <Stack.Screen name="cook-name" options={sheetOptions} />
         <Stack.Screen name="cook/[username]" options={{ headerBackTitle: 'Back' }} />
+        <Stack.Screen name="stats" options={{ title: 'Stats', headerBackTitle: 'Back' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />

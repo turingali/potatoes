@@ -1000,6 +1000,154 @@
         ],
         "type": "object"
       },
+      "StatsDay": {
+        "additionalProperties": false,
+        "properties": {
+          "activeUsers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "day": {
+            "examples": [
+              "2026-12-13"
+            ],
+            "format": "date",
+            "type": "string"
+          },
+          "meals": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "newUsers": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "newUsers",
+          "activeUsers",
+          "meals"
+        ],
+        "type": "object"
+      },
+      "StatsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/StatsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "days": {
+            "description": "The last 30 UTC days, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/StatsDay"
+            },
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/StatsTotals"
+          }
+        },
+        "required": [
+          "totals",
+          "days"
+        ],
+        "type": "object"
+      },
+      "StatsTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "active1d": {
+            "description": "Users who opened the app today (UTC)",
+            "format": "int64",
+            "type": "integer"
+          },
+          "active30d": {
+            "description": "Users active in the last 30 days",
+            "format": "int64",
+            "type": "integer"
+          },
+          "active7d": {
+            "description": "Users active in the last 7 days",
+            "format": "int64",
+            "type": "integer"
+          },
+          "meals": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "meals7d": {
+            "description": "Meals logged in the last 7 days",
+            "format": "int64",
+            "type": "integer"
+          },
+          "newUsers30d": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "newUsers7d": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "photos": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pinnedMeals": {
+            "description": "Meals pinned to the Tavern",
+            "format": "int64",
+            "type": "integer"
+          },
+          "pinningCooks": {
+            "description": "Users who pinned at least one meal",
+            "format": "int64",
+            "type": "integer"
+          },
+          "returnableUsers": {
+            "description": "Users who signed up more than a day ago",
+            "format": "int64",
+            "type": "integer"
+          },
+          "returnedUsers": {
+            "description": "Of those, users who came back on a later day",
+            "format": "int64",
+            "type": "integer"
+          },
+          "users": {
+            "description": "All accounts",
+            "format": "int64",
+            "type": "integer"
+          },
+          "usersWithMeals": {
+            "description": "Users who logged at least one meal",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "users",
+          "newUsers7d",
+          "newUsers30d",
+          "active1d",
+          "active7d",
+          "active30d",
+          "meals",
+          "meals7d",
+          "usersWithMeals",
+          "photos",
+          "pinnedMeals",
+          "pinningCooks",
+          "returnableUsers",
+          "returnedUsers"
+        ],
+        "type": "object"
+      },
       "Supplement": {
         "additionalProperties": false,
         "properties": {
@@ -1538,6 +1686,10 @@
           "id": {
             "type": "string"
           },
+          "isAdmin": {
+            "description": "Can see app-wide stats (GET /admin/stats)",
+            "type": "boolean"
+          },
           "name": {
             "type": [
               "string",
@@ -1563,7 +1715,8 @@
           "email",
           "name",
           "username",
-          "pictureUrl"
+          "pictureUrl",
+          "isAdmin"
         ],
         "type": "object"
       }
@@ -1583,6 +1736,37 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/admin/stats": {
+      "get": {
+        "operationId": "getStats",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "App-wide usage numbers (admins only)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/auth/dev": {
       "post": {
         "operationId": "signInDev",

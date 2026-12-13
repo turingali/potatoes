@@ -2,14 +2,13 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { showAlert } from '@/components/dialog';
-
 import type { Photo } from '@/api/generated/model';
 import { colors, radius, spacing } from '@/constants/theme';
 import { pickPhoto, type PhotoDraft } from '@/lib/photos';
 
 import { AppText } from './app-text';
 import { Button } from './button';
+import { showAlert } from './dialog';
 import { Icon, type IconName } from './icon';
 
 type Props = {

@@ -3,8 +3,6 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { showAlert } from '@/components/dialog';
-
 import { describeError } from '@/api/client';
 import {
   disconnectIdentity,
@@ -16,6 +14,7 @@ import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { CookBadge } from '@/components/cook-badge';
+import { showAlert } from '@/components/dialog';
 import { SheetFrame } from '@/components/sheet-frame';
 import { Skeleton } from '@/components/skeleton';
 import { colors, radius, spacing } from '@/constants/theme';
@@ -114,6 +113,23 @@ export default function AccountScreen() {
           />
         </View>
       </View>
+
+      {user.isAdmin ? (
+        <View style={styles.section}>
+          <AppText variant="label" color="textSecondary" accessibilityRole="header">
+            Admin
+          </AppText>
+          <View style={[styles.list, styles.row]}>
+            <View style={styles.who}>
+              <AppText variant="body">App stats</AppText>
+              <AppText variant="caption" color="textSecondary">
+                Users, activity and meals logged
+              </AppText>
+            </View>
+            <Button label="Open" variant="secondary" compact onPress={() => router.push('/stats')} />
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.section}>
         <AppText variant="label" color="textSecondary" accessibilityRole="header">

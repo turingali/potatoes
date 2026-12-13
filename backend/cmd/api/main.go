@@ -61,7 +61,11 @@ func run() error {
 			googleAudiences = append(googleAudiences, a)
 		}
 	}
-	opts := api.Options{DevAuth: os.Getenv("DEV_AUTH") == "1"}
+	opts := api.Options{
+		DevAuth: os.Getenv("DEV_AUTH") == "1",
+		// Comma-separated emails that can see app-wide stats (GET /admin/stats).
+		AdminEmails: strings.Split(os.Getenv("ADMIN_EMAILS"), ","),
+	}
 	if len(googleAudiences) > 0 {
 		opts.VerifyGoogle = api.NewGoogleVerifier(googleAudiences)
 	} else if onRailway {

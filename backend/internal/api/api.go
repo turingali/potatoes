@@ -6,6 +6,8 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -29,6 +31,10 @@ type Server struct {
 	photos PhotoStore
 	// devAuth enables POST /auth/dev (local development only).
 	devAuth bool
+	// admins are the lowercase emails allowed to see app-wide stats.
+	admins map[string]bool
+	// activeToday remembers which users were already recorded as active today (user ID -> UTC day).
+	activeToday sync.Map
 }
 
 type Options struct {
@@ -37,13 +43,21 @@ type Options struct {
 	PublicURL    string
 	Photos       PhotoStore
 	DevAuth      bool
+	// AdminEmails can see app-wide stats.
+	AdminEmails []string
 }
 
 func NewServer(pool *pgxpool.Pool, opts Options) *Server {
+	admins := map[string]bool{}
+	for _, e := range opts.AdminEmails {
+		if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
+			admins[e] = true
+		}
+	}
 	return &Server{
 		pool: pool, q: dbgen.New(pool),
 		verifyGoogle: opts.VerifyGoogle, oauth: opts.OAuth, publicURL: opts.PublicURL,
-		photos: opts.Photos, devAuth: opts.DevAuth,
+		photos: opts.Photos, devAuth: opts.DevAuth, admins: admins,
 	}
 }
 
@@ -122,6 +136,7 @@ func (s *Server) Register(api huma.API) {
 	s.registerTavern(api)
 	s.registerSavedMeals(api)
 	s.registerSupplements(api)
+	s.registerStats(api)
 }
 
 type HealthOutput struct {

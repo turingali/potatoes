@@ -3,8 +3,6 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { showAlert } from '@/components/dialog';
-
 import { describeError } from '@/api/client';
 import {
   getGetSupplementQueryKey,
@@ -30,6 +28,7 @@ import {
 import { AppText } from './app-text';
 import { Button } from './button';
 import { Chip } from './chip';
+import { showAlert } from './dialog';
 import { Dropdown } from './dropdown';
 import { Icon } from './icon';
 import { NUTRITION_FIELDS, NutritionFields } from './nutrition-fields';
