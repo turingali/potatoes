@@ -31,7 +31,9 @@ type Server struct {
 	photos PhotoStore
 	// devAuth enables POST /auth/dev (local development only).
 	devAuth bool
-	// admins are the lowercase emails allowed to see app-wide stats.
+	// googleWebClientID is the OAuth web client the admin site's "Sign in with Google" uses.
+	googleWebClientID string
+	// admins are the lowercase emails allowed into the admin site (/admin).
 	admins map[string]bool
 	// activeToday remembers which users were already recorded as active today (user ID -> UTC day).
 	activeToday sync.Map
@@ -43,8 +45,10 @@ type Options struct {
 	PublicURL    string
 	Photos       PhotoStore
 	DevAuth      bool
-	// AdminEmails can see app-wide stats.
+	// AdminEmails can sign in to the admin site (/admin).
 	AdminEmails []string
+	// GoogleWebClientID is the web OAuth client ID for the admin site's Google sign-in.
+	GoogleWebClientID string
 }
 
 func NewServer(pool *pgxpool.Pool, opts Options) *Server {
@@ -58,6 +62,7 @@ func NewServer(pool *pgxpool.Pool, opts Options) *Server {
 		pool: pool, q: dbgen.New(pool),
 		verifyGoogle: opts.VerifyGoogle, oauth: opts.OAuth, publicURL: opts.PublicURL,
 		photos: opts.Photos, devAuth: opts.DevAuth, admins: admins,
+		googleWebClientID: opts.GoogleWebClientID,
 	}
 }
 
@@ -86,6 +91,8 @@ func (s *Server) Handler() http.Handler {
 	s.Register(api)
 	// Browser-only redirect target, so it's not part of the OpenAPI spec.
 	mux.HandleFunc("GET /auth/oauth/{provider}/callback", s.oauthCallback)
+	// The admin website (HTML, cookie sign-in), also outside the spec.
+	s.registerAdminSite(mux)
 	return logRequests(s.requireSession(mux))
 }
 
@@ -136,7 +143,6 @@ func (s *Server) Register(api huma.API) {
 	s.registerTavern(api)
 	s.registerSavedMeals(api)
 	s.registerSupplements(api)
-	s.registerStats(api)
 }
 
 type HealthOutput struct {

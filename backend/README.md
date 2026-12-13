@@ -21,8 +21,16 @@ Migrations in `internal/db/migrations` are embedded and applied on startup.
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Enable "Continue with Strava" (strava.com/settings/api; callback domain = this server's domain) |
 | `CHESSCOM_CLIENT_ID` (+ optional `CHESSCOM_CLIENT_SECRET`) | Enable "Continue with Chess.com" once Chess.com approves OAuth access |
 | `PUBLIC_URL`   | This server's public base URL for OAuth callbacks. Defaults to `https://$RAILWAY_PUBLIC_DOMAIN`, else `http://localhost:$PORT` |
-| `ADMIN_EMAILS` | Comma-separated emails that can see app-wide stats (`GET /admin/stats`, the Stats screen in Account) |
+| `ADMIN_EMAILS` | Comma-separated Google emails that can sign in to the admin site at `/admin` |
 | `DEV_AUTH`     | `1` enables `POST /auth/dev` (sign in by email, no Google) — local only; refused on Railway |
+
+## Admin site
+
+`/admin` is a small server-rendered website (`internal/api/admin.go`, `admin_templates/`), separate from the
+mobile app: app-wide stats now, moderation later. It signs in with "Sign in with Google" (the first
+`GOOGLE_CLIENT_IDS` entry, which needs this server's URL under *Authorized JavaScript origins*), only for
+`ADMIN_EMAILS`, and keeps the session in an HttpOnly cookie scoped to `/admin`. Activity comes from
+`user_activity_days`: one row per user per UTC day they used the app.
 
 ## Auth
 

@@ -63,11 +63,13 @@ func run() error {
 	}
 	opts := api.Options{
 		DevAuth: os.Getenv("DEV_AUTH") == "1",
-		// Comma-separated emails that can see app-wide stats (GET /admin/stats).
+		// Comma-separated emails that can sign in to the admin site (/admin).
 		AdminEmails: strings.Split(os.Getenv("ADMIN_EMAILS"), ","),
 	}
 	if len(googleAudiences) > 0 {
 		opts.VerifyGoogle = api.NewGoogleVerifier(googleAudiences)
+		// The first ID is the web client; the admin site's "Sign in with Google" uses it.
+		opts.GoogleWebClientID = googleAudiences[0]
 	} else if onRailway {
 		return errors.New("GOOGLE_CLIENT_IDS must be set when deployed")
 	} else {

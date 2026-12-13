@@ -82,8 +82,9 @@ func isPublic(path string) bool {
 		"/docs", "/openapi.json", "/openapi.yaml", "/openapi-3.0.json", "/openapi-3.0.yaml":
 		return true
 	}
-	// Browser sign-in: start, provider callback, finish.
-	return strings.HasPrefix(path, "/schemas/") || strings.HasPrefix(path, "/auth/oauth/")
+	// Browser sign-in: start, provider callback, finish. The admin site checks its own cookie session.
+	return strings.HasPrefix(path, "/schemas/") || strings.HasPrefix(path, "/auth/oauth/") ||
+		path == "/admin" || strings.HasPrefix(path, "/admin/")
 }
 
 func unauthorized(w http.ResponseWriter, detail string) {
@@ -171,14 +172,10 @@ type User struct {
 	Name       *string   `json:"name"`
 	Username   *string   `json:"username" doc:"Cook name shown in the Tavern; null until chosen"`
 	PictureURL *string   `json:"pictureUrl"`
-	IsAdmin    bool      `json:"isAdmin" doc:"Can see app-wide stats (GET /admin/stats)"`
 }
 
 func (s *Server) toUser(u dbgen.User) User {
-	return User{
-		ID: u.ID, Email: u.Email, Name: u.Name, Username: u.Username, PictureURL: u.PictureUrl,
-		IsAdmin: s.isAdmin(u),
-	}
+	return User{ID: u.ID, Email: u.Email, Name: u.Name, Username: u.Username, PictureURL: u.PictureUrl}
 }
 
 type SignInOutput struct {

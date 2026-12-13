@@ -114,23 +114,6 @@ export default function AccountScreen() {
         </View>
       </View>
 
-      {user.isAdmin ? (
-        <View style={styles.section}>
-          <AppText variant="label" color="textSecondary" accessibilityRole="header">
-            Admin
-          </AppText>
-          <View style={[styles.list, styles.row]}>
-            <View style={styles.who}>
-              <AppText variant="body">App stats</AppText>
-              <AppText variant="caption" color="textSecondary">
-                Users, activity and meals logged
-              </AppText>
-            </View>
-            <Button label="Open" variant="secondary" compact onPress={() => router.push('/stats')} />
-          </View>
-        </View>
-      ) : null}
-
       <View style={styles.section}>
         <AppText variant="label" color="textSecondary" accessibilityRole="header">
           Sign-in methods

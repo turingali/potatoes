@@ -1,0 +1,82 @@
+{{define "stats.html"}}{{template "head" .}}
+<header>
+  <div>
+    <h1>App stats</h1>
+    <div class="faint">Updated {{.Generated}} · reload for fresh numbers</div>
+  </div>
+  <form method="post" action="/admin/logout"><button class="btn" type="submit">Sign out</button></form>
+</header>
+
+{{with .Totals}}
+<h2>People</h2>
+<div class="grid">
+  <div class="card tile"><div class="value">{{.Users}}</div><div class="label">Users</div><div class="detail">+{{.NewUsers7d}} this week</div></div>
+  <div class="card tile"><div class="value">{{.Active1d}}</div><div class="label">Active today</div><div class="detail">UTC day</div></div>
+  <div class="card tile"><div class="value">{{.Active7d}}</div><div class="label">Active this week</div></div>
+  <div class="card tile"><div class="value">{{.Active30d}}</div><div class="label">Active this month</div></div>
+  <div class="card tile"><div class="value">{{if $.HasReturnRate}}{{$.ReturnRate}}%{{else}}–{{end}}</div><div class="label">Came back</div><div class="detail">{{.ReturnedUsers}} of {{.ReturnableUsers}} used it on a later day</div></div>
+  <div class="card tile"><div class="value">{{.NewUsers30d}}</div><div class="label">New this month</div></div>
+</div>
+
+<h2>Logging</h2>
+<div class="grid">
+  <div class="card tile"><div class="value">{{.Meals}}</div><div class="label">Meals logged</div><div class="detail">{{.Meals7d}} this week</div></div>
+  <div class="card tile"><div class="value">{{.UsersWithMeals}}</div><div class="label">Users who logged</div></div>
+  <div class="card tile"><div class="value">{{.Photos}}</div><div class="label">Photos</div></div>
+  <div class="card tile"><div class="value">{{.PinnedMeals}}</div><div class="label">Pinned to the Tavern</div><div class="detail">by {{.PinningCooks}} {{if eq .PinningCooks 1}}cook{{else}}cooks{{end}}</div></div>
+</div>
+{{end}}
+
+<h2>Last 30 days</h2>
+<div class="charts">
+{{range $ci, $c := .Charts}}
+  <figure class="card chart">
+    <figcaption><span class="label">{{.Title}}</span><span class="faint">{{.Total}} in 30 days</span></figcaption>
+    <div class="bars" role="img" aria-label="{{.Title}}: {{.Total}} in the last 30 days, at most {{.Max}} in one day">
+      {{range $bi, $b := .Bars}}
+      <div class="slot" tabindex="0" aria-label="{{shortDay .Day}}: {{.Value}}">
+        <div class="bar{{if eq .Value 0}} zero{{end}}" id="b{{$ci}}-{{$bi}}"></div>
+        <div class="tip">{{shortDay .Day}} · <b>{{.Value}}</b></div>
+      </div>
+      {{end}}
+    </div>
+    <div class="axis faint"><span>{{shortDay (index .Bars 0).Day}}</span><span>max {{.Max}}</span><span>Today</span></div>
+    <details>
+      <summary class="faint">Show as table</summary>
+      <table>
+        <thead><tr><th>Day (UTC)</th><th>Count</th></tr></thead>
+        <tbody>{{range .Bars}}<tr><td>{{shortDay .Day}}</td><td>{{.Value}}</td></tr>{{end}}</tbody>
+      </table>
+    </details>
+  </figure>
+{{end}}
+</div>
+<p class="faint">Days are UTC. “Active” means the app was used that day; this admin site doesn’t count.</p>
+
+<style nonce="{{.Nonce}}">
+  .charts { display: grid; gap: 8px; }
+  .chart { margin: 0; display: grid; gap: 8px; }
+  .chart figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .chart .label { font-weight: 600; font-size: 14px; }
+  .bars { height: 140px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--border); }
+  .slot { flex: 1; height: 100%; display: flex; align-items: flex-end; position: relative; outline: none; }
+  .bar { width: 100%; min-height: 4px; background: var(--accent); border-radius: 4px 4px 0 0; }
+  .bar.zero { min-height: 0; height: 2px !important; background: var(--border); border-radius: 0; }
+  .slot:hover .bar:not(.zero), .slot:focus-visible .bar:not(.zero) { background: var(--accent-pressed); }
+  .tip {
+    display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    white-space: nowrap; background: var(--text); color: #fff; font-size: 12px; padding: 4px 8px; border-radius: 6px;
+    pointer-events: none; z-index: 1;
+  }
+  .slot:hover .tip, .slot:focus-visible .tip { display: block; }
+  .slot:first-child .tip { left: 0; transform: none; }
+  .slot:last-child .tip { left: auto; right: 0; transform: none; }
+  .axis { display: flex; justify-content: space-between; }
+  details summary { cursor: pointer; }
+  table { border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  th, td { text-align: left; padding: 4px 16px 4px 0; border-bottom: 1px solid var(--muted); }
+  td:last-child, th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  {{range $ci, $c := .Charts}}{{range $bi, $b := .Bars}}#b{{$ci}}-{{$bi}} { height: {{pct .Value $c.Max}}%; }
+  {{end}}{{end}}
+</style>
+{{template "foot" .}}{{end}}

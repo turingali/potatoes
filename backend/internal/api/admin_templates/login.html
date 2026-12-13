@@ -1,0 +1,34 @@
+{{define "login.html"}}{{template "head" .}}
+<header><h1>potatoes admin</h1></header>
+<div class="card login">
+  <p>Sign in with the Google account listed in <code>ADMIN_EMAILS</code>.</p>
+  {{if .GoogleClientID}}
+  <div id="g_id_onload" data-client_id="{{.GoogleClientID}}" data-callback="potatoesSignIn"
+       data-auto_prompt="false" data-ux_mode="popup"></div>
+  <div class="g_id_signin" data-type="standard" data-theme="outline" data-text="signin_with"
+       data-shape="pill" data-size="large"></div>
+  {{else}}
+  <p class="error">Google sign-in isn't configured on this server (GOOGLE_CLIENT_IDS).</p>
+  {{end}}
+  <p class="error" id="error" role="alert"></p>
+</div>
+<style nonce="{{.Nonce}}">.login { max-width: 420px; display: grid; gap: 12px; } .login p { margin: 0; }</style>
+<script nonce="{{.Nonce}}">
+  window.potatoesSignIn = async function (response) {
+    const error = document.getElementById('error');
+    error.textContent = '';
+    try {
+      const res = await fetch('/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: response.credential }),
+      });
+      if (res.ok) { location.reload(); return; }
+      error.textContent = (await res.text()).trim() || 'Sign-in failed. Try again.';
+    } catch {
+      error.textContent = 'Couldn’t reach the server. Check your connection and try again.';
+    }
+  };
+</script>
+<script src="https://accounts.google.com/gsi/client" async nonce="{{.Nonce}}"></script>
+{{template "foot" .}}{{end}}
