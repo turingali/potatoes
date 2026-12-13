@@ -10,6 +10,7 @@ import { CookBadge } from '@/components/cook-badge';
 import { SheetFrame } from '@/components/sheet-frame';
 import { TextField } from '@/components/text-field';
 import { spacing } from '@/constants/theme';
+import { track } from '@/lib/analytics';
 import { queryClient, TAVERN_KEY } from '@/lib/query-client';
 import { useSession } from '@/lib/session';
 import { cookNameError } from '@/lib/tavern';
@@ -35,6 +36,7 @@ export default function CookNameScreen() {
     setServerError(null);
     try {
       const user = await setUsername({ username: normalized });
+      track('cook_name_changed');
       await setUser(user);
       void queryClient.invalidateQueries({ queryKey: TAVERN_KEY });
       router.back();

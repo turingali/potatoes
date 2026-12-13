@@ -12,6 +12,7 @@ import {
 } from '@/api/generated/endpoints';
 import type { SupplementIntake } from '@/api/generated/model';
 import { colors, radius, spacing } from '@/constants/theme';
+import { track } from '@/lib/analytics';
 import { SUPPLEMENT_INTAKES_KEY } from '@/lib/query-client';
 import { formatDose, type DoseUnit } from '@/lib/supplements';
 
@@ -105,6 +106,7 @@ export function SupplementsCard({ day, intakes }: Props) {
         await createIntake.mutateAsync({
           data: { supplementId: row.supplementId, takenAt: takenAt.toISOString() },
         });
+        track('supplement_taken');
       }
       await queryClient.invalidateQueries({ queryKey: SUPPLEMENT_INTAKES_KEY });
     } catch (e) {

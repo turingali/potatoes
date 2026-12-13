@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { describeError } from '@/api/client';
 import { getGetMealQueryKey } from '@/api/generated/endpoints';
 import { showAlert } from '@/components/dialog';
+import { track } from '@/lib/analytics';
 import { COOKS_KEY, MEALS_LIST_KEY, queryClient, TAVERN_KEY } from '@/lib/query-client';
 import { uploadMealPhoto, type PickedPhoto } from '@/lib/photos';
 
@@ -45,8 +46,10 @@ export function startPhotoUpload(mealId: string, mealName: string, photo: Picked
         void queryClient.invalidateQueries({ queryKey: COOKS_KEY });
       }
       update((m) => m.delete(mealId));
+      track('photo_uploaded', { ok: true });
     } catch (e) {
       update((m) => m.delete(mealId));
+      track('photo_uploaded', { ok: false });
       showAlert(`Photo for “${mealName}” didn’t upload`, describeError(e), [
         { text: 'Skip photo', style: 'cancel' },
         { text: 'Try again', onPress: () => startPhotoUpload(mealId, mealName, photo) },

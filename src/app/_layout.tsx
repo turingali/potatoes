@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 
 import { DialogHost } from '@/components/dialog';
 import { colors, FONT_FILES, fonts, radius } from '@/constants/theme';
+import { useAnalytics } from '@/lib/analytics';
 import { queryClient } from '@/lib/query-client';
 import { SessionProvider, useSession } from '@/lib/session';
 
@@ -60,6 +61,7 @@ function RootNavigator() {
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   const fontsReady = fontsLoaded || !!fontError; // On error, fall back to the system font rather than hang.
   const { state } = useSession();
+  useAnalytics();
   const ready = fontsReady && state.status !== 'loading';
   const signedIn = state.status === 'signedIn';
 

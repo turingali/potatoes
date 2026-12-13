@@ -18,6 +18,7 @@ import {
   type HotbarEntry,
   type weeklyBoss,
 } from '@/lib/game';
+import { track } from '@/lib/analytics';
 import { defaultEatenAt, mealTypeForTime, toDayParam } from '@/lib/meals';
 import { MEALS_LIST_KEY } from '@/lib/query-client';
 
@@ -152,6 +153,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
       const mealType = mealTypeForTime(new Date());
       const created = await createMeal.mutateAsync({ data: relogInput(entry.latest, day, mealType) });
       popFor(entry.key, 1);
+      track('meal_relogged', { meal_type: mealType });
       showToast({ kind: 'logged', name: entry.name, mealId: created.id });
       await refresh();
     } catch (e) {
@@ -173,6 +175,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
     try {
       await deleteMeal.mutateAsync({ id: latest.id });
       popFor(entry.key, -1);
+      track('meal_deleted');
       showToast({ kind: 'removed', name: entry.name, meal: latest });
       await refresh();
     } catch (e) {

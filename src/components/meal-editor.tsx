@@ -31,6 +31,7 @@ import {
   type ItemFormValues,
   type MealFormValues,
 } from '@/lib/meal-form';
+import { track } from '@/lib/analytics';
 import { defaultEatenAt, formatNumber, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
 import { startPhotoUpload } from '@/lib/photo-uploads';
 import { removeMealPhoto, type PhotoDraft } from '@/lib/photos';
@@ -192,9 +193,19 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
             setPhotoSaving(false);
           }
         }
+        if (!mode.meal) {
+          track('meal_logged', {
+            meal_type: parsed.mealType,
+            items: parsed.items.length,
+            has_photo: photo?.kind === 'picked',
+            pinned,
+            from_saved: !!pickedSaved,
+          });
+        }
         if (pinned !== wasPinned || (pinned && !mode.meal)) {
           try {
             saved = await shareMeal(saved.id, { shared: pinned });
+            if (pinned !== wasPinned) track('meal_pinned', { pinned });
           } catch (e) {
             showAlert('Meal saved', `It couldn’t be ${pinned ? 'pinned to' : 'taken off'} the Tavern: ${describeError(e)}`);
           }
@@ -224,6 +235,7 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
           queryClient.setQueryData(getGetSavedMealQueryKey(mode.saved.id), updated);
         } else {
           await createSaved.mutateAsync({ data });
+          track('saved_meal_created', { items: data.items.length });
         }
         queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
       }
@@ -254,6 +266,7 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
                 queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
               } else {
                 await deleteMeal.mutateAsync({ id: editing.id });
+                track('meal_deleted');
                 queryClient.removeQueries({ queryKey: getGetMealQueryKey(editing.id) });
                 queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });
                 if (wasPinned) {
