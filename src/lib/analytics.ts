@@ -33,7 +33,7 @@ type Events = {
   saved_meal_created: { items: number };
   supplement_taken: Record<string, never>;
   cook_name_changed: Record<string, never>;
-  card_shared: { has_photo: boolean };
+  card_shared: { has_photo: boolean; format: 'post' | 'story' };
 };
 
 /** Records one product event. Properties are counts and flags only, never user content. */
