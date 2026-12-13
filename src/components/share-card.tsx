@@ -1,4 +1,4 @@
-import { format as formatDate } from 'date-fns';
+import { format as formatDate, isToday, startOfDay } from 'date-fns';
 import * as Sharing from 'expo-sharing';
 import { useRef, useState, type ComponentRef, type Ref } from 'react';
 import {
@@ -14,10 +14,11 @@ import {
 import { captureRef } from 'react-native-view-shot';
 
 import { describeError } from '@/api/client';
-import type { TavernPost } from '@/api/generated/model';
+import { useListMeals, useListSupplementIntakes } from '@/api/generated/endpoints';
+import type { Meal, SupplementIntake, TavernPost } from '@/api/generated/model';
 import { colors, radius, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
-import { formatNumber, MEAL_TYPE_LABELS, type MealType } from '@/lib/meals';
+import { dayRange, formatNumber, MEAL_TYPE_LABELS, type MealType } from '@/lib/meals';
 import { qualityStar } from '@/lib/tavern';
 
 import { AppText } from './app-text';
@@ -28,6 +29,8 @@ import { showAlert } from './dialog';
 import { MacroLine } from './macro-line';
 import { PixelText, Sprite } from './pixel';
 import { QualityStar } from './quality-star';
+import { Skeleton } from './skeleton';
+import { SummaryCard } from './summary-card';
 
 /**
  * Both pictures are laid out at a fixed 360-point width (so text is the same size on every
@@ -44,13 +47,6 @@ const FORMATS: Record<Format, { label: string; ratio: number; description: strin
   // 1080 × 1920: Instagram and WhatsApp stories.
   story: { label: 'Story', ratio: 16 / 9, description: 'Tall picture for stories' },
 };
-
-const MACROS = [
-  { field: 'proteinG', label: 'Protein', color: colors.protein },
-  { field: 'carbsG', label: 'Carbs', color: colors.carbs },
-  { field: 'fatG', label: 'Fat', color: colors.fat },
-  { field: 'fiberG', label: 'Fiber', color: colors.fiber },
-] as const;
 
 type Props = {
   post: TavernPost;
@@ -73,6 +69,16 @@ export function ShareCardSheet({ post, visible, onClose }: Props) {
   const sheetWidth = fit(FORMATS.post.ratio);
   const previewWidth = fit(ratio);
   const scale = previewWidth / BASE_WIDTH;
+
+  // The story shows the whole day's progress (the Today card) for the day this dish was eaten.
+  // Only your own dishes can be shared, so these are your meals; usually already cached from Today.
+  const range = dayRange(startOfDay(new Date(post.eatenAt)));
+  const wantDay = visible && format === 'story';
+  const dayMeals = useListMeals(range, { query: { enabled: wantDay } });
+  const dayIntakes = useListSupplementIntakes(range, { query: { enabled: wantDay } });
+  const day =
+    dayMeals.data && dayIntakes.data ? { meals: dayMeals.data.meals, intakes: dayIntakes.data.intakes } : null;
+  const dayFailed = dayMeals.isError || dayIntakes.isError;
 
   const share = async () => {
     setSharing(true);
@@ -128,7 +134,7 @@ export function ShareCardSheet({ post, visible, onClose }: Props) {
                 {format === 'post' ? (
                   <PostCard ref={cardRef} post={post} />
                 ) : (
-                  <StoryCard ref={cardRef} post={post} />
+                  <StoryCard ref={cardRef} post={post} day={day} dayFailed={dayFailed} />
                 )}
               </View>
             </View>
@@ -138,7 +144,13 @@ export function ShareCardSheet({ post, visible, onClose }: Props) {
               <Button label="Close" variant="secondary" onPress={onClose} disabled={sharing} />
             </View>
             <View style={styles.flex}>
-              <Button label="Share" icon="share" onPress={share} loading={sharing} />
+              <Button
+                label="Share"
+                icon="share"
+                onPress={share}
+                loading={sharing}
+                disabled={format === 'story' && !day && !dayFailed}
+              />
             </View>
           </View>
         </View>
@@ -236,20 +248,24 @@ function PostCard({ post, ref }: CardProps) {
 }
 
 /**
- * 9:16: uses the extra height for detail rather than a bigger photo: a header, the dish,
- * calories, a macro grid, the star and what's in it. Content stays clear of Instagram's
- * profile bar (top) and reply box (bottom).
+ * 9:16: the dish on top and, below it, the day's progress against your goals (the same card
+ * as on Today). Content stays clear of Instagram's profile bar (top) and reply box (bottom).
  */
-function StoryCard({ post, ref }: CardProps) {
+function StoryCard({
+  post,
+  day,
+  dayFailed,
+  ref,
+}: CardProps & { day: { meals: Meal[]; intakes: SupplementIntake[] } | null; dayFailed: boolean }) {
   const star = qualityStar(post.totals);
-  const shownItems = post.items.slice(0, 3);
-  const moreItems = post.items.length - shownItems.length;
+  const eatenAt = new Date(post.eatenAt);
+  const kcal = post.totals.kcal > 0 ? `${formatNumber(post.totals.kcal)} kcal` : null;
   return (
     <View ref={ref} collapsable={false} style={[styles.card, styles.storyCard]}>
       <View style={styles.storyHeader}>
         <Brand />
         <AppText variant="caption" color="textSecondary">
-          {formatDate(new Date(post.eatenAt), 'EEE d MMM')}
+          {formatDate(eatenAt, 'EEE d MMM')}
         </AppText>
       </View>
 
@@ -263,57 +279,27 @@ function StoryCard({ post, ref }: CardProps) {
           <QualityStar totals={post.totals} />
         </View>
         <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-          {MEAL_TYPE_LABELS[post.mealType as MealType]}
-          {star ? ` · ${star.label}: ${star.reason}` : ''}
+          {[MEAL_TYPE_LABELS[post.mealType as MealType], kcal, star?.label].filter(Boolean).join(' · ')}
         </AppText>
+        <MacroLine grams={post.totals} />
       </View>
 
-      <View style={styles.stats}>
-        <View style={styles.kcalRow}>
-          <AppText variant="title" tabular>
-            {post.totals.kcal > 0 ? formatNumber(post.totals.kcal) : '–'}
-          </AppText>
+      {dayFailed ? null : (
+        <View style={styles.dayBlock}>
           <AppText variant="label" color="textSecondary">
-            kcal
+            {isToday(eatenAt) ? 'My day so far' : 'My day'}
           </AppText>
+          {day ? (
+            <SummaryCard meals={day.meals} intakes={day.intakes} />
+          ) : (
+            <Skeleton height={150} rounded={radius.lg} />
+          )}
         </View>
-        <View style={styles.macroGrid}>
-          {MACROS.map((m) => (
-            <View key={m.field} style={styles.macroTile}>
-              <View style={[styles.macroDot, { backgroundColor: m.color }]} />
-              <AppText variant="caption" color="textSecondary" style={styles.flex}>
-                {m.label}
-              </AppText>
-              <AppText variant="label" tabular>
-                {Math.round(post.totals[m.field])}g
-              </AppText>
-            </View>
-          ))}
-        </View>
+      )}
+
+      <View style={styles.storyFooter}>
+        <CookTag post={post} />
       </View>
-
-      {post.items.length > 0 ? (
-        <View style={styles.itemList}>
-          {shownItems.map((item, i) => (
-            <View key={i} style={styles.itemRow}>
-              <AppText variant="caption" numberOfLines={1} style={styles.flex}>
-                {item.name}
-              </AppText>
-              <AppText variant="caption" color="textSecondary" tabular>
-                {formatNumber(item.amount)} {item.unit}
-              </AppText>
-            </View>
-          ))}
-          {moreItems > 0 ? (
-            <AppText variant="caption" color="textSecondary">
-              + {moreItems} more
-            </AppText>
-          ) : null}
-        </View>
-      ) : null}
-
-      <View style={styles.flex} />
-      <CookTag post={post} />
     </View>
   );
 }
@@ -378,8 +364,8 @@ const styles = StyleSheet.create({
   // Takes the room the text leaves, within limits, so long names never push content off the card.
   storyPhoto: {
     flex: 1,
-    minHeight: 110,
-    maxHeight: 220,
+    minHeight: 100,
+    maxHeight: 240,
   },
   noPhoto: {
     alignItems: 'center',
@@ -398,42 +384,11 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     marginTop: spacing.xs,
   },
-  stats: {
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+  storyFooter: {
+    marginTop: 'auto',
   },
-  kcalRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
+  dayBlock: {
     gap: spacing.xs,
-  },
-  macroGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: spacing.xs,
-    columnGap: spacing.lg,
-  },
-  macroTile: {
-    width: '45%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  macroDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  itemList: {
-    gap: 2,
-  },
-  itemRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
   },
   footer: {
     flexDirection: 'row',
