@@ -10,11 +10,13 @@ import { formatNumber, MEAL_TYPE_LABELS, type MealType } from '@/lib/meals';
 
 import { AppText } from './app-text';
 import { CookBadge } from './cook-badge';
+import { Icon } from './icon';
 import { MacroLine } from './macro-line';
 import { photoSource } from './meal-photo';
 import { PhotoPeek } from './photo-peek';
 import { Sprite } from './pixel';
 import { QualityStar } from './quality-star';
+import { ShareCardSheet } from './share-card';
 
 // Notes pinned to the board, each at a slightly different angle.
 const TILTS = ['-0.6deg', '0.4deg', '-0.2deg', '0.7deg'];
@@ -30,6 +32,7 @@ type Props = {
 export function TavernCard({ post, index, showCook = true }: Props) {
   const router = useRouter();
   const [peeking, setPeeking] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const when = formatDistanceToNowStrict(new Date(post.sharedAt), { addSuffix: true });
   const madeOf = post.items.map((i) => i.name).join(', ');
   const kcal = post.totals.kcal > 0 ? `${formatNumber(post.totals.kcal)} kcal` : null;
@@ -106,15 +109,28 @@ export function TavernCard({ post, index, showCook = true }: Props) {
           {madeOf && madeOf !== post.name ? ` · ${madeOf}` : ''}
         </AppText>
 
-        <View style={styles.macros}>
-          {kcal ? (
-            <AppText variant="label" tabular>
-              {kcal}
-            </AppText>
+        <View style={styles.bottomRow}>
+          <View style={styles.macros}>
+            {kcal ? (
+              <AppText variant="label" tabular>
+                {kcal}
+              </AppText>
+            ) : null}
+            <MacroLine grams={post.totals} />
+          </View>
+          {post.mine ? (
+            <Pressable
+              onPress={() => setSharing(true)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Share ${post.name} as a picture`}
+              style={({ pressed }) => [styles.shareButton, pressed && styles.shareButtonPressed]}>
+              <Icon name="share" size={18} color="textSecondary" />
+            </Pressable>
           ) : null}
-          <MacroLine grams={post.totals} />
         </View>
       </View>
+      {post.mine ? <ShareCardSheet post={post} visible={sharing} onClose={() => setSharing(false)} /> : null}
     </View>
   );
 }
@@ -169,8 +185,25 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: spacing.sm,
   },
+  bottomRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+  },
   macros: {
+    flex: 1,
     gap: spacing.xs,
+  },
+  shareButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceMuted,
+  },
+  shareButtonPressed: {
+    backgroundColor: colors.border,
   },
   flex: {
     flex: 1,
