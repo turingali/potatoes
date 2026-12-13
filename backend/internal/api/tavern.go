@@ -106,9 +106,11 @@ func (s *Server) shareMeal(ctx context.Context, in *ShareMealInput) (*MealOutput
 
 // ---- Board ----
 
-// Cook is how a person appears in the Tavern: their cook name only.
+// Cook is how a person appears in the Tavern: their cook name and account photo (if any).
+// Never their real name or email.
 type Cook struct {
-	Username string `json:"username"`
+	Username   string  `json:"username"`
+	PictureURL *string `json:"pictureUrl" doc:"Account photo (from Google); null shows the initial instead"`
 }
 
 type TavernItem struct {
@@ -223,7 +225,7 @@ func (s *Server) tavernPage(ctx context.Context, in TavernInput, cookID *uuid.UU
 			items[j] = TavernItem{Name: it.Name, Amount: it.Amount, Unit: it.Unit}
 		}
 		page.Posts[i] = TavernPost{
-			ID: m.ID, Cook: Cook{Username: *r.CookUsername}, Name: m.Name, MealType: m.MealType,
+			ID: m.ID, Cook: Cook{Username: *r.CookUsername, PictureURL: r.CookPictureUrl}, Name: m.Name, MealType: m.MealType,
 			EatenAt: m.EatenAt, SharedAt: r.Meal.SharedAt.Time.UTC(), Items: items, Totals: m.Totals,
 			Photo: m.Photo, Mine: r.Meal.UserID == me,
 		}
@@ -273,7 +275,7 @@ func (s *Server) registerTavern(api huma.API) {
 			return nil, err
 		}
 		return &CookProfileOutput{Body: CookProfile{
-			Cook: Cook{Username: *u.Username}, PinnedCount: n, JoinedAt: u.CreatedAt.UTC(), Mine: u.ID == s.userID(ctx),
+			Cook: Cook{Username: *u.Username, PictureURL: u.PictureUrl}, PinnedCount: n, JoinedAt: u.CreatedAt.UTC(), Mine: u.ID == s.userID(ctx),
 		}}, nil
 	})
 

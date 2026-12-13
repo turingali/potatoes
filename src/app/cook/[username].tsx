@@ -22,7 +22,7 @@ export default function CookScreen() {
 
   const header = (
     <View style={styles.card}>
-      <CookBadge username={username} size={64} />
+      <CookBadge username={username} pictureUrl={cook.data?.cook.pictureUrl} size={64} />
       <View style={styles.text}>
         <PixelText size={12} bold numberOfLines={1}>
           @{username.toUpperCase()}

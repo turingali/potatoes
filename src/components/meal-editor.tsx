@@ -81,9 +81,8 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
         ? initial.items[0].key
         : null,
   );
-  const [justAddedKey, setJustAddedKey] = useState<string | null>(
-    isNewLog && !fromSavedName ? initial.items[0].key : null,
-  );
+  // Only "Add another food" focuses a field; opening the sheet leaves the keyboard closed.
+  const [justAddedKey, setJustAddedKey] = useState<string | null>(null);
   const [pickedSaved, setPickedSaved] = useState<string | undefined>(fromSavedName);
   const [addToSaved, setAddToSaved] = useState(false);
   const savedPhoto = isLog ? mode.meal?.photo : undefined;
@@ -577,11 +576,15 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   titleInput: {
-    ...typography.title,
+    // No lineHeight: on Android a TextInput with a tight line height clips the top of its text.
+    fontFamily: typography.title.fontFamily,
     fontSize: 24,
-    lineHeight: 30,
+    letterSpacing: typography.title.letterSpacing,
     color: colors.text,
-    padding: 0,
+    minHeight: 36,
+    paddingVertical: 2,
+    paddingHorizontal: 0,
+    textAlignVertical: 'center',
   },
   metaRow: {
     flexDirection: 'row',

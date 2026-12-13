@@ -78,7 +78,7 @@ export function TavernCard({ post, index, showCook = true }: Props) {
               accessibilityRole="link"
               accessibilityLabel={`Cook ${post.cook.username}${post.mine ? ', you' : ''}. Opens their profile.`}
               style={({ pressed }) => [styles.cook, pressed && styles.pressed]}>
-              <CookBadge username={post.cook.username} size={28} />
+              <CookBadge username={post.cook.username} pictureUrl={post.cook.pictureUrl} size={28} />
               <AppText variant="label" numberOfLines={1} style={styles.flexShrink}>
                 @{post.cook.username}
                 {post.mine ? ' (you)' : ''}

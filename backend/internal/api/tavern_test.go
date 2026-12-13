@@ -68,6 +68,9 @@ func TestTavern(t *testing.T) {
 			t.Fatalf("posts = %v", posts)
 		}
 		p := posts[0].(map[string]any)
+		if p["cook"].(map[string]any)["pictureUrl"] == nil {
+			t.Errorf("post has no cook picture: %v", p["cook"])
+		}
 		if p["cook"].(map[string]any)["username"] != "chef_alice" || p["mine"] != false || p["name"] != "Paneer bowl" {
 			t.Errorf("post = %v", p)
 		}

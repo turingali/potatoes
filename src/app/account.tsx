@@ -98,7 +98,7 @@ export default function AccountScreen() {
           Tavern
         </AppText>
         <View style={[styles.list, styles.row]}>
-          {user.username ? <CookBadge username={user.username} size={32} /> : null}
+          {user.username ? <CookBadge username={user.username} pictureUrl={user.pictureUrl} size={32} /> : null}
           <View style={styles.who}>
             <AppText variant="body">{user.username ? `@${user.username}` : 'No cook name yet'}</AppText>
             <AppText variant="caption" color="textSecondary">

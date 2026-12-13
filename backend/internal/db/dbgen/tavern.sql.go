@@ -25,7 +25,7 @@ func (q *Queries) CountSharedMeals(ctx context.Context, userID uuid.UUID) (int64
 }
 
 const listTavern = `-- name: ListTavern :many
-SELECT m.id, m.user_id, m.eaten_at, m.meal_type, m.name, m.note, m.created_at, m.updated_at, m.shared_at, u.username AS cook_username
+SELECT m.id, m.user_id, m.eaten_at, m.meal_type, m.name, m.note, m.created_at, m.updated_at, m.shared_at, u.username AS cook_username, u.picture_url AS cook_picture_url
 FROM meals m
 JOIN users u ON u.id = m.user_id
 WHERE m.shared_at IS NOT NULL
@@ -44,8 +44,9 @@ type ListTavernParams struct {
 }
 
 type ListTavernRow struct {
-	Meal         Meal    `json:"meal"`
-	CookUsername *string `json:"cook_username"`
+	Meal           Meal    `json:"meal"`
+	CookUsername   *string `json:"cook_username"`
+	CookPictureUrl *string `json:"cook_picture_url"`
 }
 
 // Newest pins first, keyset-paginated on (shared_at, id). Only cooks with a name appear.
@@ -74,6 +75,7 @@ func (q *Queries) ListTavern(ctx context.Context, arg ListTavernParams) ([]ListT
 			&i.Meal.UpdatedAt,
 			&i.Meal.SharedAt,
 			&i.CookUsername,
+			&i.CookPictureUrl,
 		); err != nil {
 			return nil, err
 		}

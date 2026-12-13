@@ -83,7 +83,7 @@ export default function CookNameScreen() {
       </AppText>
       {normalized && !error ? (
         <View style={styles.preview}>
-          <CookBadge username={normalized} size={28} />
+          <CookBadge username={normalized} pictureUrl={state.status === 'signedIn' ? state.user.pictureUrl : null} size={28} />
           <AppText variant="label">@{normalized}</AppText>
         </View>
       ) : null}

@@ -50,12 +50,20 @@
       "Cook": {
         "additionalProperties": false,
         "properties": {
+          "pictureUrl": {
+            "description": "Account photo (from Google); null shows the initial instead",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "username": {
             "type": "string"
           }
         },
         "required": [
-          "username"
+          "username",
+          "pictureUrl"
         ],
         "type": "object"
       },

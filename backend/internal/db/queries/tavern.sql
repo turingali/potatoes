@@ -6,7 +6,7 @@ RETURNING *;
 
 -- name: ListTavern :many
 -- Newest pins first, keyset-paginated on (shared_at, id). Only cooks with a name appear.
-SELECT sqlc.embed(m), u.username AS cook_username
+SELECT sqlc.embed(m), u.username AS cook_username, u.picture_url AS cook_picture_url
 FROM meals m
 JOIN users u ON u.id = m.user_id
 WHERE m.shared_at IS NOT NULL

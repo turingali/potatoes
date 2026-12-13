@@ -7,5 +7,10 @@
  */
 
 export interface Cook {
+  /**
+     * Account photo (from Google); null shows the initial instead
+     * @nullable
+     */
+  pictureUrl: string | null;
   username: string;
 }

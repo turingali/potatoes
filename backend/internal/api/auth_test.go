@@ -25,7 +25,7 @@ func fakeGoogle(_ context.Context, tok string) (*api.Identity, error) {
 	if len(parts) != 3 || parts[0] != "google" {
 		return nil, errors.New("bad token")
 	}
-	return &api.Identity{Provider: api.ProviderGoogle, Subject: parts[1], Email: parts[2], Name: "Test " + parts[1]}, nil
+	return &api.Identity{Provider: api.ProviderGoogle, Subject: parts[1], Email: parts[2], Name: "Test " + parts[1], Picture: "https://example.com/" + parts[1] + ".png"}, nil
 }
 
 type client struct {
