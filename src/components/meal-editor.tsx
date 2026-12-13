@@ -8,6 +8,7 @@ import { describeError } from '@/api/client';
 import {
   getGetMealQueryKey,
   getGetSavedMealQueryKey,
+  getListSavedMealsQueryKey,
   useCreateMeal,
   useCreateSavedMeal,
   useDeleteMeal,
@@ -17,7 +18,7 @@ import {
   useUpdateMeal,
   useUpdateSavedMeal,
 } from '@/api/generated/endpoints';
-import type { Meal, SavedMeal } from '@/api/generated/model';
+import type { ListSavedMealsOutputBody, Meal, SavedMeal } from '@/api/generated/model';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import {
   defaultMealName,
@@ -59,10 +60,10 @@ type Props = {
   mode: MealEditorMode;
   initial: MealFormValues;
   /** Set when the form was pre-filled from a saved meal. */
-  fromSavedName?: string;
+  fromSaved?: { id: string; name: string };
 };
 
-export function MealEditor({ mode, initial, fromSavedName }: Props) {
+export function MealEditor({ mode, initial, fromSaved }: Props) {
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -75,7 +76,7 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
   const [submitted, setSubmitted] = useState(false);
   // Fresh forms open their first food; existing meals start collapsed unless there's just one food.
   const [expandedKey, setExpandedKey] = useState<string | null>(
-    !editing && !fromSavedName
+    !editing && !fromSaved
       ? initial.items[0].key
       : initial.items.length === 1
         ? initial.items[0].key
@@ -83,8 +84,11 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
   );
   // Only "Add another food" focuses a field; opening the sheet leaves the keyboard closed.
   const [justAddedKey, setJustAddedKey] = useState<string | null>(null);
-  const [pickedSaved, setPickedSaved] = useState<string | undefined>(fromSavedName);
+  // The saved meal this log started from, if any.
+  const [pickedSaved, setPickedSaved] = useState<{ id: string; name: string } | undefined>(fromSaved);
   const [addToSaved, setAddToSaved] = useState(false);
+  // Off by default: edits while logging from a saved meal only change this entry unless asked.
+  const [alsoUpdateSaved, setAlsoUpdateSaved] = useState(false);
   const savedPhoto = isLog ? mode.meal?.photo : undefined;
   const [photo, setPhoto] = useState<PhotoDraft>(savedPhoto ? { kind: 'saved', photo: savedPhoto } : null);
   const [photoSaving, setPhotoSaving] = useState(false);
@@ -151,7 +155,8 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
 
   const applySavedMeal = (saved: SavedMeal) => {
     setValues(savedMealToForm(saved, values.mealType));
-    setPickedSaved(saved.name);
+    setPickedSaved({ id: saved.id, name: saved.name });
+    setAlsoUpdateSaved(false);
     setExpandedKey(null);
     setJustAddedKey(null);
     setTouched({});
@@ -159,6 +164,14 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
   };
 
   // ---- Save / delete ----
+
+  /** Put an updated saved meal into the cache right away, so the Saved tab never shows the old name. */
+  const showSavedMealNow = (updated: SavedMeal) => {
+    queryClient.setQueryData(getGetSavedMealQueryKey(updated.id), updated);
+    queryClient.setQueryData<ListSavedMealsOutputBody>(getListSavedMealsQueryKey(), (old) =>
+      old ? { ...old, savedMeals: old.savedMeals.map((m) => (m.id === updated.id ? updated : m)) } : old,
+    );
+  };
 
   const save = async () => {
     setSubmitted(true);
@@ -216,7 +229,21 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
           queryClient.invalidateQueries({ queryKey: COOKS_KEY });
         }
 
-        if (addToSaved) {
+        if (pickedSaved && alsoUpdateSaved) {
+          try {
+            const updated = await updateSaved.mutateAsync({
+              id: pickedSaved.id,
+              data: { name: parsed.name, items: parsed.items },
+            });
+            showSavedMealNow(updated);
+            queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
+          } catch (e) {
+            showAlert(
+              'Meal logged',
+              `“${pickedSaved.name}” couldn’t be updated: ${describeError(e)} You can edit it from the Saved tab.`,
+            );
+          }
+        } else if (addToSaved) {
           try {
             await createSaved.mutateAsync({ data: { name: parsed.name, items: parsed.items } });
             queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
@@ -231,7 +258,7 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
         const data = { name: parsed.name, items: parsed.items };
         if (mode.saved) {
           const updated = await updateSaved.mutateAsync({ id: mode.saved.id, data });
-          queryClient.setQueryData(getGetSavedMealQueryKey(mode.saved.id), updated);
+          showSavedMealNow(updated);
         } else {
           await createSaved.mutateAsync({ data });
           track('saved_meal_created', { items: data.items.length });
@@ -367,7 +394,9 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
         <View style={styles.notice}>
           <Icon name="bookmark" size={14} color="accentPressed" />
           <AppText variant="caption" color="accentPressed" style={styles.flex}>
-            From “{pickedSaved}”. Changes here only affect this entry.
+            {alsoUpdateSaved
+              ? `From “${pickedSaved.name}”. Saving also updates the saved meal.`
+              : `From “${pickedSaved.name}”. Changes here only affect this entry.`}
           </AppText>
         </View>
       ) : null}
@@ -437,6 +466,25 @@ export function MealEditor({ mode, initial, fromSavedName }: Props) {
             value={pinned}
             onValueChange={togglePin}
             accessibilityLabel="Pin to the Tavern"
+            trackColor={{ true: colors.accent, false: colors.border }}
+            thumbColor={colors.surface}
+            ios_backgroundColor={colors.border}
+          />
+        </View>
+      ) : null}
+
+      {isLog && pickedSaved ? (
+        <View style={styles.switchRow}>
+          <View style={styles.flex}>
+            <AppText variant="label">Also update “{pickedSaved.name}”</AppText>
+            <AppText variant="caption" color="textSecondary">
+              Save this name and these foods to the saved meal too
+            </AppText>
+          </View>
+          <Switch
+            value={alsoUpdateSaved}
+            onValueChange={setAlsoUpdateSaved}
+            accessibilityLabel={`Also update the saved meal ${pickedSaved.name}`}
             trackColor={{ true: colors.accent, false: colors.border }}
             thumbColor={colors.surface}
             ios_backgroundColor={colors.border}
