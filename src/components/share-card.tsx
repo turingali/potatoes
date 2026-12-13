@@ -137,7 +137,7 @@ function ShareCard({
         <Image source={{ uri: post.photo.url }} style={styles.photo} resizeMode="cover" accessibilityIgnoresInvertColors />
       ) : (
         <View style={[styles.photo, styles.noPhoto]}>
-          <Sprite name="mug" scale={8} />
+          <Sprite name="banana" scale={8} />
         </View>
       )}
 
@@ -183,7 +183,7 @@ function ShareCard({
           </AppText>
         </View>
         <View style={styles.brand}>
-          <Sprite name="mug" scale={2} />
+          <Sprite name="banana" scale={2} />
           <PixelText size={10} bold color="accent">
             POTATOES
           </PixelText>
