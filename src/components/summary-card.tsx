@@ -9,8 +9,8 @@ import {
   DAILY_PROTEIN_GOAL,
 } from '@/constants/goals';
 import { colors, radius, spacing } from '@/constants/theme';
-import { combinedTotals } from '@/lib/game';
 import { formatNumber } from '@/lib/meals';
+import { dayTotals } from '@/lib/nutrition';
 
 import { AppText } from './app-text';
 import { PixelText, SegmentBar } from './pixel';
@@ -28,7 +28,7 @@ export function SummaryCard({
   intakes: SupplementIntake[];
   compact?: boolean;
 }) {
-  const t = combinedTotals(meals, intakes);
+  const t = dayTotals(meals, intakes);
   const over = t.kcal - DAILY_KCAL_GOAL;
 
   return (
@@ -64,12 +64,14 @@ export function SummaryCard({
         <Macro label="Fiber" grams={t.fiberG} goal={DAILY_FIBER_GOAL} color={colors.fiber} />
       </View>
 
-      {!compact && (over > 0 || t.itemsMissingKcal > 0) ? (
+      {!compact && (over > 0 || t.itemsMissingKcal > 0 || t.supplementsMissingKcal > 0) ? (
         <AppText variant="caption" color="textSecondary">
           {[
             over > 0 && `${formatNumber(over)} kcal over your goal`,
             t.itemsMissingKcal > 0 &&
               `${t.itemsMissingKcal} ${t.itemsMissingKcal === 1 ? 'food has' : 'foods have'} no calories`,
+            t.supplementsMissingKcal > 0 &&
+              `${t.supplementsMissingKcal} ${t.supplementsMissingKcal === 1 ? 'supplement adds' : 'supplements add'} macros but no calories`,
           ]
             .filter(Boolean)
             .join(' · ')}

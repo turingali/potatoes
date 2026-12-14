@@ -26,11 +26,11 @@ type ItemInput struct {
 	Name     string   `json:"name" minLength:"1" maxLength:"200" example:"Oats"`
 	Amount   float64  `json:"amount" exclusiveMinimum:"0" example:"60"`
 	Unit     string   `json:"unit" enum:"g,ml,cup,tbsp,tsp,scoop,piece,serving" example:"g"`
-	Kcal     *int32   `json:"kcal,omitempty" nullable:"true" minimum:"0" example:"230"`
-	ProteinG *float64 `json:"proteinG,omitempty" nullable:"true" minimum:"0"`
-	CarbsG   *float64 `json:"carbsG,omitempty" nullable:"true" minimum:"0"`
-	FatG     *float64 `json:"fatG,omitempty" nullable:"true" minimum:"0"`
-	FiberG   *float64 `json:"fiberG,omitempty" nullable:"true" minimum:"0"`
+	Kcal     *int32   `json:"kcal,omitempty" nullable:"true" minimum:"0" maximum:"10000" example:"230"`
+	ProteinG *float64 `json:"proteinG,omitempty" nullable:"true" minimum:"0" maximum:"1000"`
+	CarbsG   *float64 `json:"carbsG,omitempty" nullable:"true" minimum:"0" maximum:"1000"`
+	FatG     *float64 `json:"fatG,omitempty" nullable:"true" minimum:"0" maximum:"1000"`
+	FiberG   *float64 `json:"fiberG,omitempty" nullable:"true" minimum:"0" maximum:"1000"`
 }
 
 // Totals are the sums over a meal's items. Items without calories are counted, not treated as 0.

@@ -18,7 +18,8 @@ import { useTabBarSpace } from '@/components/tab-bar';
 import { SummaryCard } from '@/components/summary-card';
 import { SupplementsCard } from '@/components/supplements-card';
 import { colors, radius, spacing } from '@/constants/theme';
-import { buffsFor, combinedTotals, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from '@/lib/game';
+import { buffsFor, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from '@/lib/game';
+import { dayTotals } from '@/lib/nutrition';
 import { dayRange, fromDayParam, MEAL_TYPES, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
 import { useSession } from '@/lib/session';
 
@@ -39,7 +40,7 @@ export default function TodayScreen() {
   // The game layer looks at the last 30 days, always counted from the real today.
   const game = useGameData();
   const stack = useListSupplements().data?.supplements ?? [];
-  const buffs = buffsFor(combinedTotals(meals, intakes), intakes, stack);
+  const buffs = buffsFor(dayTotals(meals, intakes), intakes, stack);
 
   const selectDay = (d: Date) => router.setParams({ date: toDayParam(d) });
 

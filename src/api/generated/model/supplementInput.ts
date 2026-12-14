@@ -17,6 +17,7 @@ export interface SupplementInput {
   brand: string;
   /**
      * @minimum 0
+     * @maximum 1000
      * @nullable
      */
   carbsG?: number | null;
@@ -30,16 +31,19 @@ export interface SupplementInput {
   doseUnit: SupplementInputDoseUnit;
   /**
      * @minimum 0
+     * @maximum 1000
      * @nullable
      */
   fatG?: number | null;
   /**
      * @minimum 0
+     * @maximum 1000
      * @nullable
      */
   fiberG?: number | null;
   /**
      * @minimum 0
+     * @maximum 10000
      * @nullable
      */
   kcal?: number | null;
@@ -50,6 +54,7 @@ export interface SupplementInput {
   productName?: string | null;
   /**
      * @minimum 0
+     * @maximum 1000
      * @nullable
      */
   proteinG?: number | null;

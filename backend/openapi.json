@@ -389,6 +389,7 @@
           },
           "carbsG": {
             "format": "double",
+            "maximum": 1000,
             "minimum": 0,
             "type": [
               "number",
@@ -397,6 +398,7 @@
           },
           "fatG": {
             "format": "double",
+            "maximum": 1000,
             "minimum": 0,
             "type": [
               "number",
@@ -405,6 +407,7 @@
           },
           "fiberG": {
             "format": "double",
+            "maximum": 1000,
             "minimum": 0,
             "type": [
               "number",
@@ -416,6 +419,7 @@
               230
             ],
             "format": "int32",
+            "maximum": 10000,
             "minimum": 0,
             "type": [
               "integer",
@@ -432,6 +436,7 @@
           },
           "proteinG": {
             "format": "double",
+            "maximum": 1000,
             "minimum": 0,
             "type": [
               "number",
@@ -1194,6 +1199,7 @@
           },
           "carbsG": {
             "format": "double",
+            "maximum": 1000,
             "minimum": 0,
             "type": [
               "number",
@@ -1232,6 +1238,7 @@
           },
           "fatG": {
             "format": "double",
+            "maximum": 1000,
             "minimum": 0,
             "type": [
               "number",
@@ -1240,6 +1247,7 @@
           },
           "fiberG": {
             "format": "double",
+            "maximum": 1000,
             "minimum": 0,
             "type": [
               "number",
@@ -1248,6 +1256,7 @@
           },
           "kcal": {
             "format": "int32",
+            "maximum": 10000,
             "minimum": 0,
             "type": [
               "integer",
@@ -1266,6 +1275,7 @@
           },
           "proteinG": {
             "format": "double",
+            "maximum": 1000,
             "minimum": 0,
             "type": [
               "number",

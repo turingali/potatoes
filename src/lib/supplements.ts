@@ -1,15 +1,11 @@
 import { z } from 'zod';
 
-import type {
-  Supplement,
-  SupplementCategory,
-  SupplementInput,
-  SupplementIntake,
-} from '@/api/generated/model';
+import type { Supplement, SupplementCategory, SupplementInput } from '@/api/generated/model';
 import { SupplementInputDoseUnit } from '@/api/generated/model';
 import type { NutritionValues } from '@/components/nutrition-fields';
 
 import { formatNumber } from './meals';
+import { nutrientSchema, parseNumber } from './nutrition';
 
 export type DoseUnit = SupplementInputDoseUnit;
 export const DOSE_UNITS = Object.values(SupplementInputDoseUnit);
@@ -45,19 +41,6 @@ export function formatDose(amount: number, unit: DoseUnit): string {
   return plural ? `${n} ${amount > 1 ? plural[1] : plural[0]}` : `${n} ${unit}`;
 }
 
-/** Nutrition from supplements taken, to add to the day's food totals. */
-export function sumIntakes(intakes: SupplementIntake[]) {
-  const t = { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0 };
-  for (const i of intakes) {
-    t.kcal += i.kcal ?? 0;
-    t.proteinG += i.proteinG ?? 0;
-    t.carbsG += i.carbsG ?? 0;
-    t.fatG += i.fatG ?? 0;
-    t.fiberG += i.fiberG ?? 0;
-  }
-  return t;
-}
-
 // ---- Form ----
 
 export type SupplementFormValues = NutritionValues & {
@@ -70,20 +53,7 @@ export type SupplementFormValues = NutritionValues & {
 
 export type SupplementFormField = keyof SupplementFormValues;
 
-const toNumber = (s: string) => Number(s.trim().replace(',', '.'));
-
-const optionalNumber = (int: boolean) =>
-  z
-    .string()
-    .transform((s) => (s.trim() === '' ? null : toNumber(s)))
-    .pipe(
-      (int
-        ? z.number({ error: 'Enter a number' }).int('Use a whole number')
-        : z.number({ error: 'Enter a number' })
-      )
-        .min(0, "Can't be negative")
-        .nullable(),
-    );
+const toNumber = (s: string) => parseNumber(s) ?? Number.NaN;
 
 const schema = z.object({
   category: z.string().min(1, 'Choose a type'),
@@ -96,11 +66,11 @@ const schema = z.object({
     .transform(toNumber)
     .pipe(z.number({ error: 'Enter a number, like 5' }).positive('Must be more than 0')),
   doseUnit: z.enum(DOSE_UNITS),
-  kcal: optionalNumber(true),
-  proteinG: optionalNumber(false),
-  carbsG: optionalNumber(false),
-  fatG: optionalNumber(false),
-  fiberG: optionalNumber(false),
+  kcal: nutrientSchema('kcal'),
+  proteinG: nutrientSchema('proteinG'),
+  carbsG: nutrientSchema('carbsG'),
+  fatG: nutrientSchema('fatG'),
+  fiberG: nutrientSchema('fiberG'),
 });
 
 export function validateSupplementForm(values: SupplementFormValues) {
@@ -149,7 +119,6 @@ export function supplementToForm(s: Supplement): SupplementFormValues {
   };
 }
 
-/** "120 kcal · 24 g protein" — or null if no nutrition was entered. */
 /** True if any nutrition value is set — otherwise taking it adds nothing to the day's totals. */
 export function hasSupplementNutrition(s: {
   kcal: number | null;
@@ -161,6 +130,7 @@ export function hasSupplementNutrition(s: {
   return [s.kcal, s.proteinG, s.carbsG, s.fatG, s.fiberG].some((v) => v != null);
 }
 
+/** "120 kcal · 24 g protein" — or null if no nutrition was entered. */
 export function nutritionSummary(s: {
   kcal: number | null;
   proteinG: number | null;

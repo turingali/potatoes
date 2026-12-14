@@ -13,8 +13,8 @@ import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { colors, radius, spacing } from '@/constants/theme';
-import { formatNumber, hasAnyKcal, mealTypeForTime, sumNutrition, toDayParam } from '@/lib/meals';
-import { sumIntakes } from '@/lib/supplements';
+import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
+import { dayTotals } from '@/lib/nutrition';
 
 const HISTORY_DAYS = 14;
 
@@ -122,8 +122,7 @@ function DayCard({
   intakes: SupplementIntake[];
   onPress: () => void;
 }) {
-  const kcal = sumNutrition(meals).kcal + sumIntakes(intakes).kcal;
-  const hasKcal = meals.some(hasAnyKcal) || intakes.some((i) => i.kcal != null);
+  const { kcal, hasKcal } = dayTotals(meals, intakes);
   const title = isToday(day) ? 'Today' : isYesterday(day) ? 'Yesterday' : format(day, 'EEEE, d MMM');
   const counts = [
     meals.length ? `${meals.length} ${meals.length === 1 ? 'meal' : 'meals'}` : null,

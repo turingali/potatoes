@@ -1,7 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 
 import { colors, spacing } from '@/constants/theme';
+import { formatNumber } from '@/lib/meals';
+import { checkEnergy, parseNutrients } from '@/lib/nutrition';
 
+import { AppText } from './app-text';
+import { Button } from './button';
 import { TextField } from './text-field';
 
 export type NutritionField = 'kcal' | 'proteinG' | 'carbsG' | 'fatG' | 'fiberG';
@@ -54,6 +58,36 @@ export function NutritionFields({ values, onChange, onBlur, errorFor }: Props) {
           />
         ))}
       </View>
+      <EnergyHint values={values} onUseEstimate={(kcal) => onChange('kcal', String(kcal))} />
+    </View>
+  );
+}
+
+/**
+ * Checks calories against protein, carbs and fat (4/4/9 kcal per gram). Only a hint: labels
+ * round and count fiber differently, so nothing is changed unless you tap the button.
+ */
+function EnergyHint({ values, onUseEstimate }: { values: NutritionValues; onUseEstimate: (kcal: number) => void }) {
+  const check = checkEnergy(parseNutrients(values));
+  if (check.kind === 'ok') return null;
+  const estimate = `about ${formatNumber(check.estimate)} kcal`;
+  const message =
+    check.kind === 'missing'
+      ? `No calories entered. The protein, carbs and fat add up to ${estimate}.`
+      : `The protein, carbs and fat add up to ${estimate}, ${check.kind === 'low' ? 'more' : 'less'} than the calories entered. Check the label, maybe a number is in the wrong box.`;
+  return (
+    <View style={styles.hint} accessibilityLiveRegion="polite">
+      <AppText variant="caption" color="danger">
+        {message}
+      </AppText>
+      {check.kind === 'missing' ? (
+        <Button
+          label={`Use ${formatNumber(check.estimate)} kcal`}
+          variant="secondary"
+          compact
+          onPress={() => onUseEstimate(check.estimate)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -65,5 +99,9 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: spacing.sm,
+  },
+  hint: {
+    gap: spacing.sm,
+    alignItems: 'flex-start',
   },
 });

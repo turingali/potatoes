@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { colors, radius, spacing } from '@/constants/theme';
 import type { ItemField, ItemFormValues } from '@/lib/meal-form';
 import { AMOUNT_STEP, formatAmount, formatNumber, UNIT_LABELS, UNITS, type Unit } from '@/lib/meals';
+import { checkEnergy, parseNutrients, parseNumber } from '@/lib/nutrition';
 
 import { AppText } from './app-text';
 import { Button } from './button';
@@ -49,6 +50,7 @@ export function FoodRow({
   const amount = parseAmount(item.amount);
   const amountText = amount != null ? formatAmount(amount, item.unit) : null;
   const hasNutrition = NUTRITION.some((f) => item[f].trim() !== '');
+  const energy = checkEnergy(parseNutrients(item));
   const grams = {
     proteinG: num(item.proteinG),
     carbsG: num(item.carbsG),
@@ -66,6 +68,7 @@ export function FoodRow({
           amountText,
           item.kcal.trim() ? `${item.kcal} calories` : null,
           hasNutrition ? macroA11y(grams) : 'no nutrition added',
+          energy.kind === 'missing' ? 'no calories yet' : energy.kind !== 'ok' ? 'calories don’t match the macros' : null,
           hasError ? 'needs attention' : null,
         ]
           .filter(Boolean)
@@ -92,6 +95,11 @@ export function FoodRow({
               {item.kcal.trim() ? `${formatNumber(num(item.kcal))} kcal` : '— kcal'}
             </AppText>
             <MacroLine grams={grams} />
+            {energy.kind !== 'ok' ? (
+              <AppText variant="caption" color="danger">
+                {energy.kind === 'missing' ? 'No calories yet' : 'Calories don’t match the macros'} · tap to check
+              </AppText>
+            ) : null}
           </View>
         ) : (
           <AppText variant="caption" color="textTertiary">
@@ -106,6 +114,8 @@ export function FoodRow({
   const stepBy = (dir: 1 | -1) => {
     const next = Math.round(((amount ?? 0) + dir * step) * 100) / 100;
     if (next > 0) {
+      // Settle the typed amount first, so nutrition scales from it.
+      onBlur('amount');
       onChange('amount', String(next));
       onBlur('amount');
     }
@@ -223,14 +233,11 @@ function RoundButton({
 }
 
 /** Form string → number, 0 when blank or not a number. */
-function num(s: string): number {
-  const n = Number(s.trim().replace(',', '.'));
-  return s.trim() !== '' && Number.isFinite(n) ? n : 0;
-}
+const num = (s: string) => parseNumber(s) ?? 0;
 
 function parseAmount(s: string): number | null {
-  const n = Number(s.trim().replace(',', '.'));
-  return s.trim() !== '' && Number.isFinite(n) && n > 0 ? n : null;
+  const n = parseNumber(s);
+  return n != null && n > 0 ? n : null;
 }
 
 const styles = StyleSheet.create({

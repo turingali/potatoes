@@ -49,11 +49,11 @@ type SupplementInput struct {
 	ProductName *string  `json:"productName,omitempty" nullable:"true" maxLength:"100" example:"Creatine Monohydrate"`
 	DoseAmount  float64  `json:"doseAmount" exclusiveMinimum:"0" example:"5"`
 	DoseUnit    string   `json:"doseUnit" enum:"g,mg,ml,scoop,tablet,capsule" example:"g"`
-	Kcal        *int32   `json:"kcal,omitempty" nullable:"true" minimum:"0"`
-	ProteinG    *float64 `json:"proteinG,omitempty" nullable:"true" minimum:"0"`
-	CarbsG      *float64 `json:"carbsG,omitempty" nullable:"true" minimum:"0"`
-	FatG        *float64 `json:"fatG,omitempty" nullable:"true" minimum:"0"`
-	FiberG      *float64 `json:"fiberG,omitempty" nullable:"true" minimum:"0"`
+	Kcal        *int32   `json:"kcal,omitempty" nullable:"true" minimum:"0" maximum:"10000"`
+	ProteinG    *float64 `json:"proteinG,omitempty" nullable:"true" minimum:"0" maximum:"1000"`
+	CarbsG      *float64 `json:"carbsG,omitempty" nullable:"true" minimum:"0" maximum:"1000"`
+	FatG        *float64 `json:"fatG,omitempty" nullable:"true" minimum:"0" maximum:"1000"`
+	FiberG      *float64 `json:"fiberG,omitempty" nullable:"true" minimum:"0" maximum:"1000"`
 }
 
 // SupplementIntake records one time a supplement was taken. Dose and nutrition are as they

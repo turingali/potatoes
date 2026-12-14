@@ -13,6 +13,7 @@ import {
 import type { Supplement, SupplementCategory } from '@/api/generated/model';
 import { colors, radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
+import { parseNumber, portionOf, rescale, type NutrientKey } from '@/lib/nutrition';
 import { SUPPLEMENT_INTAKES_KEY, SUPPLEMENTS_LIST_KEY } from '@/lib/query-client';
 import {
   DOSE_STEP,
@@ -56,6 +57,9 @@ export function SupplementEditor({ categories, initial, supplement }: Props) {
     initial.category === 'whey' || NUTRITION_FIELDS.some((f) => initial[f].trim() !== ''),
   );
 
+  // The dose the nutrition numbers are for; changing the dose scales them (same unit only).
+  const [portion, setPortion] = useState(() => portionOf(initial.doseAmount, initial.doseUnit, initial));
+
   const category = categories.find((c) => c.slug === values.category);
   const brands = category?.brands ?? [];
   // Typing a brand that isn't in the list (or editing one that isn't) shows the text field.
@@ -75,19 +79,37 @@ export function SupplementEditor({ categories, initial, supplement }: Props) {
     setValues((v) => ({ ...v, [field]: value }));
   const touch = (f: SupplementFormField) => setTouched((t) => (t[f] ? t : { ...t, [f]: true }));
 
+  const setDose = (text: string) => {
+    setValues((v) => ({ ...v, ...rescale(portion, text, v.doseUnit, v), doseAmount: text }));
+    setDoseEdited(true);
+  };
+  const setDoseUnit = (unit: DoseUnit) => {
+    setValues((v) => ({ ...v, doseUnit: unit }));
+    setPortion(portionOf(values.doseAmount, unit, values));
+    setDoseEdited(true);
+  };
+  const setNutrient = (field: NutrientKey, text: string) => {
+    const next = { ...values, [field]: text };
+    setValues(next);
+    setPortion(portionOf(next.doseAmount, next.doseUnit, next));
+  };
+  // Numbers entered before the dose: tie them to the dose once it's typed.
+  const settleDose = () => {
+    if (!portion) setPortion(portionOf(values.doseAmount, values.doseUnit, values));
+  };
+
   const pickCategory = (c: SupplementCategory) => {
-    setValues((v) => {
-      const next = { ...v, category: c.slug };
-      // Keep a brand that also exists in the new type's list; otherwise clear it.
-      if (!customBrand && !c.brands.includes(v.brand)) next.brand = '';
-      // New supplements follow the type's usual dose until you change it.
-      if (!doseEdited) {
-        const defaults = emptySupplementForm(c);
-        next.doseAmount = defaults.doseAmount;
-        next.doseUnit = defaults.doseUnit;
-      }
-      return next;
-    });
+    const next = { ...values, category: c.slug };
+    // Keep a brand that also exists in the new type's list; otherwise clear it.
+    if (!customBrand && !c.brands.includes(values.brand)) next.brand = '';
+    // New supplements follow the type's usual dose until you change it.
+    if (!doseEdited) {
+      const defaults = emptySupplementForm(c);
+      next.doseAmount = defaults.doseAmount;
+      next.doseUnit = defaults.doseUnit;
+      setPortion(portionOf(next.doseAmount, next.doseUnit, next));
+    }
+    setValues(next);
     if (c.brands.length === 0) setCustomBrand(true);
     if (c.slug === 'whey') setNutritionOpen(true);
   };
@@ -104,12 +126,14 @@ export function SupplementEditor({ categories, initial, supplement }: Props) {
   };
 
   const step = DOSE_STEP[values.doseUnit];
-  const dose = Number(values.doseAmount.replace(',', '.'));
+  const dose = parseNumber(values.doseAmount) ?? Number.NaN;
   const stepDose = (dir: 1 | -1) => {
     const base = Number.isFinite(dose) ? dose : 0;
     const next = Math.round((base + dir * step) * 100) / 100;
     if (next > 0) {
-      set('doseAmount', String(next));
+      const from = portion ?? portionOf(values.doseAmount, values.doseUnit, values);
+      if (!portion) setPortion(from);
+      setValues((v) => ({ ...v, ...rescale(from, String(next), v.doseUnit, v), doseAmount: String(next) }));
       setDoseEdited(true);
       touch('doseAmount');
     }
@@ -267,11 +291,11 @@ export function SupplementEditor({ categories, initial, supplement }: Props) {
               <TextField
                 label="Daily dose"
                 value={values.doseAmount}
-                onChangeText={(t) => {
-                  set('doseAmount', t);
-                  setDoseEdited(true);
+                onChangeText={setDose}
+                onBlur={() => {
+                  touch('doseAmount');
+                  settleDose();
                 }}
-                onBlur={() => touch('doseAmount')}
                 error={visible('doseAmount')}
                 keyboardType="decimal-pad"
               />
@@ -281,10 +305,7 @@ export function SupplementEditor({ categories, initial, supplement }: Props) {
                 value={values.doseUnit}
                 triggerLabel={values.doseUnit}
                 options={DOSE_UNITS.map((u) => ({ value: u, label: DOSE_UNIT_LABELS[u] }))}
-                onChange={(u) => {
-                  set('doseUnit', u);
-                  setDoseEdited(true);
-                }}
+                onChange={setDoseUnit}
                 accessibilityLabel="Dose unit"
                 variant="field"
               />
@@ -321,7 +342,7 @@ export function SupplementEditor({ categories, initial, supplement }: Props) {
             {nutritionOpen ? (
               <NutritionFields
                 values={values}
-                onChange={(f, v) => set(f, v)}
+                onChange={setNutrient}
                 onBlur={touch}
                 errorFor={visible}
               />

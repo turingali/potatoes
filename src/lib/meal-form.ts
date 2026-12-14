@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Item, ItemInput, Meal, SavedMeal } from '@/api/generated/model';
 
 import { MEAL_TYPES, UNITS, type MealType, type Unit } from './meals';
+import { nutrientSchema, parseNumber, portionOf, rescale, type Portion } from './nutrition';
 
 /** One item while editing — numbers stay strings while typing. `key` is a stable React key. */
 export type ItemFormValues = {
@@ -15,9 +16,11 @@ export type ItemFormValues = {
   carbsG: string;
   fatG: string;
   fiberG: string;
+  /** What amount the nutrition numbers are for; changing the amount scales from it. */
+  portion: Portion | null;
 };
 
-export type ItemField = Exclude<keyof ItemFormValues, 'key'>;
+export type ItemField = Exclude<keyof ItemFormValues, 'key' | 'portion'>;
 
 export type MealFormValues = {
   name: string;
@@ -42,23 +45,34 @@ export function newItem(partial: Partial<ItemFormValues> = {}): ItemFormValues {
     carbsG: '',
     fatG: '',
     fiberG: '',
+    portion: null,
     ...partial,
   };
 }
 
+const NUTRIENT_FIELDS = new Set<ItemField>(['kcal', 'proteinG', 'carbsG', 'fatG', 'fiberG']);
+
+/**
+ * One field changed. Amount → numbers scale from the portion (same unit only).
+ * Any nutrient or the unit → the current numbers become the new portion.
+ */
+export function updateItem(item: ItemFormValues, field: ItemField, value: string): ItemFormValues {
+  if (field === 'amount') {
+    return { ...item, ...rescale(item.portion, value, item.unit, item), amount: value };
+  }
+  const next = { ...item, [field]: value };
+  if (field === 'unit' || NUTRIENT_FIELDS.has(field)) next.portion = portionOf(next.amount, next.unit, next);
+  return next;
+}
+
+/** When the amount is done being typed: if numbers were entered before the amount, tie them to it now. */
+export function settleAmount(item: ItemFormValues): ItemFormValues {
+  return item.portion ? item : { ...item, portion: portionOf(item.amount, item.unit, item) };
+}
+
 // ---- Validation ----
 
-const toNumber = (s: string) => Number(s.trim().replace(',', '.'));
-
-const optionalNumber = (int: boolean) =>
-  z
-    .string()
-    .transform((s) => (s.trim() === '' ? null : toNumber(s)))
-    .pipe(
-      (int ? z.number({ error: 'Enter a number' }).int('Use a whole number') : z.number({ error: 'Enter a number' }))
-        .min(0, "Can't be negative")
-        .nullable(),
-    );
+const toNumber = (s: string) => parseNumber(s) ?? Number.NaN;
 
 const itemSchema = z.object({
   name: z.string().trim().min(1, 'Enter a food name').max(200, 'Keep it under 200 characters'),
@@ -69,11 +83,11 @@ const itemSchema = z.object({
     .transform(toNumber)
     .pipe(z.number({ error: 'Enter a number, like 250' }).positive('Must be more than 0')),
   unit: z.enum(UNITS),
-  kcal: optionalNumber(true),
-  proteinG: optionalNumber(false),
-  carbsG: optionalNumber(false),
-  fatG: optionalNumber(false),
-  fiberG: optionalNumber(false),
+  kcal: nutrientSchema('kcal'),
+  proteinG: nutrientSchema('proteinG'),
+  carbsG: nutrientSchema('carbsG'),
+  fatG: nutrientSchema('fatG'),
+  fiberG: nutrientSchema('fiberG'),
 });
 
 const mealSchema = z.object({
@@ -127,36 +141,11 @@ export function firstInvalidItem(errors: FormErrors): number {
   return indexes.length ? Math.min(...indexes) : -1;
 }
 
-// ---- Live totals while typing (ignores fields that aren't valid numbers yet) ----
-
-export function liveTotals(items: ItemFormValues[]) {
-  const n = (s: string) => {
-    const v = toNumber(s);
-    return s.trim() !== '' && Number.isFinite(v) && v >= 0 ? v : null;
-  };
-  let kcal = 0;
-  let proteinG = 0;
-  let carbsG = 0;
-  let fatG = 0;
-  let fiberG = 0;
-  let missingKcal = 0;
-  for (const it of items) {
-    const k = n(it.kcal);
-    if (k == null) missingKcal++;
-    else kcal += k;
-    proteinG += n(it.proteinG) ?? 0;
-    carbsG += n(it.carbsG) ?? 0;
-    fatG += n(it.fatG) ?? 0;
-    fiberG += n(it.fiberG) ?? 0;
-  }
-  return { kcal: Math.round(kcal), proteinG, carbsG, fatG, fiberG, missingKcal };
-}
-
 // ---- Conversions ----
 
 function itemToForm(item: Item | ItemInput): ItemFormValues {
   const str = (v: number | null | undefined) => (v == null ? '' : String(v));
-  return newItem({
+  const form = newItem({
     name: item.name,
     amount: String(item.amount),
     unit: item.unit,
@@ -166,6 +155,7 @@ function itemToForm(item: Item | ItemInput): ItemFormValues {
     fatG: str(item.fatG),
     fiberG: str(item.fiberG),
   });
+  return { ...form, portion: portionOf(form.amount, form.unit, form) };
 }
 
 export function emptyMealForm(mealType: MealType): MealFormValues {

@@ -10,27 +10,10 @@ import {
   DAILY_KCAL_GOAL,
   DAILY_PROTEIN_GOAL,
 } from '@/constants/goals';
-import { formatNumber, sumNutrition, toDayParam } from '@/lib/meals';
-import { sumIntakes } from '@/lib/supplements';
+import { formatNumber, toDayParam } from '@/lib/meals';
+import { dayTotals, type DayTotals } from '@/lib/nutrition';
 
 // ---- Totals ----
-
-export type DayTotals = ReturnType<typeof combinedTotals>;
-
-/** Food plus supplements, the way the Today summary counts them. */
-export function combinedTotals(meals: Meal[], intakes: SupplementIntake[]) {
-  const food = sumNutrition(meals);
-  const supps = sumIntakes(intakes);
-  return {
-    kcal: food.kcal + supps.kcal,
-    proteinG: food.proteinG + supps.proteinG,
-    carbsG: food.carbsG + supps.carbsG,
-    fatG: food.fatG + supps.fatG,
-    fiberG: food.fiberG + supps.fiberG,
-    itemsMissingKcal: food.itemsMissingKcal,
-    mealCount: meals.length,
-  };
-}
 
 /** Totals per local day, keyed yyyy-MM-dd. */
 export function totalsByDay(meals: Meal[], intakes: SupplementIntake[]) {
@@ -41,7 +24,7 @@ export function totalsByDay(meals: Meal[], intakes: SupplementIntake[]) {
 
   const days = new Map<string, DayTotals>();
   for (const key of new Set([...mealsByDay.keys(), ...intakesByDay.keys()])) {
-    days.set(key, combinedTotals(mealsByDay.get(key) ?? [], intakesByDay.get(key) ?? []));
+    days.set(key, dayTotals(mealsByDay.get(key) ?? [], intakesByDay.get(key) ?? []));
   }
   return days;
 }

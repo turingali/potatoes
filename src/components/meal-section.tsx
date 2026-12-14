@@ -8,11 +8,10 @@ import {
   formatAmount,
   formatNumber,
   formatTime,
-  hasAnyKcal,
   MEAL_TYPE_LABELS,
-  sumNutrition,
   type MealType,
 } from '@/lib/meals';
+import { mealHasKcal, sumMeals } from '@/lib/nutrition';
 import { usePendingPhoto } from '@/lib/photo-uploads';
 
 import { AppText } from './app-text';
@@ -30,8 +29,8 @@ type Props = {
 /** One meal slot (e.g. Lunch) with its entries and subtotal. Only rendered when it has meals. */
 export function MealSection({ mealType, meals, onPressMeal }: Props) {
   const label = MEAL_TYPE_LABELS[mealType];
-  const { kcal } = sumNutrition(meals);
-  const hasKcal = meals.some(hasAnyKcal);
+  const { kcal } = sumMeals(meals);
+  const hasKcal = meals.some(mealHasKcal);
 
   return (
     <View style={styles.section}>
@@ -63,7 +62,7 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
     single && single.name === meal.name
       ? formatAmount(single.amount, single.unit)
       : meal.items.map((i) => i.name).join(', ');
-  const kcal = hasAnyKcal(meal) ? `${formatNumber(meal.totals.kcal)} kcal` : '—';
+  const kcal = mealHasKcal(meal) ? `${formatNumber(meal.totals.kcal)} kcal` : '—';
 
   // A photo still uploading shows from the phone until the server has it.
   const pending = usePendingPhoto(meal.id);
@@ -95,7 +94,7 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
           if (peeking && Date.now() - peekOpenedAt.current > 250) setPeeking(false);
         }}
         accessibilityRole="button"
-        accessibilityLabel={`${meal.name}, ${detail}, ${time}, ${hasAnyKcal(meal) ? kcal : 'no calories'}`}
+        accessibilityLabel={`${meal.name}, ${detail}, ${time}, ${mealHasKcal(meal) ? kcal : 'no calories'}`}
         accessibilityHint={photo ? 'Opens the meal to edit. Hold to see the photo.' : 'Opens the meal to edit'}
         accessibilityActions={photo ? [{ name: 'longpress', label: 'See photo' }] : undefined}
         onAccessibilityAction={(e) => {
@@ -130,7 +129,7 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
             {detail} · {time}
           </AppText>
         </View>
-        <AppText variant="label" color={hasAnyKcal(meal) ? 'text' : 'textTertiary'} tabular>
+        <AppText variant="label" color={mealHasKcal(meal) ? 'text' : 'textTertiary'} tabular>
           {kcal}
         </AppText>
       </Pressable>

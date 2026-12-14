@@ -24,9 +24,10 @@ import {
   defaultMealName,
   firstInvalidItem,
   itemErrorKey,
-  liveTotals,
   newItem,
   savedMealToForm,
+  settleAmount,
+  updateItem,
   validateMealForm,
   type ItemField,
   type ItemFormValues,
@@ -34,6 +35,7 @@ import {
 } from '@/lib/meal-form';
 import { track } from '@/lib/analytics';
 import { defaultEatenAt, formatNumber, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
+import { formTotals, parseNumber } from '@/lib/nutrition';
 import { startPhotoUpload } from '@/lib/photo-uploads';
 import { removeMealPhoto, type PhotoDraft } from '@/lib/photos';
 import { COOKS_KEY, MEALS_LIST_KEY, SAVED_MEALS_LIST_KEY, TAVERN_KEY } from '@/lib/query-client';
@@ -127,18 +129,23 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
 
   const { data: parsed, errors } = validateMealForm(values, { requireName: !isLog });
   const visible = (key: string) => (touched[key] || submitted ? errors[key] : undefined);
-  const totals = liveTotals(values.items);
+  const totals = formTotals(values.items);
   const autoName = defaultMealName(values.items);
 
   // ---- Updates ----
 
+  const updateItemAt = (index: number, update: (item: ItemFormValues) => ItemFormValues) =>
+    setValues((v) => ({ ...v, items: v.items.map((it, i) => (i === index ? update(it) : it)) }));
+
   const setItemField = (index: number, field: ItemField, value: string) =>
-    setValues((v) => ({
-      ...v,
-      items: v.items.map((it, i) => (i === index ? { ...it, [field]: value } : it)),
-    }));
+    updateItemAt(index, (it) => updateItem(it, field, value));
 
   const touch = (key: string) => setTouched((t) => (t[key] ? t : { ...t, [key]: true }));
+
+  const blurItemField = (index: number, field: ItemField) => {
+    touch(itemErrorKey(index, field));
+    if (field === 'amount') updateItemAt(index, settleAmount);
+  };
 
   const addFood = () => {
     const item = newItem();
@@ -427,7 +434,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
             onExpand={() => setExpandedKey(item.key)}
             onCollapse={() => setExpandedKey(null)}
             onChange={(field, value) => setItemField(index, field, value)}
-            onBlur={(field) => touch(itemErrorKey(index, field))}
+            onBlur={(field) => blurItemField(index, field)}
             errorFor={(field) => visible(itemErrorKey(index, field))}
             onRemove={values.items.length > 1 ? () => removeFood(index) : undefined}
             autoFocus={justAddedKey === item.key}
@@ -549,10 +556,7 @@ const swatchFor = (index: number) => SWATCHES[index % SWATCHES.length];
  * Shown once two or more foods have calories.
  */
 function CompositionBar({ items }: { items: ItemFormValues[] }) {
-  const kcal = items.map((it) => {
-    const n = Number(it.kcal.trim().replace(',', '.'));
-    return it.kcal.trim() !== '' && Number.isFinite(n) && n > 0 ? n : 0;
-  });
+  const kcal = items.map((it) => Math.max(parseNumber(it.kcal) ?? 0, 0));
   const total = kcal.reduce((a, b) => a + b, 0);
   if (total === 0 || kcal.filter((k) => k > 0).length < 2) return null;
 

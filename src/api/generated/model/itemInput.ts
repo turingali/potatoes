@@ -12,21 +12,25 @@ export interface ItemInput {
   amount: number;
   /**
      * @minimum 0
+     * @maximum 1000
      * @nullable
      */
   carbsG?: number | null;
   /**
      * @minimum 0
+     * @maximum 1000
      * @nullable
      */
   fatG?: number | null;
   /**
      * @minimum 0
+     * @maximum 1000
      * @nullable
      */
   fiberG?: number | null;
   /**
      * @minimum 0
+     * @maximum 10000
      * @nullable
      */
   kcal?: number | null;
@@ -37,6 +41,7 @@ export interface ItemInput {
   name: string;
   /**
      * @minimum 0
+     * @maximum 1000
      * @nullable
      */
   proteinG?: number | null;

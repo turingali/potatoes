@@ -1,6 +1,5 @@
 import { addDays, format, isValid, parse, setHours, setMinutes, startOfDay } from 'date-fns';
 
-import type { Meal } from '@/api/generated/model';
 import { ItemInputUnit, MealInputMealType } from '@/api/generated/model';
 
 export type MealType = MealInputMealType;
@@ -85,25 +84,6 @@ export function dayRange(day: Date) {
 }
 
 // ---- Totals & formatting ----
-
-/** Day/period totals from the server-computed per-meal totals. */
-export function sumNutrition(meals: Meal[]) {
-  const totals = { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0, itemsMissingKcal: 0 };
-  for (const m of meals) {
-    totals.kcal += m.totals.kcal;
-    totals.proteinG += m.totals.proteinG;
-    totals.carbsG += m.totals.carbsG;
-    totals.fatG += m.totals.fatG;
-    totals.fiberG += m.totals.fiberG;
-    totals.itemsMissingKcal += m.totals.itemsMissingKcal;
-  }
-  return totals;
-}
-
-/** True if at least one item in the meal has a calorie value. */
-export function hasAnyKcal(meal: Meal): boolean {
-  return meal.totals.itemsMissingKcal < meal.items.length;
-}
 
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
