@@ -2,12 +2,14 @@
 //
 //	go run ./cmd/api           start the server (runs migrations first)
 //	go run ./cmd/api openapi   print the OpenAPI spec as JSON (no database needed)
+//	go run ./cmd/api hash-password   make a bcrypt hash for ADMIN_PASSWORD_HASH (asks for the password)
 package main
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -20,9 +22,17 @@ import (
 	"potatoes/backend/internal/db"
 
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
+	"golang.org/x/crypto/bcrypt"
+	"golang.org/x/term"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "hash-password" {
+		if err := hashPassword(); err != nil {
+			fail(err)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "openapi" {
 		if err := printSpec(); err != nil {
 			fail(err)
@@ -63,13 +73,17 @@ func run() error {
 	}
 	opts := api.Options{
 		DevAuth: os.Getenv("DEV_AUTH") == "1",
-		// Comma-separated emails that can sign in to the admin site (/admin).
-		AdminEmails: strings.Split(os.Getenv("ADMIN_EMAILS"), ","),
+		// The admin site (/admin): who can sign in, and the bcrypt hash of the password.
+		AdminEmails:       strings.Split(os.Getenv("ADMIN_EMAILS"), ","),
+		AdminPasswordHash: os.Getenv("ADMIN_PASSWORD_HASH"),
+	}
+	if h := strings.TrimSpace(opts.AdminPasswordHash); h == "" {
+		slog.Warn("ADMIN_PASSWORD_HASH not set: admin sign-in is disabled")
+	} else if _, err := bcrypt.Cost([]byte(h)); err != nil {
+		return errors.New("ADMIN_PASSWORD_HASH isn't a bcrypt hash; make one with: go run ./cmd/api hash-password")
 	}
 	if len(googleAudiences) > 0 {
 		opts.VerifyGoogle = api.NewGoogleVerifier(googleAudiences)
-		// The first ID is the web client; the admin site's "Sign in with Google" uses it.
-		opts.GoogleWebClientID = googleAudiences[0]
 	} else if onRailway {
 		return errors.New("GOOGLE_CLIENT_IDS must be set when deployed")
 	} else {
@@ -160,4 +174,35 @@ func printSpec() error {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(humaAPI.OpenAPI())
+}
+
+// hashPassword asks for a password twice without echoing it and prints its bcrypt hash.
+func hashPassword() error {
+	read := func(prompt string) ([]byte, error) {
+		fmt.Fprint(os.Stderr, prompt)
+		pw, err := term.ReadPassword(int(os.Stdin.Fd()))
+		fmt.Fprintln(os.Stderr)
+		return pw, err
+	}
+	pw, err := read("Admin password: ")
+	if err != nil {
+		return err
+	}
+	if len(pw) < 12 {
+		return errors.New("use at least 12 characters")
+	}
+	again, err := read("Again: ")
+	if err != nil {
+		return err
+	}
+	if string(again) != string(pw) {
+		return errors.New("the two passwords don't match")
+	}
+	hash, err := bcrypt.GenerateFromPassword(pw, 12)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(os.Stderr, "Set this as ADMIN_PASSWORD_HASH on Railway:")
+	fmt.Println(string(hash))
+	return nil
 }

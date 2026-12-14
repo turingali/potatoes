@@ -5,23 +5,27 @@ import (
 	"crypto/rand"
 	"embed"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/crypto/bcrypt"
 
 	"potatoes/backend/internal/db/dbgen"
 )
 
 // The admin site: plain server-rendered pages at /admin, separate from the mobile app.
-// Sign-in is "Sign in with Google" (Google Identity Services) for the emails in ADMIN_EMAILS;
-// the session lives in an HttpOnly cookie scoped to /admin.
+// Sign-in is an email (one of ADMIN_EMAILS) and a password checked against a bcrypt hash
+// (ADMIN_PASSWORD_HASH). Failed attempts are rate-limited; the session lives in an HttpOnly
+// cookie scoped to /admin.
 
 //go:embed admin_templates/*.html
 var adminFS embed.FS
@@ -76,14 +80,17 @@ func (s *Server) adminUser(r *http.Request) *dbgen.User {
 }
 
 type adminPage struct {
-	Nonce          string
-	GoogleClientID string
-	User           *dbgen.User
-	Totals         dbgen.GetStatsTotalsRow
-	ReturnRate     int
-	HasReturnRate  bool
-	Charts         []adminChart
-	Generated      string
+	Nonce string
+	// LoginReady is false when ADMIN_PASSWORD_HASH or ADMIN_EMAILS isn't set.
+	LoginReady    bool
+	Email         string
+	Error         string
+	User          *dbgen.User
+	Totals        dbgen.GetStatsTotalsRow
+	ReturnRate    int
+	HasReturnRate bool
+	Charts        []adminChart
+	Generated     string
 }
 
 type adminChart struct {
@@ -99,7 +106,7 @@ type adminBar struct {
 }
 
 func (s *Server) adminHome(w http.ResponseWriter, r *http.Request) {
-	page := adminPage{Nonce: adminHeaders(w), GoogleClientID: s.googleWebClientID}
+	page := adminPage{Nonce: adminHeaders(w), LoginReady: s.adminLoginReady()}
 	u := s.adminUser(r)
 	if u == nil {
 		s.renderAdmin(w, "login.html", page)
@@ -150,43 +157,61 @@ func (s *Server) loadAdminStats(ctx context.Context, page *adminPage) error {
 	return nil
 }
 
+func (s *Server) adminLoginReady() bool {
+	return len(s.adminPasswordHash) > 0 && len(s.admins) > 0
+}
+
+// dummyHash is compared against when the email isn't an admin, so a wrong email takes as long
+// as a wrong password and doesn't reveal which admin emails exist.
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("not-the-password"), bcrypt.DefaultCost)
+
 func (s *Server) adminLogin(w http.ResponseWriter, r *http.Request) {
+	page := adminPage{Nonce: adminHeaders(w), LoginReady: s.adminLoginReady()}
+	fail := func(status int, msg string) {
+		w.WriteHeader(status)
+		page.Error = msg
+		s.renderAdmin(w, "login.html", page)
+	}
 	if !s.sameOrigin(r) {
-		http.Error(w, "Cross-site request refused.", http.StatusForbidden)
+		fail(http.StatusForbidden, "Cross-site request refused.")
 		return
 	}
-	if s.verifyGoogle == nil {
-		http.Error(w, "Google sign-in isn't configured on this server.", http.StatusServiceUnavailable)
+	if !page.LoginReady {
+		fail(http.StatusServiceUnavailable, "Admin sign-in isn't set up on this server.")
 		return
 	}
-	var body struct {
-		Credential string `json:"credential"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&body); err != nil || body.Credential == "" {
-		http.Error(w, "Missing Google credential.", http.StatusBadRequest)
+	ip := clientIP(r)
+	if wait := s.adminLimiter.blocked(ip); wait > 0 {
+		fail(http.StatusTooManyRequests, fmt.Sprintf("Too many attempts. Try again in %d minutes.", int(wait.Minutes())+1))
 		return
 	}
-	id, err := s.verifyGoogle(r.Context(), body.Credential)
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	email := strings.ToLower(strings.TrimSpace(r.PostFormValue("email")))
+	password := r.PostFormValue("password")
+	page.Email = email
+
+	hash := dummyHash
+	if s.admins[email] {
+		hash = s.adminPasswordHash
+	}
+	if bcrypt.CompareHashAndPassword(hash, []byte(password)) != nil || !s.admins[email] {
+		s.adminLimiter.fail(ip)
+		slog.Warn("admin sign-in failed", "client", ip)
+		fail(http.StatusUnauthorized, "That email and password don’t match.")
+		return
+	}
+	s.adminLimiter.succeed(ip)
+
+	user, err := s.adminAccount(r.Context(), email)
 	if err != nil {
-		http.Error(w, "Google sign-in failed. Try again.", http.StatusUnauthorized)
-		return
-	}
-	// Check before touching the database, so non-admins never get an account from this page.
-	if id.Email == "" || !s.admins[strings.ToLower(id.Email)] {
-		slog.Warn("admin sign-in refused", "subject", id.Subject)
-		http.Error(w, "This Google account isn't an admin of potatoes.", http.StatusForbidden)
-		return
-	}
-	user, err := s.resolveIdentity(r.Context(), *id, nil)
-	if err != nil {
-		slog.Error("admin sign-in", "err", err)
-		http.Error(w, "Couldn't sign you in right now.", http.StatusInternalServerError)
+		slog.Error("admin account", "err", err)
+		fail(http.StatusInternalServerError, "Couldn’t sign you in right now.")
 		return
 	}
 	token, err := s.newSession(r.Context(), user.ID)
 	if err != nil {
 		slog.Error("admin session", "err", err)
-		http.Error(w, "Couldn't sign you in right now.", http.StatusInternalServerError)
+		fail(http.StatusInternalServerError, "Couldn’t sign you in right now.")
 		return
 	}
 	http.SetCookie(w, &http.Cookie{
@@ -194,7 +219,95 @@ func (s *Server) adminLogin(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   int((7 * 24 * time.Hour).Seconds()),
 		HttpOnly: true, Secure: strings.HasPrefix(s.publicURL, "https://"), SameSite: http.SameSiteLaxMode,
 	})
-	w.WriteHeader(http.StatusNoContent)
+	http.Redirect(w, r, "/admin", http.StatusSeeOther)
+}
+
+// adminAccount is the potatoes account for an admin email (sessions belong to a user).
+// It's made if it doesn't exist yet; signing in to the app with Google later links to it by email.
+func (s *Server) adminAccount(ctx context.Context, email string) (dbgen.User, error) {
+	u, err := s.q.GetUserByEmail(ctx, email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return s.q.CreateUser(ctx, dbgen.CreateUserParams{Email: &email})
+	}
+	return u, err
+}
+
+// clientIP is the caller's address. Behind Railway's proxy that's the last X-Forwarded-For entry
+// (the one the proxy added); earlier entries can be forged by the client.
+func clientIP(r *http.Request) string {
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		parts := strings.Split(xff, ",")
+		return strings.TrimSpace(parts[len(parts)-1])
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+// loginLimiter locks an address out after 5 failed sign-ins for 15 minutes, and locks everyone
+// out for 15 minutes after 20 failures in total (someone spreading guesses over many addresses).
+type loginLimiter struct {
+	mu     sync.Mutex
+	perIP  map[string]*failures
+	global failures
+}
+
+type failures struct {
+	count int
+	since time.Time
+}
+
+const (
+	loginWindow    = 15 * time.Minute
+	loginMaxPerIP  = 5
+	loginMaxGlobal = 20
+)
+
+func (f *failures) active(now time.Time) bool { return now.Sub(f.since) < loginWindow }
+
+func (l *loginLimiter) blocked(ip string) time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	if l.global.active(now) && l.global.count >= loginMaxGlobal {
+		return loginWindow - now.Sub(l.global.since)
+	}
+	if f := l.perIP[ip]; f != nil && f.active(now) && f.count >= loginMaxPerIP {
+		return loginWindow - now.Sub(f.since)
+	}
+	return 0
+}
+
+func (l *loginLimiter) fail(ip string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	if l.perIP == nil {
+		l.perIP = map[string]*failures{}
+	}
+	for k, f := range l.perIP { // forget old entries so the map can't grow forever
+		if !f.active(now) {
+			delete(l.perIP, k)
+		}
+	}
+	f := l.perIP[ip]
+	if f == nil {
+		f = &failures{since: now}
+		l.perIP[ip] = f
+	}
+	f.count++
+	if !l.global.active(now) {
+		l.global = failures{since: now}
+	}
+	l.global.count++
+}
+
+func (l *loginLimiter) succeed(ip string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.perIP, ip)
 }
 
 func (s *Server) adminLogout(w http.ResponseWriter, r *http.Request) {
@@ -234,10 +347,7 @@ func adminHeaders(w http.ResponseWriter) string {
 	h := w.Header()
 	h.Set("Content-Security-Policy", strings.Join([]string{
 		"default-src 'none'",
-		"script-src 'nonce-" + nonce + "' https://accounts.google.com/gsi/client",
-		"style-src 'nonce-" + nonce + "' https://accounts.google.com/gsi/style",
-		"frame-src https://accounts.google.com/gsi/",
-		"connect-src 'self' https://accounts.google.com/gsi/",
+		"style-src 'nonce-" + nonce + "'",
 		"img-src 'self' data:",
 		"form-action 'self'",
 		"frame-ancestors 'none'",

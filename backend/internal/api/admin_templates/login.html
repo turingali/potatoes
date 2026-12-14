@@ -1,34 +1,27 @@
 {{define "login.html"}}{{template "head" .}}
 <header><h1>potatoes admin</h1></header>
-<div class="card login">
-  <p>Sign in with the Google account listed in <code>ADMIN_EMAILS</code>.</p>
-  {{if .GoogleClientID}}
-  <div id="g_id_onload" data-client_id="{{.GoogleClientID}}" data-callback="potatoesSignIn"
-       data-auto_prompt="false" data-ux_mode="popup"></div>
-  <div class="g_id_signin" data-type="standard" data-theme="outline" data-text="signin_with"
-       data-shape="pill" data-size="large"></div>
+<form class="card login" method="post" action="/admin/login">
+  {{if .LoginReady}}
+  <label for="email">Email</label>
+  <input id="email" name="email" type="email" autocomplete="username" required value="{{.Email}}" {{if not .Email}}autofocus{{end}}>
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required {{if .Email}}autofocus{{end}}>
+  {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+  <button class="btn primary" type="submit">Sign in</button>
   {{else}}
-  <p class="error">Google sign-in isn't configured on this server (GOOGLE_CLIENT_IDS).</p>
+  <p class="error">Admin sign-in isn’t set up on this server (ADMIN_EMAILS and ADMIN_PASSWORD_HASH).</p>
   {{end}}
-  <p class="error" id="error" role="alert"></p>
-</div>
-<style nonce="{{.Nonce}}">.login { max-width: 420px; display: grid; gap: 12px; } .login p { margin: 0; }</style>
-<script nonce="{{.Nonce}}">
-  window.potatoesSignIn = async function (response) {
-    const error = document.getElementById('error');
-    error.textContent = '';
-    try {
-      const res = await fetch('/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ credential: response.credential }),
-      });
-      if (res.ok) { location.reload(); return; }
-      error.textContent = (await res.text()).trim() || 'Sign-in failed. Try again.';
-    } catch {
-      error.textContent = 'Couldn’t reach the server. Check your connection and try again.';
-    }
-  };
-</script>
-<script src="https://accounts.google.com/gsi/client" async nonce="{{.Nonce}}"></script>
+</form>
+<style nonce="{{.Nonce}}">
+  .login { max-width: 380px; display: grid; gap: 8px; }
+  .login label { font-weight: 600; font-size: 14px; margin-top: 4px; }
+  .login input {
+    font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text);
+  }
+  .login input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  .login .error { margin: 4px 0 0; }
+  .btn.primary { margin-top: 8px; background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.primary:hover { background: var(--accent-pressed); }
+</style>
 {{template "foot" .}}{{end}}

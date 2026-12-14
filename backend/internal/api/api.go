@@ -31,8 +31,9 @@ type Server struct {
 	photos PhotoStore
 	// devAuth enables POST /auth/dev (local development only).
 	devAuth bool
-	// googleWebClientID is the OAuth web client the admin site's "Sign in with Google" uses.
-	googleWebClientID string
+	// adminPasswordHash is the bcrypt hash of the admin site's password.
+	adminPasswordHash []byte
+	adminLimiter      loginLimiter
 	// admins are the lowercase emails allowed into the admin site (/admin).
 	admins map[string]bool
 	// activeToday remembers which users were already recorded as active today (user ID -> UTC day).
@@ -47,8 +48,8 @@ type Options struct {
 	DevAuth      bool
 	// AdminEmails can sign in to the admin site (/admin).
 	AdminEmails []string
-	// GoogleWebClientID is the web OAuth client ID for the admin site's Google sign-in.
-	GoogleWebClientID string
+	// AdminPasswordHash is the bcrypt hash of the admin site's password (ADMIN_PASSWORD_HASH).
+	AdminPasswordHash string
 }
 
 func NewServer(pool *pgxpool.Pool, opts Options) *Server {
@@ -62,7 +63,7 @@ func NewServer(pool *pgxpool.Pool, opts Options) *Server {
 		pool: pool, q: dbgen.New(pool),
 		verifyGoogle: opts.VerifyGoogle, oauth: opts.OAuth, publicURL: opts.PublicURL,
 		photos: opts.Photos, devAuth: opts.DevAuth, admins: admins,
-		googleWebClientID: opts.GoogleWebClientID,
+		adminPasswordHash: []byte(strings.TrimSpace(opts.AdminPasswordHash)),
 	}
 }
 

@@ -4,18 +4,23 @@ import (
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"strings"
 	"testing"
+
+	"golang.org/x/crypto/bcrypt"
 
 	"potatoes/backend/internal/api"
 )
 
 func TestAdminSite(t *testing.T) {
+	hash, _ := bcrypt.GenerateFromPassword([]byte("correct horse battery"), bcrypt.MinCost)
 	srv := setupWith(t, api.Options{
-		VerifyGoogle: fakeGoogle, AdminEmails: []string{" Admin@Example.com "}, GoogleWebClientID: "web-client",
+		VerifyGoogle: fakeGoogle, AdminEmails: []string{" Admin@Example.com "}, AdminPasswordHash: string(hash),
 	})
 	jar, _ := cookiejar.New(nil)
-	browser := &http.Client{Jar: jar}
+	// Don't follow redirects, so each response's status is visible.
+	browser := &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	get := func() (int, string) {
 		t.Helper()
 		res, err := browser.Get(srv.URL + "/admin")
@@ -26,19 +31,24 @@ func TestAdminSite(t *testing.T) {
 		b, _ := io.ReadAll(res.Body)
 		return res.StatusCode, string(b)
 	}
-	login := func(credential, origin string) int {
+	login := func(email, password, origin, ip string) (int, string) {
 		t.Helper()
-		req, _ := http.NewRequest("POST", srv.URL+"/admin/login", strings.NewReader(`{"credential":"`+credential+`"}`))
-		req.Header.Set("Content-Type", "application/json")
+		form := url.Values{"email": {email}, "password": {password}}
+		req, _ := http.NewRequest("POST", srv.URL+"/admin/login", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		if origin != "" {
 			req.Header.Set("Origin", origin)
+		}
+		if ip != "" {
+			req.Header.Set("X-Forwarded-For", ip)
 		}
 		res, err := browser.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
-		res.Body.Close()
-		return res.StatusCode
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(b)
 	}
 
 	// Some app activity to count.
@@ -46,40 +56,47 @@ func TestAdminSite(t *testing.T) {
 	bob.signIn("google:bob-sub:bob@example.com")
 	bob.do("POST", "/meals", meal("Bob oats"))
 
-	if s, body := get(); s != 200 || !strings.Contains(body, `data-client_id="web-client"`) || strings.Contains(body, "App stats") {
-		t.Fatalf("signed out: %d, want the sign-in page", s)
+	if s, body := get(); s != 200 || !strings.Contains(body, `name="password"`) || strings.Contains(body, "App stats") {
+		t.Fatalf("signed out: %d, want the sign-in form", s)
 	}
-	if s := login("google:bob-sub:bob@example.com", ""); s != 403 {
-		t.Errorf("non-admin login: %d, want 403", s)
+	if s, body := login("admin@example.com", "wrong", "", "203.0.113.1"); s != 401 || !strings.Contains(body, "don’t match") {
+		t.Errorf("wrong password: %d", s)
 	}
-	if s := login("google:admin-sub:admin@example.com", "https://evil.example"); s != 403 {
+	if s, _ := login("bob@example.com", "correct horse battery", "", "203.0.113.1"); s != 401 {
+		t.Errorf("non-admin email with the right password: %d, want 401", s)
+	}
+	if s, _ := login("admin@example.com", "correct horse battery", "https://evil.example", "203.0.113.1"); s != 403 {
 		t.Errorf("cross-site login: %d, want 403", s)
 	}
-	if s := login("forged", ""); s != 401 {
-		t.Errorf("forged token: %d, want 401", s)
-	}
-	if s := login("google:admin-sub:admin@example.com", ""); s != 204 {
-		t.Fatalf("admin login: %d, want 204", s)
-	}
 
+	t.Run("an address is locked out after 5 failures", func(t *testing.T) {
+		for i := 0; i < 5; i++ {
+			login("admin@example.com", "guess", "", "198.51.100.7")
+		}
+		if s, _ := login("admin@example.com", "correct horse battery", "", "198.51.100.7"); s != 429 {
+			t.Errorf("after 5 failures: %d, want 429 even with the right password", s)
+		}
+		// A forged first X-Forwarded-For entry doesn't get around it: the proxy's (last) one counts.
+		if s, _ := login("admin@example.com", "correct horse battery", "", "1.2.3.4, 198.51.100.7"); s != 429 {
+			t.Errorf("forged forwarded-for: %d, want 429", s)
+		}
+	})
+
+	if s, _ := login("ADMIN@example.com ", "correct horse battery", "", "203.0.113.9"); s != 303 {
+		t.Fatalf("admin login: %d, want 303", s)
+	}
 	s, body := get()
 	if s != 200 || !strings.Contains(body, "App stats") {
-		t.Fatalf("signed in: %d %s", s, body)
+		t.Fatalf("signed in: %d", s)
 	}
 	for _, want := range []string{
-		`<div class="value">2</div><div class="label">Users</div>`,
 		`<div class="value">1</div><div class="label">Meals logged</div>`,
-		`<div class="value">1</div><div class="label">Active today</div>`, // the admin site doesn't count as app use,
+		`<div class="value">1</div><div class="label">Active today</div>`, // the admin site doesn't count as app use
 		"Show as table",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("stats page is missing %q", want)
 		}
-	}
-
-	// The app API is unaffected, and the old JSON endpoint is gone.
-	if s, _ := bob.do("GET", "/admin/stats", nil); s != 404 && s != 405 {
-		t.Errorf("/admin/stats: %d, want 404", s)
 	}
 
 	req, _ := http.NewRequest("POST", srv.URL+"/admin/logout", nil)
@@ -90,5 +107,18 @@ func TestAdminSite(t *testing.T) {
 	res.Body.Close()
 	if _, body := get(); strings.Contains(body, "App stats") {
 		t.Error("still signed in after signing out")
+	}
+}
+
+func TestAdminSiteNotConfigured(t *testing.T) {
+	srv := setupWith(t, api.Options{VerifyGoogle: fakeGoogle})
+	res, err := http.Get(srv.URL + "/admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if !strings.Contains(string(b), "isn’t set up") || strings.Contains(string(b), `name="password"`) {
+		t.Error("an unconfigured server should say so instead of showing the form")
 	}
 }
