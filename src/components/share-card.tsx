@@ -1,6 +1,7 @@
 import { format as formatDate, isToday, startOfDay } from 'date-fns';
+import { Image as CachedImage } from 'expo-image';
 import * as Sharing from 'expo-sharing';
-import { useRef, useState, type ComponentRef, type Ref } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type Ref } from 'react';
 import {
   Image,
   Modal,
@@ -73,7 +74,8 @@ export function ShareCardSheet({ post, visible, onClose }: Props) {
   // The story shows the whole day's progress (the Today card) for the day this dish was eaten.
   // Only your own dishes can be shared, so these are your meals; usually already cached from Today.
   const range = dayRange(startOfDay(new Date(post.eatenAt)));
-  const wantDay = visible && format === 'story';
+  // Loaded as soon as the sheet opens, so switching to Story is instant.
+  const wantDay = visible;
   const dayMeals = useListMeals(range, { query: { enabled: wantDay } });
   const dayIntakes = useListSupplementIntakes(range, { query: { enabled: wantDay } });
   const day =
@@ -163,9 +165,37 @@ type CardProps = { post: TavernPost; ref: Ref<ComponentRef<typeof View>> };
 
 // These use React Native's own Image (not expo-image) so Android can draw them into a bitmap.
 
+/**
+ * The Tavern feed already downloaded these images with expo-image, which keeps them on disk.
+ * React Native's Image can't read that cache by key, so ask expo-image for the file and load it
+ * from disk: no second download. Falls back to the URL if it isn't cached (yet).
+ * Returns undefined for the brief moment while it looks.
+ */
+function useCachedImageUri(url: string | null | undefined, cacheKey?: string) {
+  const key = cacheKey ?? url ?? '';
+  const [found, setFound] = useState<{ key: string; uri: string } | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let cancelled = false;
+    CachedImage.getCachePathAsync(key)
+      .catch(() => null)
+      .then((path) => {
+        if (cancelled) return;
+        const uri = path ? (path.startsWith('/') ? `file://${path}` : path) : url;
+        setFound({ key, uri });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [key, url]);
+  return found?.key === key ? found.uri : undefined;
+}
+
 function DishPhoto({ post, style }: { post: TavernPost; style: StyleProp<ViewStyle> }) {
-  return post.photo ? (
-    <Image source={{ uri: post.photo.url }} style={[styles.photo, style as object]} resizeMode="cover" />
+  const uri = useCachedImageUri(post.photo?.url, post.photo?.id);
+  if (post.photo && !uri) return <View style={[styles.photo, style]} />;
+  return post.photo && uri ? (
+    <Image source={{ uri }} style={[styles.photo, style as object]} resizeMode="cover" fadeDuration={0} />
   ) : (
     <View style={[styles.photo, styles.noPhoto, style]}>
       <Sprite name="banana" scale={8} />
@@ -174,10 +204,15 @@ function DishPhoto({ post, style }: { post: TavernPost; style: StyleProp<ViewSty
 }
 
 function CookTag({ post }: { post: TavernPost }) {
+  const pictureUri = useCachedImageUri(post.cook.pictureUrl);
   return (
     <View style={styles.cook}>
       {post.cook.pictureUrl ? (
-        <Image source={{ uri: post.cook.pictureUrl }} style={styles.cookPhoto} />
+        pictureUri ? (
+          <Image source={{ uri: pictureUri }} style={styles.cookPhoto} fadeDuration={0} />
+        ) : (
+          <View style={styles.cookPhoto} />
+        )
       ) : (
         <View style={[styles.cookPhoto, styles.cookInitial, { backgroundColor: toneFor(post.cook.username) }]}>
           <PixelText size={10} bold color="onAccent">
