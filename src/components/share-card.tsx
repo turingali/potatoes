@@ -262,43 +262,40 @@ function StoryCard({
   const kcal = post.totals.kcal > 0 ? `${formatNumber(post.totals.kcal)} kcal` : null;
   return (
     <View ref={ref} collapsable={false} style={[styles.card, styles.storyCard]}>
-      <View style={styles.storyHeader}>
-        <Brand />
-        <AppText variant="caption" color="textSecondary">
-          {formatDate(eatenAt, 'EEE d MMM')}
-        </AppText>
-      </View>
-
+      {/* Edge to edge from the very top; Instagram's profile bar simply sits over the photo. */}
       <DishPhoto post={post} style={styles.storyPhoto} />
 
-      <View style={styles.info}>
-        <View style={styles.titleRow}>
-          <AppText variant="heading" numberOfLines={2} style={styles.flex}>
-            {post.name}
+      <View style={styles.storyBody}>
+        <View style={styles.info}>
+          <View style={styles.titleRow}>
+            <AppText variant="heading" numberOfLines={2} style={styles.flex}>
+              {post.name}
+            </AppText>
+            <QualityStar totals={post.totals} />
+          </View>
+          <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+            {[MEAL_TYPE_LABELS[post.mealType as MealType], kcal, star?.label].filter(Boolean).join(' · ')}
           </AppText>
-          <QualityStar totals={post.totals} />
+          <MacroLine grams={post.totals} />
         </View>
-        <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-          {[MEAL_TYPE_LABELS[post.mealType as MealType], kcal, star?.label].filter(Boolean).join(' · ')}
-        </AppText>
-        <MacroLine grams={post.totals} />
-      </View>
 
-      {dayFailed ? null : (
-        <View style={styles.dayBlock}>
-          <AppText variant="label" color="textSecondary">
-            {isToday(eatenAt) ? 'My day so far' : 'My day'}
-          </AppText>
-          {day ? (
-            <SummaryCard meals={day.meals} intakes={day.intakes} />
-          ) : (
-            <Skeleton height={150} rounded={radius.lg} />
-          )}
+        {dayFailed ? null : (
+          <View style={styles.dayBlock}>
+            <AppText variant="caption" color="textSecondary">
+              {isToday(eatenAt) ? 'My day so far' : `My day · ${formatDate(eatenAt, 'EEE d MMM')}`}
+            </AppText>
+            {day ? (
+              <SummaryCard meals={day.meals} intakes={day.intakes} compact />
+            ) : (
+              <Skeleton height={112} rounded={radius.md} />
+            )}
+          </View>
+        )}
+
+        <View style={styles.footerRow}>
+          <CookTag post={post} />
+          <Brand />
         </View>
-      )}
-
-      <View style={styles.storyFooter}>
-        <CookTag post={post} />
       </View>
     </View>
   );
@@ -344,28 +341,32 @@ const styles = StyleSheet.create({
   },
   storyCard: {
     height: BASE_WIDTH * FORMATS.story.ratio,
-    paddingHorizontal: spacing.xl,
-    // Instagram covers roughly the top 11% and bottom 13% of a story.
-    paddingTop: 72,
+    // Instagram's reply box covers roughly the bottom 13% of a story; keep text above it.
     paddingBottom: 84,
-    gap: spacing.md,
     overflow: 'hidden',
   },
-  storyHeader: {
+  storyBody: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    gap: spacing.sm,
+  },
+  footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
   },
   photo: {
     width: '100%',
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
   },
-  // Takes the room the text leaves, within limits, so long names never push content off the card.
+  // Full width, and all the height the text below doesn't need.
   storyPhoto: {
     flex: 1,
-    minHeight: 100,
-    maxHeight: 240,
+    minHeight: 200,
+    borderRadius: 0,
   },
   noPhoto: {
     alignItems: 'center',
@@ -383,9 +384,6 @@ const styles = StyleSheet.create({
   numbers: {
     gap: spacing.xs,
     marginTop: spacing.xs,
-  },
-  storyFooter: {
-    marginTop: 'auto',
   },
   dayBlock: {
     gap: spacing.xs,

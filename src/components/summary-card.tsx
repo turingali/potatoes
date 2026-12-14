@@ -15,24 +15,35 @@ import { formatNumber } from '@/lib/meals';
 import { AppText } from './app-text';
 import { PixelText, SegmentBar } from './pixel';
 
-/** Daily totals from meals and supplements taken: calories against the goal, plus macros. */
-export function SummaryCard({ meals, intakes }: { meals: Meal[]; intakes: SupplementIntake[] }) {
+/**
+ * Daily totals from meals and supplements taken: calories against the goal, plus macros.
+ * `compact` is a tighter version (used on the shared story picture).
+ */
+export function SummaryCard({
+  meals,
+  intakes,
+  compact,
+}: {
+  meals: Meal[];
+  intakes: SupplementIntake[];
+  compact?: boolean;
+}) {
   const t = combinedTotals(meals, intakes);
   const over = t.kcal - DAILY_KCAL_GOAL;
 
   return (
     <View
-      style={styles.card}
+      style={[styles.card, compact && styles.cardCompact]}
       accessible
       accessibilityLabel={
         `${formatNumber(t.kcal)} of ${formatNumber(DAILY_KCAL_GOAL)} calories. ` +
         `Protein ${Math.round(t.proteinG)} grams, carbs ${Math.round(t.carbsG)} grams, fat ${Math.round(t.fatG)} grams, fiber ${Math.round(t.fiberG)} grams.`
       }>
       <View style={styles.kcalRow}>
-        <PixelText size={32} bold>
+        <PixelText size={compact ? 24 : 32} bold>
           {formatNumber(t.kcal)}
         </PixelText>
-        <AppText variant="body" color="textSecondary" tabular>
+        <AppText variant={compact ? 'caption' : 'body'} color="textSecondary" tabular>
           / {formatNumber(DAILY_KCAL_GOAL)} kcal
         </AppText>
       </View>
@@ -41,7 +52,7 @@ export function SummaryCard({ meals, intakes }: { meals: Meal[]; intakes: Supple
         value={t.kcal}
         max={DAILY_KCAL_GOAL}
         segments={20}
-        height={12}
+        height={compact ? 8 : 12}
         color={colors.accent}
         overColor={colors.danger}
       />
@@ -53,7 +64,7 @@ export function SummaryCard({ meals, intakes }: { meals: Meal[]; intakes: Supple
         <Macro label="Fiber" grams={t.fiberG} goal={DAILY_FIBER_GOAL} color={colors.fiber} />
       </View>
 
-      {over > 0 || t.itemsMissingKcal > 0 ? (
+      {!compact && (over > 0 || t.itemsMissingKcal > 0) ? (
         <AppText variant="caption" color="textSecondary">
           {[
             over > 0 && `${formatNumber(over)} kcal over your goal`,
@@ -94,6 +105,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing.lg,
     gap: spacing.md,
+  },
+  cardCompact: {
+    padding: spacing.md,
+    gap: spacing.sm,
+    borderRadius: radius.md,
   },
   kcalRow: {
     flexDirection: 'row',
