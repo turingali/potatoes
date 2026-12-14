@@ -330,13 +330,26 @@ func (s *Server) adminLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 // sameOrigin refuses state-changing requests sent from other sites (on top of the SameSite cookie).
+// Browsers say where a request came from in Sec-Fetch-Site; older ones only send Origin, which
+// must then match the host the request was sent to. Origin "null" (privacy modes) is only trusted
+// when Sec-Fetch-Site vouches for it.
 func (s *Server) sameOrigin(r *http.Request) bool {
+	if site := r.Header.Get("Sec-Fetch-Site"); site != "" {
+		return site == "same-origin" || site == "none"
+	}
 	origin := r.Header.Get("Origin")
 	if origin == "" {
-		return r.Header.Get("Sec-Fetch-Site") != "cross-site"
+		return true // not a browser form or fetch
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	if u.Host == r.Host {
+		return true
 	}
 	pub, err := url.Parse(s.publicURL)
-	return err == nil && origin == pub.Scheme+"://"+pub.Host
+	return err == nil && u.Host == pub.Host
 }
 
 // adminHeaders sets the page's security headers and returns the CSP nonce for its inline script and style.
@@ -354,7 +367,7 @@ func adminHeaders(w http.ResponseWriter) string {
 		"base-uri 'none'",
 	}, "; "))
 	h.Set("Cache-Control", "no-store")
-	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Referrer-Policy", "same-origin")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	return nonce

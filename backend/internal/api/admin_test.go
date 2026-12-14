@@ -31,6 +31,7 @@ func TestAdminSite(t *testing.T) {
 		b, _ := io.ReadAll(res.Body)
 		return res.StatusCode, string(b)
 	}
+	var fetchSite string // Sec-Fetch-Site to send, if any
 	login := func(email, password, origin, ip string) (int, string) {
 		t.Helper()
 		form := url.Values{"email": {email}, "password": {password}}
@@ -41,6 +42,9 @@ func TestAdminSite(t *testing.T) {
 		}
 		if ip != "" {
 			req.Header.Set("X-Forwarded-For", ip)
+		}
+		if fetchSite != "" {
+			req.Header.Set("Sec-Fetch-Site", fetchSite)
 		}
 		res, err := browser.Do(req)
 		if err != nil {
@@ -68,6 +72,25 @@ func TestAdminSite(t *testing.T) {
 	if s, _ := login("admin@example.com", "correct horse battery", "https://evil.example", "203.0.113.1"); s != 403 {
 		t.Errorf("cross-site login: %d, want 403", s)
 	}
+
+	t.Run("browsers: Sec-Fetch-Site decides, Origin null is fine from the same site", func(t *testing.T) {
+		fetchSite = "cross-site"
+		if s, _ := login("admin@example.com", "correct horse battery", "", "203.0.113.5"); s != 403 {
+			t.Errorf("Sec-Fetch-Site cross-site: %d, want 403", s)
+		}
+		// Chrome sends Origin: null for forms on no-referrer pages; this is what broke sign-in.
+		fetchSite = "same-origin"
+		if s, _ := login("admin@example.com", "wrong", "null", "203.0.113.5"); s != 401 {
+			t.Errorf("same-origin form with Origin null: %d, want 401 (checked, not refused)", s)
+		}
+		fetchSite = ""
+		if s, _ := login("admin@example.com", "wrong", "null", "203.0.113.5"); s != 403 {
+			t.Errorf("Origin null without Sec-Fetch-Site: %d, want 403", s)
+		}
+		if s, _ := login("admin@example.com", "wrong", srv.URL, "203.0.113.5"); s != 401 {
+			t.Errorf("matching Origin: %d, want 401 (checked, not refused)", s)
+		}
+	})
 
 	t.Run("an address is locked out after 5 failures", func(t *testing.T) {
 		for i := 0; i < 5; i++ {
