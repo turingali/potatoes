@@ -14,12 +14,13 @@ export type PickedPhoto = { uri: string; width: number; height: number };
 export type PhotoDraft = { kind: 'saved'; photo: Photo } | { kind: 'picked'; picked: PickedPhoto } | null;
 
 /**
- * Lets the person take or choose a photo, then shrinks it to MAX_EDGE as a JPEG.
- * Resolves null if they backed out. The server re-encodes it again and strips all metadata,
- * including location, so nothing private survives even if this step changes.
+ * Lets the person take or choose a photo, crop (and on Android rotate) it in the phone's own
+ * editor, then shrinks it to MAX_EDGE as a JPEG. Resolves null if they backed out. The server
+ * re-encodes it again and strips all metadata, including location.
  */
 export async function pickPhoto(source: 'camera' | 'library'): Promise<PickedPhoto | null> {
-  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1 };
+  // No `aspect`: the crop is free-form, so a tall plate or a wide table both fit.
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: true };
   let result: ImagePicker.ImagePickerResult;
   if (source === 'camera') {
     const permission = await ImagePicker.requestCameraPermissionsAsync();

@@ -36,7 +36,7 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
   };
 
   const replace = () =>
-    showAlert('Replace photo', undefined, [
+    showAlert('Change photo', 'Take or choose a photo, then crop it to fit.', [
       { text: 'Take photo', onPress: () => pick('camera') },
       { text: 'Choose photo', onPress: () => pick('library') },
       { text: 'Cancel', style: 'cancel' },
@@ -61,7 +61,7 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
             ) : null}
           </View>
           <View style={styles.actions}>
-            <Button label="Replace photo" variant="secondary" compact icon="camera" onPress={replace} disabled={busy || disabled} />
+            <Button label="Change photo" variant="secondary" compact icon="camera" onPress={replace} disabled={busy || disabled} />
             <Button label="Remove photo" variant="danger" compact onPress={() => onChange(null)} disabled={busy || disabled} />
           </View>
         </>
