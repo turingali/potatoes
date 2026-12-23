@@ -28,6 +28,10 @@ const ICONS = {
   photo: { ios: 'photo', android: 'image', web: 'image' },
   tavern: { ios: 'mug.fill', android: 'sports_bar', web: 'sports_bar' },
   share: { ios: 'square.and.arrow.up', android: 'share', web: 'share' },
+  link: { ios: 'link', android: 'link', web: 'link' },
+  video: { ios: 'video', android: 'videocam', web: 'videocam' },
+  recipe: { ios: 'book', android: 'menu_book', web: 'menu_book' },
+  openExternal: { ios: 'arrow.up.right.square', android: 'open_in_new', web: 'open_in_new' },
 } as const satisfies Record<string, SymbolName>;
 
 export type IconName = keyof typeof ICONS;

@@ -70,6 +70,12 @@ func setup(t *testing.T, devAuth bool) *httptest.Server {
 }
 
 func setupWith(t *testing.T, opts api.Options) *httptest.Server {
+	srv, _ := setupServer(t, opts)
+	return srv
+}
+
+// setupServer also returns the *api.Server, for tests that drive background work directly.
+func setupServer(t *testing.T, opts api.Options) (*httptest.Server, *api.Server) {
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("TEST_DATABASE_URL not set")
@@ -86,9 +92,10 @@ func setupWith(t *testing.T, opts api.Options) *httptest.Server {
 	if _, err := pool.Exec(ctx, "TRUNCATE users CASCADE"); err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(api.NewServer(pool, opts).Handler())
+	server := api.NewServer(pool, opts)
+	srv := httptest.NewServer(server.Handler())
 	t.Cleanup(srv.Close)
-	return srv
+	return srv, server
 }
 
 const day = "from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z"

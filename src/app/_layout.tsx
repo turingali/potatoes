@@ -15,6 +15,9 @@ import { SessionProvider, useSession } from '@/lib/session';
 // flashes the system font or the sign-in screen for someone who's already signed in.
 void SplashScreen.preventAutoHideAsync();
 
+// A share from Instagram opens the import sheet straight away; keep the tabs underneath it.
+export const unstable_settings = { anchor: '(tabs)' };
+
 const sheetOptions = {
   presentation: 'formSheet',
   headerShown: false,
@@ -81,6 +84,9 @@ function RootNavigator() {
         <Stack.Screen name="account" options={sheetOptions} />
         <Stack.Screen name="cook-name" options={sheetOptions} />
         <Stack.Screen name="cook/[username]" options={{ headerBackTitle: 'Back' }} />
+        <Stack.Screen name="import-recipe" options={sheetOptions} />
+        <Stack.Screen name="recipe-edit" options={sheetOptions} />
+        <Stack.Screen name="recipe/[id]" options={{ headerBackTitle: 'Back' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />

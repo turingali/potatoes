@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { Item, ItemInput, Meal, SavedMeal } from '@/api/generated/model';
+import type { Item, ItemInput, Meal, Recipe, SavedMeal } from '@/api/generated/model';
 
 import { MEAL_TYPES, UNITS, type MealType, type Unit } from './meals';
 import { nutrientSchema, parseNumber, portionOf, rescale, type Portion } from './nutrition';
@@ -124,6 +124,39 @@ export function validateMealForm(values: MealFormValues, { requireName = false }
   };
 }
 
+export type RecipeFormValues = {
+  title: string;
+  servings: string;
+  items: ItemFormValues[];
+  steps: string[];
+};
+
+const recipeSchema = z.object({
+  title: z.string().trim().min(1, 'Give it a name').max(200, 'Keep it under 200 characters'),
+  servings: z
+    .string()
+    .trim()
+    .min(1, 'Enter how many servings')
+    .transform(toNumber)
+    .pipe(z.number({ error: 'Enter a number, like 4' }).positive('Must be more than 0').max(100, 'Up to 100')),
+  items: z.array(itemSchema).min(1, 'Add at least one ingredient').max(50, 'Up to 50 ingredients'),
+  steps: z.array(z.string().trim().max(1000, 'Keep each step under 1,000 characters')).max(40, 'Up to 40 steps'),
+});
+
+export type ParsedRecipe = { title: string; servings: number; items: ItemInput[]; steps: string[] };
+
+/** Validate a recipe edit. Blank steps are dropped. Error keys match the meal form's. */
+export function validateRecipeForm(values: RecipeFormValues) {
+  const result = recipeSchema.safeParse(values);
+  if (result.success) {
+    const { steps, ...rest } = result.data;
+    return { data: { ...rest, steps: steps.filter(Boolean) } satisfies ParsedRecipe, errors: {} as FormErrors };
+  }
+  const errors: FormErrors = {};
+  for (const issue of result.error.issues) errors[issue.path.join('.')] ??= issue.message;
+  return { data: null, errors };
+}
+
 /** "Banana" for one item; "Oats, Milk & Whey protein" for several. */
 export function defaultMealName(items: { name: string }[]): string {
   const names = items.map((i) => i.name.trim()).filter(Boolean);
@@ -178,4 +211,25 @@ export function savedMealToForm(saved: SavedMeal, mealType: MealType): MealFormV
 
 export function hasNutrition(item: ItemFormValues): boolean {
   return [item.kcal, item.proteinG, item.carbsG, item.fatG, item.fiberG].some((v) => v.trim() !== '');
+}
+
+/** Ingredients scaled by `factor` (amount and nutrition together), e.g. 1/servings for one serving. */
+export function scaledItems(items: Item[], factor: number): ItemFormValues[] {
+  return items.map((item) => {
+    const form = itemToForm(item);
+    if (factor === 1) return form;
+    // Two decimals keeps "0.25 cup" exact; updateItem scales the numbers from the portion.
+    const amount = String(Math.round(item.amount * factor * 100) / 100 || 0.01);
+    return settleAmount(updateItem(form, 'amount', amount));
+  });
+}
+
+/** One serving of a recipe, ready to log. */
+export function recipeServingToForm(recipe: Recipe, mealType: MealType): MealFormValues {
+  return { name: recipe.title, mealType, items: scaledItems(recipe.ingredients, 1 / recipe.servings) };
+}
+
+/** The whole recipe's ingredients, for editing. */
+export function recipeToItems(recipe: Recipe): ItemFormValues[] {
+  return recipe.ingredients.map(itemToForm);
 }

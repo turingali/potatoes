@@ -28,6 +28,8 @@ import (
 // signed links, and only for photos they're allowed to see.
 type PhotoStore interface {
 	Put(ctx context.Context, key string, data []byte, contentType string) error
+	// PutReader streams a large file (an uploaded video) without holding it in memory.
+	PutReader(ctx context.Context, key string, r io.Reader, size int64, contentType string) error
 	Delete(ctx context.Context, key string) error
 	SignedURL(ctx context.Context, key string, ttl time.Duration) (string, error)
 }
@@ -53,6 +55,11 @@ func NewR2Store(accountID, accessKeyID, secretAccessKey, bucket string) (*R2Stor
 func (r *R2Store) Put(ctx context.Context, key string, data []byte, contentType string) error {
 	_, err := r.client.PutObject(ctx, r.bucket, key, bytes.NewReader(data), int64(len(data)),
 		minio.PutObjectOptions{ContentType: contentType, CacheControl: "private, max-age=31536000, immutable"})
+	return err
+}
+
+func (r *R2Store) PutReader(ctx context.Context, key string, rd io.Reader, size int64, contentType string) error {
+	_, err := r.client.PutObject(ctx, r.bucket, key, rd, size, minio.PutObjectOptions{ContentType: contentType})
 	return err
 }
 

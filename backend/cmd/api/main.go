@@ -20,6 +20,7 @@ import (
 
 	"potatoes/backend/internal/api"
 	"potatoes/backend/internal/db"
+	"potatoes/backend/internal/reels"
 
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 	"golang.org/x/crypto/bcrypt"
@@ -114,6 +115,19 @@ func run() error {
 		slog.Warn("R2_ACCOUNT_ID / R2_BUCKET not set: photo uploads are disabled")
 	}
 
+	// Recipe import from reels: the media service (download + transcribe) and Claude.
+	if mediaURL, key := os.Getenv("MEDIA_URL"), os.Getenv("ANTHROPIC_API_KEY"); mediaURL != "" && key != "" && opts.Photos != nil {
+		token := os.Getenv("MEDIA_TOKEN")
+		if token == "" {
+			return errors.New("MEDIA_TOKEN must be set with MEDIA_URL (the same value on both services)")
+		}
+		opts.Media = reels.NewMediaClient(mediaURL, token)
+		opts.Drafter = reels.NewDrafter()
+		slog.Info("recipe import enabled", "media", mediaURL)
+	} else {
+		slog.Warn("MEDIA_URL / ANTHROPIC_API_KEY / photo storage not set: recipe import is disabled")
+	}
+
 	if opts.DevAuth {
 		if onRailway {
 			return errors.New("DEV_AUTH must never be enabled when deployed")
@@ -131,9 +145,11 @@ func run() error {
 		return err
 	}
 
+	server := api.NewServer(pool, opts)
+	server.RunRecipeImporter(ctx)
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           api.NewServer(pool, opts).Handler(),
+		Handler:           server.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

@@ -38,6 +38,10 @@ type Server struct {
 	admins map[string]bool
 	// activeToday remembers which users were already recorded as active today (user ID -> UTC day).
 	activeToday sync.Map
+	// media and drafter turn reels into recipes; both nil disables recipe import.
+	media      MediaExtractor
+	drafter    RecipeDrafter
+	importWake chan struct{}
 }
 
 type Options struct {
@@ -50,6 +54,9 @@ type Options struct {
 	AdminEmails []string
 	// AdminPasswordHash is the bcrypt hash of the admin site's password (ADMIN_PASSWORD_HASH).
 	AdminPasswordHash string
+	// Media and Drafter import recipes from reels (needs Photos too for the stills).
+	Media   MediaExtractor
+	Drafter RecipeDrafter
 }
 
 func NewServer(pool *pgxpool.Pool, opts Options) *Server {
@@ -64,6 +71,7 @@ func NewServer(pool *pgxpool.Pool, opts Options) *Server {
 		verifyGoogle: opts.VerifyGoogle, oauth: opts.OAuth, publicURL: opts.PublicURL,
 		photos: opts.Photos, devAuth: opts.DevAuth, admins: admins,
 		adminPasswordHash: []byte(strings.TrimSpace(opts.AdminPasswordHash)),
+		media:             opts.Media, drafter: opts.Drafter, importWake: make(chan struct{}, 1),
 	}
 }
 
@@ -144,6 +152,7 @@ func (s *Server) Register(api huma.API) {
 	s.registerTavern(api)
 	s.registerSavedMeals(api)
 	s.registerSupplements(api)
+	s.registerRecipes(api)
 }
 
 type HealthOutput struct {

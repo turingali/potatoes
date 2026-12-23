@@ -1,4 +1,4 @@
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { isRunningInExpoGo } from 'expo';
 import * as SecureStore from 'expo-secure-store';
 import {
   createContext,
@@ -28,8 +28,7 @@ const TOKEN_KEY = 'potatoes.session';
 const USER_KEY = 'potatoes.user';
 
 /** Expo Go can't load Google Sign-In's native module — it's only in our own builds. */
-export const GOOGLE_SIGN_IN_AVAILABLE =
-  Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+export const GOOGLE_SIGN_IN_AVAILABLE = !isRunningInExpoGo();
 
 const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 

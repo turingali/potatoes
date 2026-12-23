@@ -60,6 +60,50 @@ type OauthFlow struct {
 	ExpiresAt    time.Time   `json:"expires_at"`
 }
 
+type Recipe struct {
+	ID              uuid.UUID          `json:"id"`
+	UserID          uuid.UUID          `json:"user_id"`
+	Status          string             `json:"status"`
+	Failure         *string            `json:"failure"`
+	SourceUrl       *string            `json:"source_url"`
+	SourceShortcode *string            `json:"source_shortcode"`
+	SourceAuthor    *string            `json:"source_author"`
+	UploadKey       *string            `json:"upload_key"`
+	Title           string             `json:"title"`
+	Servings        float64            `json:"servings"`
+	Steps           []string           `json:"steps"`
+	Caption         *string            `json:"caption"`
+	Transcript      *string            `json:"transcript"`
+	Attempts        int32              `json:"attempts"`
+	ClaimedAt       pgtype.Timestamptz `json:"claimed_at"`
+	CreatedAt       time.Time          `json:"created_at"`
+	UpdatedAt       time.Time          `json:"updated_at"`
+	CoverImageID    pgtype.UUID        `json:"cover_image_id"`
+}
+
+type RecipeImage struct {
+	ID         uuid.UUID `json:"id"`
+	RecipeID   uuid.UUID `json:"recipe_id"`
+	Position   int32     `json:"position"`
+	StorageKey string    `json:"storage_key"`
+	Width      int32     `json:"width"`
+	Height     int32     `json:"height"`
+}
+
+type RecipeIngredient struct {
+	ID       uuid.UUID `json:"id"`
+	RecipeID uuid.UUID `json:"recipe_id"`
+	Position int32     `json:"position"`
+	Name     string    `json:"name"`
+	Amount   float64   `json:"amount"`
+	Unit     string    `json:"unit"`
+	Kcal     *int32    `json:"kcal"`
+	ProteinG *float64  `json:"protein_g"`
+	CarbsG   *float64  `json:"carbs_g"`
+	FatG     *float64  `json:"fat_g"`
+	FiberG   *float64  `json:"fiber_g"`
+}
+
 type SavedMeal struct {
 	ID        uuid.UUID `json:"id"`
 	UserID    uuid.UUID `json:"user_id"`

@@ -39,6 +39,7 @@ function useCurrentDialog() {
       return () => listeners.delete(l);
     },
     () => queue[0],
+    () => undefined, // server render (web): no dialog open
   );
 }
 

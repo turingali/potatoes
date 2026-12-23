@@ -2,27 +2,29 @@ import { startOfToday } from 'date-fns';
 import { useLocalSearchParams } from 'expo-router';
 
 import { describeError } from '@/api/client';
-import { useGetMeal, useGetSavedMeal } from '@/api/generated/endpoints';
+import { useGetMeal, useGetRecipe, useGetSavedMeal } from '@/api/generated/endpoints';
 import { MealEditor } from '@/components/meal-editor';
 import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
-import { emptyMealForm, mealToForm, savedMealToForm } from '@/lib/meal-form';
+import { emptyMealForm, mealToForm, recipeServingToForm, savedMealToForm } from '@/lib/meal-form';
 import { fromDayParam, MEAL_TYPES, mealTypeForTime, type MealType } from '@/lib/meals';
 
-type Params = { id?: string; savedId?: string; date?: string; mealType?: string };
+type Params = { id?: string; savedId?: string; recipeId?: string; date?: string; mealType?: string };
 
 /**
  * Log-meal sheet.
  *   ?date=&mealType=            new meal
  *   ?savedId=&date=&mealType=   new meal pre-filled from a saved meal
+ *   ?recipeId=&date=&mealType=  new meal pre-filled with one serving of a recipe
  *   ?id=                        edit an existing meal
  */
 export default function LogMealScreen() {
-  const { id, savedId, date, mealType } = useLocalSearchParams<Params>();
+  const { id, savedId, recipeId, date, mealType } = useLocalSearchParams<Params>();
   const day = fromDayParam(date) ?? startOfToday();
   const type = isMealType(mealType) ? mealType : mealTypeForTime(new Date());
 
   if (id) return <EditMeal id={id} />;
   if (savedId) return <LogFromSaved savedId={savedId} day={day} mealType={type} />;
+  if (recipeId) return <LogFromRecipe recipeId={recipeId} day={day} mealType={type} />;
   return <MealEditor mode={{ kind: 'log', day }} initial={emptyMealForm(type)} />;
 }
 
@@ -55,6 +57,15 @@ function LogFromSaved({ savedId, day, mealType }: { savedId: string; day: Date; 
       fromSaved={{ id: query.data.id, name: query.data.name }}
     />
   );
+}
+
+function LogFromRecipe({ recipeId, day, mealType }: { recipeId: string; day: Date; mealType: MealType }) {
+  const query = useGetRecipe(recipeId);
+  if (query.isPending) return <LoadingSheet title="Log a meal" />;
+  if (query.isError) {
+    return <ErrorSheet title="Log a meal" message={describeError(query.error)} retry={query.refetch} />;
+  }
+  return <MealEditor key={query.data.id} mode={{ kind: 'log', day }} initial={recipeServingToForm(query.data, mealType)} />;
 }
 
 function isMealType(v: string | undefined): v is MealType {

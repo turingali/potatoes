@@ -33,10 +33,12 @@ import type {
   GoogleSignInInputBody,
   HealthOutputBody,
   IdentitiesOutputBody,
+  ImportRecipeInputBody,
   ListCookPostsParams,
   ListIntakesOutputBody,
   ListMealsOutputBody,
   ListMealsParams,
+  ListRecipesOutputBody,
   ListSavedMealsOutputBody,
   ListSupplementIntakesParams,
   ListSupplementsOutputBody,
@@ -48,6 +50,9 @@ import type {
   OAuthStartInputBody,
   OAuthStartOutputBody,
   ProvidersOutputBody,
+  Recipe,
+  RecipeInput,
+  RetryRecipeWithVideoBody,
   SavedMeal,
   SavedMealInput,
   SetMealPhotoBody,
@@ -58,6 +63,7 @@ import type {
   SupplementInput,
   SupplementIntake,
   TavernPage,
+  UploadRecipeBody,
   User
 } from './model';
 
@@ -2015,6 +2021,680 @@ export const useShareMeal = <TError = ErrorModel,
         TContext
       > => {
       return useMutation(getShareMealMutationOptions(options), queryClient);
+    }
+
+export const getListRecipesUrl = () => {
+
+
+
+
+  return `/recipes`
+}
+
+/**
+ * @summary List my recipes, newest first
+ */
+export const listRecipes = async ( options?: Parameters<typeof customFetch>[1]): Promise<ListRecipesOutputBody> => {
+
+  return customFetch<ListRecipesOutputBody>(getListRecipesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRecipesQueryKey = () => {
+    return [
+    `/recipes`
+    ] as const;
+    }
+
+
+export const getListRecipesQueryOptions = <TData = Awaited<ReturnType<typeof listRecipes>>, TError = ErrorModel>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRecipes>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRecipesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRecipes>>> = ({ signal }) => listRecipes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRecipes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListRecipesQueryResult = NonNullable<Awaited<ReturnType<typeof listRecipes>>>
+export type ListRecipesQueryError = ErrorModel
+
+
+/** @summary List my recipes, newest first */
+export function useListRecipes<TData = Awaited<ReturnType<typeof listRecipes>>, TError = ErrorModel>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRecipes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRecipes>>,
+          TError,
+          Awaited<ReturnType<typeof listRecipes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List my recipes, newest first */
+export function useListRecipes<TData = Awaited<ReturnType<typeof listRecipes>>, TError = ErrorModel>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRecipes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRecipes>>,
+          TError,
+          Awaited<ReturnType<typeof listRecipes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List my recipes, newest first */
+export function useListRecipes<TData = Awaited<ReturnType<typeof listRecipes>>, TError = ErrorModel>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRecipes>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List my recipes, newest first */
+export function useListRecipes<TData = Awaited<ReturnType<typeof listRecipes>>, TError = ErrorModel>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRecipes>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListRecipesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getImportRecipeUrl = () => {
+
+
+
+
+  return `/recipes/import`
+}
+
+/**
+ * Returns right away with status "processing"; poll GET /recipes/{id}. Importing the same reel again returns the recipe you already have.
+ * @summary Make a recipe from an Instagram reel link
+ */
+export const importRecipe = async (importRecipeInputBody: NonReadonly<ImportRecipeInputBody>, options?: Parameters<typeof customFetch>[1]): Promise<Recipe> => {
+
+  return customFetch<Recipe>(getImportRecipeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(importRecipeInputBody)
+  }
+);}
+
+
+
+
+
+export const getImportRecipeMutationKey = () => ['importRecipe'] as const;
+
+export const getImportRecipeMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importRecipe>>, TError,ImportRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importRecipe>>, TError,ImportRecipeMutationVariables, TContext> => {
+
+const mutationKey = getImportRecipeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importRecipe>>, ImportRecipeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importRecipe(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportRecipeMutationResult = NonNullable<Awaited<ReturnType<typeof importRecipe>>>
+    export type ImportRecipeMutationBody = NonReadonly<ImportRecipeInputBody>
+    export type ImportRecipeMutationError = ErrorModel
+    export type ImportRecipeMutationVariables = {data: NonReadonly<ImportRecipeInputBody>}
+
+    /**
+ * Returns right away with status "processing"; poll GET /recipes/{id}. Importing the same reel again returns the recipe you already have.
+ * @summary Make a recipe from an Instagram reel link
+ */
+export const useImportRecipe = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importRecipe>>, TError,ImportRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importRecipe>>,
+        TError,
+        ImportRecipeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportRecipeMutationOptions(options), queryClient);
+    }
+
+export const getUploadRecipeUrl = () => {
+
+
+
+
+  return `/recipes/upload`
+}
+
+/**
+ * For reels saved to the phone. Video up to 100 MB and 5 minutes. Processed like /recipes/import.
+ * @summary Make a recipe from a video file
+ */
+export const uploadRecipe = async (uploadRecipeBody?: UploadRecipeBody, options?: Parameters<typeof customFetch>[1]): Promise<Recipe> => {
+    const formData = uploadRecipeBody === undefined ? undefined : (() => {
+const formData = new FormData();
+if(uploadRecipeBody?.video !== undefined) {
+ formData.append(`video`, uploadRecipeBody.video);
+ }
+return formData;
+})();
+
+  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof customFetch>[1]> = {
+    ...options,
+    method: 'POST'
+
+
+  };
+  if (formData === undefined) {
+    delete requestInit.body;
+  } else {
+    requestInit.body = formData;
+  }
+  return customFetch<Recipe>(getUploadRecipeUrl(),
+  requestInit
+);}
+
+
+
+
+
+export const getUploadRecipeMutationKey = () => ['uploadRecipe'] as const;
+
+export const getUploadRecipeMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadRecipe>>, TError,UploadRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadRecipe>>, TError,UploadRecipeMutationVariables, TContext> => {
+
+const mutationKey = getUploadRecipeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadRecipe>>, UploadRecipeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  uploadRecipe(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadRecipeMutationResult = NonNullable<Awaited<ReturnType<typeof uploadRecipe>>>
+    export type UploadRecipeMutationBody = UploadRecipeBody | undefined
+    export type UploadRecipeMutationError = ErrorModel
+    export type UploadRecipeMutationVariables = {data?: UploadRecipeBody}
+
+    /**
+ * For reels saved to the phone. Video up to 100 MB and 5 minutes. Processed like /recipes/import.
+ * @summary Make a recipe from a video file
+ */
+export const useUploadRecipe = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadRecipe>>, TError,UploadRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadRecipe>>,
+        TError,
+        UploadRecipeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadRecipeMutationOptions(options), queryClient);
+    }
+
+export const getDeleteRecipeUrl = (id: string,) => {
+
+
+
+
+  return `/recipes/${id}`
+}
+
+/**
+ * @summary Delete a recipe
+ */
+export const deleteRecipe = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteRecipeUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteRecipeMutationKey = () => ['deleteRecipe'] as const;
+
+export const getDeleteRecipeMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRecipe>>, TError,DeleteRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteRecipe>>, TError,DeleteRecipeMutationVariables, TContext> => {
+
+const mutationKey = getDeleteRecipeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteRecipe>>, DeleteRecipeMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteRecipe(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteRecipeMutationResult = NonNullable<Awaited<ReturnType<typeof deleteRecipe>>>
+
+    export type DeleteRecipeMutationError = ErrorModel
+    export type DeleteRecipeMutationVariables = {id: string}
+
+    /** @summary Delete a recipe */
+export const useDeleteRecipe = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRecipe>>, TError,DeleteRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteRecipe>>,
+        TError,
+        DeleteRecipeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteRecipeMutationOptions(options), queryClient);
+    }
+
+export const getGetRecipeUrl = (id: string,) => {
+
+
+
+
+  return `/recipes/${id}`
+}
+
+/**
+ * @summary Get a recipe
+ */
+export const getRecipe = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Recipe> => {
+
+  return customFetch<Recipe>(getGetRecipeUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRecipeQueryKey = (id: string,) => {
+    return [
+    `/recipes/${id}`
+    ] as const;
+    }
+
+
+export const getGetRecipeQueryOptions = <TData = Awaited<ReturnType<typeof getRecipe>>, TError = ErrorModel>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRecipe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRecipeQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRecipe>>> = ({ signal }) => getRecipe(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRecipe>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRecipeQueryResult = NonNullable<Awaited<ReturnType<typeof getRecipe>>>
+export type GetRecipeQueryError = ErrorModel
+
+
+/** @summary Get a recipe */
+export function useGetRecipe<TData = Awaited<ReturnType<typeof getRecipe>>, TError = ErrorModel>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRecipe>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRecipe>>,
+          TError,
+          Awaited<ReturnType<typeof getRecipe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a recipe */
+export function useGetRecipe<TData = Awaited<ReturnType<typeof getRecipe>>, TError = ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRecipe>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRecipe>>,
+          TError,
+          Awaited<ReturnType<typeof getRecipe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a recipe */
+export function useGetRecipe<TData = Awaited<ReturnType<typeof getRecipe>>, TError = ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRecipe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a recipe */
+export function useGetRecipe<TData = Awaited<ReturnType<typeof getRecipe>>, TError = ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRecipe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRecipeQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateRecipeUrl = (id: string,) => {
+
+
+
+
+  return `/recipes/${id}`
+}
+
+/**
+ * @summary Edit a recipe (once it's ready)
+ */
+export const updateRecipe = async (id: string,
+    recipeInput: NonReadonly<RecipeInput>, options?: Parameters<typeof customFetch>[1]): Promise<Recipe> => {
+
+  return customFetch<Recipe>(getUpdateRecipeUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(recipeInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateRecipeMutationKey = () => ['updateRecipe'] as const;
+
+export const getUpdateRecipeMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRecipe>>, TError,UpdateRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRecipe>>, TError,UpdateRecipeMutationVariables, TContext> => {
+
+const mutationKey = getUpdateRecipeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRecipe>>, UpdateRecipeMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateRecipe(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRecipeMutationResult = NonNullable<Awaited<ReturnType<typeof updateRecipe>>>
+    export type UpdateRecipeMutationBody = NonReadonly<RecipeInput>
+    export type UpdateRecipeMutationError = ErrorModel
+    export type UpdateRecipeMutationVariables = {id: string;data: NonReadonly<RecipeInput>}
+
+    /** @summary Edit a recipe (once it's ready) */
+export const useUpdateRecipe = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRecipe>>, TError,UpdateRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateRecipe>>,
+        TError,
+        UpdateRecipeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateRecipeMutationOptions(options), queryClient);
+    }
+
+export const getRetryRecipeUrl = (id: string,) => {
+
+
+
+
+  return `/recipes/${id}/retry`
+}
+
+/**
+ * @summary Try a failed import again
+ */
+export const retryRecipe = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Recipe> => {
+
+  return customFetch<Recipe>(getRetryRecipeUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetryRecipeMutationKey = () => ['retryRecipe'] as const;
+
+export const getRetryRecipeMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryRecipe>>, TError,RetryRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryRecipe>>, TError,RetryRecipeMutationVariables, TContext> => {
+
+const mutationKey = getRetryRecipeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryRecipe>>, RetryRecipeMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  retryRecipe(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryRecipeMutationResult = NonNullable<Awaited<ReturnType<typeof retryRecipe>>>
+
+    export type RetryRecipeMutationError = ErrorModel
+    export type RetryRecipeMutationVariables = {id: string}
+
+    /** @summary Try a failed import again */
+export const useRetryRecipe = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryRecipe>>, TError,RetryRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retryRecipe>>,
+        TError,
+        RetryRecipeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRetryRecipeMutationOptions(options), queryClient);
+    }
+
+export const getRetryRecipeWithVideoUrl = (id: string,) => {
+
+
+
+
+  return `/recipes/${id}/video`
+}
+
+/**
+ * When the link couldn't be opened: save the reel to the phone and send it here.
+ * @summary Try a failed import again with the video file
+ */
+export const retryRecipeWithVideo = async (id: string,
+    retryRecipeWithVideoBody?: RetryRecipeWithVideoBody, options?: Parameters<typeof customFetch>[1]): Promise<Recipe> => {
+    const formData = retryRecipeWithVideoBody === undefined ? undefined : (() => {
+const formData = new FormData();
+if(retryRecipeWithVideoBody?.video !== undefined) {
+ formData.append(`video`, retryRecipeWithVideoBody.video);
+ }
+return formData;
+})();
+
+  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof customFetch>[1]> = {
+    ...options,
+    method: 'PUT'
+
+
+  };
+  if (formData === undefined) {
+    delete requestInit.body;
+  } else {
+    requestInit.body = formData;
+  }
+  return customFetch<Recipe>(getRetryRecipeWithVideoUrl(id),
+  requestInit
+);}
+
+
+
+
+
+export const getRetryRecipeWithVideoMutationKey = () => ['retryRecipeWithVideo'] as const;
+
+export const getRetryRecipeWithVideoMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryRecipeWithVideo>>, TError,RetryRecipeWithVideoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryRecipeWithVideo>>, TError,RetryRecipeWithVideoMutationVariables, TContext> => {
+
+const mutationKey = getRetryRecipeWithVideoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryRecipeWithVideo>>, RetryRecipeWithVideoMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  retryRecipeWithVideo(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryRecipeWithVideoMutationResult = NonNullable<Awaited<ReturnType<typeof retryRecipeWithVideo>>>
+    export type RetryRecipeWithVideoMutationBody = RetryRecipeWithVideoBody | undefined
+    export type RetryRecipeWithVideoMutationError = ErrorModel
+    export type RetryRecipeWithVideoMutationVariables = {id: string;data?: RetryRecipeWithVideoBody}
+
+    /**
+ * When the link couldn't be opened: save the reel to the phone and send it here.
+ * @summary Try a failed import again with the video file
+ */
+export const useRetryRecipeWithVideo = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryRecipeWithVideo>>, TError,RetryRecipeWithVideoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retryRecipeWithVideo>>,
+        TError,
+        RetryRecipeWithVideoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRetryRecipeWithVideoMutationOptions(options), queryClient);
     }
 
 export const getListSavedMealsUrl = () => {

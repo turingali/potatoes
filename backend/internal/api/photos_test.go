@@ -30,6 +30,17 @@ func (m *memStore) Put(_ context.Context, key string, data []byte, _ string) err
 	return nil
 }
 
+func (m *memStore) PutReader(_ context.Context, key string, r io.Reader, size int64, _ string) error {
+	data, err := io.ReadAll(io.LimitReader(r, size))
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.files[key] = data
+	return nil
+}
+
 func (m *memStore) Delete(_ context.Context, key string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

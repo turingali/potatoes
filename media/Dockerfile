@@ -1,0 +1,22 @@
+FROM python:3.12-slim
+
+# ffmpeg: merging reel streams and pulling stills.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Bake the Whisper model into the image so a fresh container doesn't download it.
+ARG WHISPER_MODEL=small
+ENV WHISPER_MODEL=${WHISPER_MODEL} WHISPER_DIR=/models PYTHONUNBUFFERED=1
+RUN python -c "import os; from faster_whisper import WhisperModel; WhisperModel(os.environ['WHISPER_MODEL'], device='cpu', compute_type='int8', download_root='/models')"
+
+COPY *.py .
+RUN useradd --system --uid 10001 media && chown -R media /app
+USER media
+
+EXPOSE 8080
+CMD ["python", "app.py"]

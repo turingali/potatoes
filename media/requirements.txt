@@ -1,0 +1,5 @@
+# Instagram changes often; keep yt-dlp current (its releases fix site breakages).
+yt-dlp==2026.12.12
+faster-whisper==1.2.1
+numpy==2.5.5
+pillow==13.0.0

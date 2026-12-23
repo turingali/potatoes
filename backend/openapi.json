@@ -301,6 +301,33 @@
         ],
         "type": "object"
       },
+      "ImportRecipeInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ImportRecipeInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "url": {
+            "description": "Instagram reel link (instagram.com/reel/…)",
+            "examples": [
+              "https://www.instagram.com/reel/C8abc123XYZ/"
+            ],
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
       "Item": {
         "additionalProperties": false,
         "properties": {
@@ -512,6 +539,30 @@
         },
         "required": [
           "meals"
+        ],
+        "type": "object"
+      },
+      "ListRecipesOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListRecipesOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "recipes": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeSummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "recipes"
         ],
         "type": "object"
       },
@@ -857,6 +908,241 @@
           "google",
           "strava",
           "chesscom"
+        ],
+        "type": "object"
+      },
+      "Recipe": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Recipe.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/Photo",
+            "description": "Absent until it has images"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "failure": {
+            "description": "Why the import failed; null unless status is failed",
+            "enum": [
+              "fetch_failed",
+              "too_long",
+              "no_speech",
+              "not_recipe",
+              "error"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "images": {
+            "description": "Stills from the video, in order",
+            "items": {
+              "$ref": "#/components/schemas/Photo"
+            },
+            "type": "array"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "type": "array"
+          },
+          "servings": {
+            "description": "How many servings the ingredients make",
+            "format": "double",
+            "type": "number"
+          },
+          "source": {
+            "$ref": "#/components/schemas/RecipeSource",
+            "description": "The reel it came from; absent for uploaded videos"
+          },
+          "status": {
+            "enum": [
+              "processing",
+              "ready",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals",
+            "description": "Sum over all ingredients (the whole recipe)"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "failure",
+          "title",
+          "servings",
+          "ingredients",
+          "totals",
+          "steps",
+          "images",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "RecipeInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/RecipeInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "coverImageId": {
+            "description": "One of the recipe's images; omit to keep the cover",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/ItemInput"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          },
+          "servings": {
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "maximum": 100,
+            "type": "number"
+          },
+          "steps": {
+            "description": "In order; each up to 1,000 characters",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 40,
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "servings",
+          "ingredients",
+          "steps"
+        ],
+        "type": "object"
+      },
+      "RecipeSource": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "description": "The reel's creator, when known",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "author"
+        ],
+        "type": "object"
+      },
+      "RecipeSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "cover": {
+            "$ref": "#/components/schemas/Photo"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "failure": {
+            "enum": [
+              "fetch_failed",
+              "too_long",
+              "no_speech",
+              "not_recipe",
+              "error"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "servings": {
+            "format": "double",
+            "type": "number"
+          },
+          "source": {
+            "$ref": "#/components/schemas/RecipeSource"
+          },
+          "status": {
+            "enum": [
+              "processing",
+              "ready",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals",
+            "description": "Whole recipe"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "failure",
+          "title",
+          "servings",
+          "totals",
+          "createdAt"
         ],
         "type": "object"
       },
@@ -2569,6 +2855,381 @@
         "summary": "Pin a meal to the Tavern, or make it private again",
         "tags": [
           "Tavern"
+        ]
+      }
+    },
+    "/recipes": {
+      "get": {
+        "operationId": "listRecipes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListRecipesOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List my recipes, newest first",
+        "tags": [
+          "Recipes"
+        ]
+      }
+    },
+    "/recipes/import": {
+      "post": {
+        "description": "Returns right away with status \"processing\"; poll GET /recipes/{id}. Importing the same reel again returns the recipe you already have.",
+        "operationId": "importRecipe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRecipeInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Make a recipe from an Instagram reel link",
+        "tags": [
+          "Recipes"
+        ]
+      }
+    },
+    "/recipes/upload": {
+      "post": {
+        "description": "For reels saved to the phone. Video up to 100 MB and 5 minutes. Processed like /recipes/import.",
+        "operationId": "uploadRecipe",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "video": {
+                  "contentType": "video/mp4,video/quicktime,video/webm,video/3gpp,application/octet-stream"
+                }
+              },
+              "schema": {
+                "properties": {
+                  "video": {
+                    "contentEncoding": "binary",
+                    "contentMediaType": "application/octet-stream",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "video"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Make a recipe from a video file",
+        "tags": [
+          "Recipes"
+        ]
+      }
+    },
+    "/recipes/{id}": {
+      "delete": {
+        "operationId": "deleteRecipe",
+        "parameters": [
+          {
+            "description": "Recipe ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Recipe ID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete a recipe",
+        "tags": [
+          "Recipes"
+        ]
+      },
+      "get": {
+        "operationId": "getRecipe",
+        "parameters": [
+          {
+            "description": "Recipe ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Recipe ID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get a recipe",
+        "tags": [
+          "Recipes"
+        ]
+      },
+      "put": {
+        "operationId": "updateRecipe",
+        "parameters": [
+          {
+            "description": "Recipe ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Recipe ID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Edit a recipe (once it's ready)",
+        "tags": [
+          "Recipes"
+        ]
+      }
+    },
+    "/recipes/{id}/retry": {
+      "post": {
+        "operationId": "retryRecipe",
+        "parameters": [
+          {
+            "description": "Recipe ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Recipe ID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Try a failed import again",
+        "tags": [
+          "Recipes"
+        ]
+      }
+    },
+    "/recipes/{id}/video": {
+      "put": {
+        "description": "When the link couldn't be opened: save the reel to the phone and send it here.",
+        "operationId": "retryRecipeWithVideo",
+        "parameters": [
+          {
+            "description": "Recipe ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Recipe ID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "video": {
+                  "contentType": "video/mp4,video/quicktime,video/webm,video/3gpp,application/octet-stream"
+                }
+              },
+              "schema": {
+                "properties": {
+                  "video": {
+                    "contentEncoding": "binary",
+                    "contentMediaType": "application/octet-stream",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "video"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Try a failed import again with the video file",
+        "tags": [
+          "Recipes"
         ]
       }
     },

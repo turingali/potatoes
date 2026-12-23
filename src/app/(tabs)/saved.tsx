@@ -1,25 +1,42 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
-import { useListSavedMeals } from '@/api/generated/endpoints';
+import { useListRecipes, useListSavedMeals } from '@/api/generated/endpoints';
 import type { SavedMeal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
+import { RecipeList } from '@/components/recipe-list';
 import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { colors, radius, spacing } from '@/constants/theme';
 import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
 
-export default function SavedMealsScreen() {
+type Section = 'meals' | 'recipes';
+
+/** Imports still running are checked on this often while the list is open. */
+const POLL_MS = 5000;
+
+export default function SavedScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
+  const [section, setSection] = useState<Section>('meals');
   const query = useListSavedMeals();
   const saved = query.data?.savedMeals ?? [];
+  const recipes = useListRecipes({
+    query: {
+      enabled: section === 'recipes',
+      refetchInterval: (q) => (q.state.data?.recipes.some((r) => r.status === 'processing') ? POLL_MS : false),
+    },
+  });
+  const showingRecipes = section === 'recipes';
+  const active = showingRecipes ? recipes : query;
 
   const createSaved = () => router.push('/saved-meal');
   const editSaved = (s: SavedMeal) => router.push({ pathname: '/saved-meal', params: { id: s.id } });
@@ -41,26 +58,42 @@ export default function SavedMealsScreen() {
       ]}
       refreshControl={
         <RefreshControl
-          refreshing={query.isRefetching}
-          onRefresh={() => void query.refetch()}
+          refreshing={active.isRefetching}
+          onRefresh={() => void active.refetch()}
           tintColor={colors.textSecondary}
         />
       }>
       <View style={styles.header}>
         <View style={styles.flex}>
           <AppText variant="title" accessibilityRole="header">
-            Saved meals
+            Saved
           </AppText>
           <AppText variant="body" color="textSecondary">
-            Tap one to log it now
+            {showingRecipes ? 'Recipes from cooking reels' : 'Tap a meal to log it now'}
           </AppText>
         </View>
-        {saved.length > 0 ? (
+        {showingRecipes ? (
+          recipes.data?.recipes.length ? (
+            <Button label="Import" icon="recipe" variant="secondary" compact onPress={() => router.push('/import-recipe')} />
+          ) : null
+        ) : saved.length > 0 ? (
           <Button label="New" icon="add" variant="secondary" compact onPress={createSaved} />
         ) : null}
       </View>
 
-      {query.isPending ? (
+      <View style={styles.chips} accessibilityRole="tablist">
+        <Chip label="Meals" selected={!showingRecipes} onPress={() => setSection('meals')} />
+        <Chip label="Recipes" selected={showingRecipes} onPress={() => setSection('recipes')} />
+      </View>
+
+      {showingRecipes ? (
+        <RecipeList
+          recipes={recipes.data?.recipes}
+          pending={recipes.isPending}
+          error={recipes.error}
+          retry={() => void recipes.refetch()}
+        />
+      ) : query.isPending ? (
         <View style={styles.list}>
           {Array.from({ length: 3 }, (_, i) => (
             <Skeleton key={i} height={76} rounded={radius.lg} />
@@ -149,6 +182,11 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.lg,
     gap: spacing.xl,
+  },
+  chips: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: -spacing.md,
   },
   header: {
     flexDirection: 'row',

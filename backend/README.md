@@ -23,6 +23,9 @@ Migrations in `internal/db/migrations` are embedded and applied on startup.
 | `PUBLIC_URL`   | This server's public base URL for OAuth callbacks. Defaults to `https://$RAILWAY_PUBLIC_DOMAIN`, else `http://localhost:$PORT` |
 | `ADMIN_EMAILS` | Comma-separated emails that can sign in to the admin site at `/admin` |
 | `ADMIN_PASSWORD_HASH` | bcrypt hash of the admin site's password; make one with `go run ./cmd/api hash-password` |
+| `MEDIA_URL`    | The media service (`../media`), e.g. `http://media.railway.internal:8080`. Recipe import is off (503) without it |
+| `MEDIA_TOKEN`  | Shared secret for the media service; the same value is set on both services. Required with `MEDIA_URL` |
+| `ANTHROPIC_API_KEY` | Claude API key for turning a video's transcript and stills into a recipe. Required for recipe import |
 | `DEV_AUTH`     | `1` enables `POST /auth/dev` (sign in by email, no Google) — local only; refused on Railway |
 
 ## Admin site
@@ -32,6 +35,15 @@ mobile app: app-wide stats now, moderation later. Sign-in is an email from `ADMI
 checked against `ADMIN_PASSWORD_HASH` (bcrypt). Five wrong tries lock an address out for 15 minutes (20 in total
 lock everyone out). The session is an HttpOnly cookie scoped to `/admin`, valid 7 days. Activity comes from
 `user_activity_days`: one row per user per UTC day they used the app.
+
+## Recipe import
+
+`POST /recipes/import` takes an Instagram reel link (`POST /recipes/upload` takes the video itself) and
+returns 202 with a recipe in `processing`. The `recipes` table is the job queue: two workers claim rows
+with `FOR UPDATE SKIP LOCKED` (10-minute lease, 3 attempts), ask the media service for a transcript
+(Whisper) and up to 6 stills, ask Claude (`claude-opus-5-6`, structured output) for the recipe, clamp
+what comes back, store the stills in R2 and mark the row `ready` or `failed`. Uploaded videos are deleted
+once processed. The app polls `GET /recipes/{id}`.
 
 ## Auth
 

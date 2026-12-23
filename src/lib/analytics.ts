@@ -34,6 +34,10 @@ type Events = {
   supplement_taken: Record<string, never>;
   cook_name_changed: Record<string, never>;
   card_shared: { has_photo: boolean; format: 'post' | 'story' };
+  recipe_import_started: { source: 'link' | 'share' | 'upload' | 'retry' | 'retry_upload' };
+  recipe_imported: { ok: boolean; failure?: string };
+  recipe_edited: Record<string, never>;
+  recipe_deleted: Record<string, never>;
 };
 
 /** Records one product event. Properties are counts and flags only, never user content. */

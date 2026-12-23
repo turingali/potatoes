@@ -34,3 +34,6 @@ export const SUPPLEMENT_INTAKES_KEY = ['/supplement-intakes'] as const;
 /** Key prefixes for the Tavern board and cook profiles (and their pinned meals). */
 export const TAVERN_KEY = ['/tavern'] as const;
 export const COOKS_KEY = ['/cooks'] as const;
+
+/** The recipes list. Each recipe is cached under its own /recipes/{id} key. */
+export const RECIPES_KEY = ['/recipes'] as const;
