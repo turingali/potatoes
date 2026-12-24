@@ -5,9 +5,10 @@ original pixel-art banana. Run: python3 scripts/make-icon.py  (needs Pillow)
 Each character in BANANA is one pixel; '.' is transparent. Everything is scaled with
 nearest-neighbour so the pixels stay crisp.
 """
+import json
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageColor
 
 OUT = Path(__file__).resolve().parent.parent / "assets" / "images"
 
@@ -40,20 +41,52 @@ PALETTE = {
 BACKGROUND = (246, 245, 242)  # the app's background colour (colors.background)
 
 
-def sprite() -> Image.Image:
+def sprite(palette=PALETTE) -> Image.Image:
     h, w = len(BANANA), len(BANANA[0])
     assert all(len(r) == w for r in BANANA), "rows must be the same width"
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     for y, row in enumerate(BANANA):
         for x, ch in enumerate(row):
             if ch != ".":
-                img.putpixel((x, y), (*PALETTE[ch], 255))
+                img.putpixel((x, y), (*palette[ch], 255))
     return img
 
 
-def place(size: int, fill: float, bg=None, silhouette=None) -> Image.Image:
+def alternate(name: str) -> Image.Image:
+    if name == "Fresh":
+        return sprite({**PALETTE, "o": (38, 71, 33), "y": (151, 207, 48),
+                       "h": (234, 255, 130), "s": (81, 152, 46)})
+    if name == "Midnight":
+        img = sprite({**PALETTE, "o": (128, 72, 161), "y": (211, 161, 255),
+                      "h": (255, 223, 251), "s": (166, 108, 224)})
+        for x, y in [(5, 2), (4, 3), (5, 3), (6, 3), (5, 4), (9, 1), (1, 11), (15, 12)]:
+            img.putpixel((x, y), (255, 230, 130, 255))
+        return img
+    if name != "Christmas":
+        raise ValueError(name)
+    img = Image.new("RGBA", (18, 18))
+    img.alpha_composite(sprite(), (0, 4))
+    hat = [
+        "....rrrr..",
+        "..rrRRRRr.",
+        ".rrRRRRRRr",
+        ".r..rRRRRr",
+        "ww..wwwwww",
+        "ww..wwwwww",
+    ]
+    colors = {"r": "#B31E31", "R": "#FA4443", "w": "#FFFCF1"}
+    for y, row in enumerate(hat):
+        for x, pixel in enumerate(row):
+            if pixel != ".":
+                img.putpixel((7 + x, y + 2), ImageColor.getcolor(colors[pixel], "RGBA"))
+    for point in [(2, 4), (5, 8), (6, 2), (1, 14), (16, 15)]:
+        img.putpixel(point, (255, 255, 255, 255))
+    return img
+
+
+def place(size: int, fill: float, bg=None, silhouette=None, source=None) -> Image.Image:
     """The sprite scaled by a whole number to fill `fill` of a `size` square, centred."""
-    s = sprite()
+    s = source if source is not None else sprite()
     scale = max(1, int(size * fill) // max(s.size))
     big = s.resize((s.width * scale, s.height * scale), Image.NEAREST)
     if silhouette:
@@ -66,6 +99,15 @@ def place(size: int, fill: float, bg=None, silhouette=None) -> Image.Image:
 
 
 def main() -> None:
+    plugins = json.loads((OUT.parents[1] / "app.json").read_text())["expo"]["plugins"]
+    icons = next(p[1] for p in plugins if p[0] == "expo-alternate-app-icons")
+    for icon in icons:
+        art = alternate(icon["name"])
+        bg = Image.new("RGB", (1024, 1024), icon["android"]["backgroundColor"])
+        layer = place(1024, 0.72, source=art)
+        bg.paste(layer, mask=layer.getchannel("A"))
+        bg.save(OUT.parents[1] / icon["ios"])
+        place(1024, 0.49, source=art).save(OUT.parents[1] / icon["android"]["foregroundImage"])
     # Store/home-screen icon: full square, banana on the app background.
     place(1024, 0.72, bg=BACKGROUND).save(OUT / "icon.png")
     # Android adaptive icon: the launcher masks it to a circle/squircle and only the centre

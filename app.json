@@ -70,6 +70,35 @@
             "useLegacyPackaging": true
           }
         }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Christmas",
+            "ios": "./assets/images/christmas.png",
+            "android": {
+              "foregroundImage": "./assets/images/christmas-foreground.png",
+              "backgroundColor": "#125643"
+            }
+          },
+          {
+            "name": "Fresh",
+            "ios": "./assets/images/fresh.png",
+            "android": {
+              "foregroundImage": "./assets/images/fresh-foreground.png",
+              "backgroundColor": "#DFF4C6"
+            }
+          },
+          {
+            "name": "Midnight",
+            "ios": "./assets/images/midnight.png",
+            "android": {
+              "foregroundImage": "./assets/images/midnight-foreground.png",
+              "backgroundColor": "#252048"
+            }
+          }
+        ]
       ]
     ],
     "experiments": {
