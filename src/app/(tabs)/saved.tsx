@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useListRecipes, useListSavedMeals } from '@/api/generated/endpoints';
@@ -7,13 +8,12 @@ import type { SavedMeal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { GentleError } from '@/components/gentle-error';
-import { Icon } from '@/components/icon';
-import { AddSlot, InventoryTabs, slotStyle } from '@/components/inventory-tabs';
-import { PixelText } from '@/components/pixel';
+import { AddRow, ListGroup, ListRow } from '@/components/list-group';
 import { RecipeList } from '@/components/recipe-list';
+import { SegmentedControl } from '@/components/segmented-control';
 import { Skeleton } from '@/components/skeleton';
 import { useTabBarSpace } from '@/components/tab-bar';
-import { colors, spacing } from '@/constants/theme';
+import { colors, radius, spacing } from '@/constants/theme';
 import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
 
 export type SavedSection = 'meals' | 'recipes';
@@ -63,17 +63,21 @@ export default function SavedScreen() {
           tintColor={colors.textSecondary}
         />
       }>
-      <PixelText size={16} bold accessibilityRole="header">
-        SAVED
-      </PixelText>
+      <AppText variant="title" accessibilityRole="header">
+        Saved
+      </AppText>
 
-      <InventoryTabs<SavedSection>
-        tabs={[
-          { key: 'meals', label: 'Meals', sprite: 'drumstick', count: meals.data?.savedMeals.length },
-          { key: 'recipes', label: 'Recipes', sprite: 'scroll', count: recipes.data?.recipes.length },
+      <SegmentedControl<SavedSection>
+        segments={[
+          { key: 'meals', label: 'Meals', count: meals.data?.savedMeals.length },
+          { key: 'recipes', label: 'Recipes', count: recipes.data?.recipes.length },
         ]}
         selected={section}
-        onSelect={(key) => router.setParams({ tab: key === 'recipes' ? 'recipes' : undefined })}>
+        onSelect={(key) => router.setParams({ tab: key === 'recipes' ? 'recipes' : undefined })}
+      />
+
+      {/* Keyed by tab so switching crossfades instead of jumping. */}
+      <Animated.View key={section} entering={FadeIn.duration(160)}>
         {section === 'recipes' ? (
           <RecipeList
             recipes={recipes.data?.recipes}
@@ -83,68 +87,54 @@ export default function SavedScreen() {
             onImport={importRecipe}
           />
         ) : meals.isPending ? (
-          Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={72} rounded={0} />)
+          <ListGroup>
+            {Array.from({ length: 3 }, (_, i) => (
+              <View key={i} style={styles.skeletonRow}>
+                <Skeleton height={14} width="55%" rounded={radius.sm} />
+                <Skeleton height={12} width="80%" rounded={radius.sm} />
+              </View>
+            ))}
+          </ListGroup>
         ) : meals.isError ? (
-          <GentleError title="Your pantry didn’t load" body="Pull down to refresh, or try again in a moment.">
-            <Button label="Try again" icon="refresh" variant="secondary" onPress={() => void meals.refetch()} />
+          <GentleError plain title="Your meals didn’t load" body="Pull down to refresh, or try again in a moment.">
+            <Button label="Try again" icon="refresh" variant="secondary" compact onPress={() => void meals.refetch()} />
           </GentleError>
         ) : meals.data.savedMeals.length === 0 ? (
           <GentleError
+            plain
             sprite="potato"
             title="No saved meals yet"
-            body="Save meals you eat often, like your morning oats, or save a recipe as a meal. Then log them in one tap.">
-            <Button label="Create a saved meal" icon="add" onPress={createSaved} />
+            body="Save meals you eat often, or save a recipe as a meal. Then log them in one tap.">
+            <Button label="New saved meal" icon="add" compact onPress={createSaved} />
           </GentleError>
         ) : (
-          <>
+          <ListGroup>
             {meals.data.savedMeals.map((s) => (
-              <SavedMealSlot key={s.id} saved={s} onLog={() => logSaved(s)} onEdit={() => editSaved(s)} />
+              <SavedMealRow key={s.id} saved={s} onLog={() => logSaved(s)} onEdit={() => editSaved(s)} />
             ))}
-            <AddSlot label="New saved meal" onPress={createSaved} />
-          </>
+            <AddRow label="New saved meal" onPress={createSaved} />
+          </ListGroup>
         )}
-      </InventoryTabs>
+      </Animated.View>
     </ScrollView>
   );
 }
 
 /** A saved meal: tap to log it now; the pencil edits it. */
-function SavedMealSlot({ saved, onLog, onEdit }: { saved: SavedMeal; onLog: () => void; onEdit: () => void }) {
+function SavedMealRow({ saved, onLog, onEdit }: { saved: SavedMeal; onLog: () => void; onEdit: () => void }) {
   const items = saved.items.map((i) => i.name).join(', ');
   const hasKcal = saved.totals.itemsMissingKcal < saved.items.length;
-  const kcal = hasKcal ? `${formatNumber(saved.totals.kcal)} kcal` : null;
-
+  const kcal = hasKcal ? `${formatNumber(Math.round(saved.totals.kcal))} kcal` : undefined;
   return (
-    <View style={styles.slot}>
-      <Pressable
-        onPress={onLog}
-        accessibilityRole="button"
-        accessibilityLabel={`Log ${saved.name}${kcal ? `, ${kcal}` : ''}: ${items}`}
-        accessibilityHint="Opens it ready to log"
-        style={({ pressed }) => [styles.slotMain, pressed && styles.pressed]}>
-        <View style={styles.titleRow}>
-          <AppText variant="label" numberOfLines={1} style={styles.flex}>
-            {saved.name}
-          </AppText>
-          {kcal ? (
-            <PixelText size={8} bold color="wood">
-              {kcal.toUpperCase()}
-            </PixelText>
-          ) : null}
-        </View>
-        <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-          {items}
-        </AppText>
-      </Pressable>
-      <Pressable
-        onPress={onEdit}
-        hitSlop={4}
-        accessibilityRole="button"
-        accessibilityLabel={`Edit ${saved.name}`}
-        style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}>
-        <Icon name="edit" size={18} color="textSecondary" />
-      </Pressable>
-    </View>
+    <ListRow
+      title={saved.name}
+      subtitle={items}
+      value={kcal}
+      onPress={onLog}
+      accessibilityLabel={`Log ${saved.name}${kcal ? `, ${kcal}` : ''}: ${items}`}
+      accessibilityHint="Opens it ready to log"
+      action={{ icon: 'edit', label: `Edit ${saved.name}`, onPress: onEdit }}
+    />
   );
 }
 
@@ -153,37 +143,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  flex: {
-    flex: 1,
-  },
   content: {
     paddingHorizontal: spacing.lg,
     gap: spacing.lg,
   },
-  slot: {
-    ...slotStyle,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-  },
-  slotMain: {
-    flex: 1,
-    gap: 2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  skeletonRow: {
     gap: spacing.sm,
-  },
-  editButton: {
-    width: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderLeftWidth: 2,
-    borderLeftColor: colors.border,
-  },
-  pressed: {
-    backgroundColor: colors.surfaceMuted,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
   },
 });

@@ -13,12 +13,14 @@ type Props = {
   children?: ReactNode;
   /** Defaults to the worried potato; the happy one suits empty states. */
   sprite?: SpriteName;
+  /** No pixel frame: for quiet screens like Saved. */
+  plain?: boolean;
 };
 
 /** A calm, friendly card for failures and empty states: what happened, then what to do. */
-export function GentleError({ title, body, children, sprite = 'potatoSad' }: Props) {
-  return (
-    <PixelFrame contentStyle={styles.panel}>
+export function GentleError({ title, body, children, sprite = 'potatoSad', plain }: Props) {
+  const content = (
+    <>
       <View style={styles.top} accessible accessibilityRole="summary" accessibilityLabel={`${title}. ${body}`}>
         <Sprite name={sprite} scale={6} />
         <AppText variant="heading" style={styles.center}>
@@ -28,9 +30,11 @@ export function GentleError({ title, body, children, sprite = 'potatoSad' }: Pro
           {body}
         </AppText>
       </View>
-      {children ? <View style={styles.actions}>{children}</View> : null}
-    </PixelFrame>
+      {children ? <View style={[styles.actions, plain && styles.actionsPlain]}>{children}</View> : null}
+    </>
   );
+  if (plain) return <View style={styles.plain}>{content}</View>;
+  return <PixelFrame contentStyle={styles.panel}>{content}</PixelFrame>;
 }
 
 const styles = StyleSheet.create({
@@ -49,5 +53,13 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: spacing.sm,
+  },
+  plain: {
+    gap: spacing.lg,
+    paddingVertical: spacing.xxl,
+    paddingHorizontal: spacing.lg,
+  },
+  actionsPlain: {
+    alignSelf: 'center',
   },
 });

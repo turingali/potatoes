@@ -1,19 +1,27 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 
 import type { RecipeSummary } from '@/api/generated/model';
-import { colors, spacing } from '@/constants/theme';
+import { colors, radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { FAILURE_COPY, formatServings } from '@/lib/recipes';
 
 import { AppText } from './app-text';
 import { Button } from './button';
 import { GentleError } from './gentle-error';
-import { AddSlot, slotStyle } from './inventory-tabs';
+import { AddRow, ListGroup, ListRow } from './list-group';
 import { photoSource } from './meal-photo';
-import { PixelText, Sprite } from './pixel';
 import { Skeleton } from './skeleton';
+import { Sprite } from './pixel';
 
 type Props = {
   recipes: RecipeSummary[] | undefined;
@@ -23,111 +31,143 @@ type Props = {
   onImport: () => void;
 };
 
-/** The Saved tab's recipes, as inventory slots: imported from reels, newest first. */
+const THUMB = 44;
+
+/** The Saved tab's recipes: imported from reels, newest first, in one grouped list. */
 export function RecipeList({ recipes, pending, error, retry, onImport }: Props) {
   const router = useRouter();
 
   if (pending) {
-    return Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={80} rounded={0} />);
+    return (
+      <ListGroup inset={spacing.lg + THUMB + spacing.md}>
+        {Array.from({ length: 3 }, (_, i) => (
+          <View key={i} style={styles.skeletonRow}>
+            <Skeleton height={THUMB} width={THUMB} rounded={radius.sm} />
+            <View style={styles.skeletonText}>
+              <Skeleton height={14} width="60%" rounded={radius.sm} />
+              <Skeleton height={12} width="40%" rounded={radius.sm} />
+            </View>
+          </View>
+        ))}
+      </ListGroup>
+    );
   }
   if (error || !recipes) {
     return (
-      <GentleError title="Your recipes didn’t load" body="Pull down to refresh, or try again in a moment.">
-        <Button label="Try again" icon="refresh" variant="secondary" onPress={retry} />
+      <GentleError plain title="Your recipes didn’t load" body="Pull down to refresh, or try again in a moment.">
+        <Button label="Try again" icon="refresh" variant="secondary" compact onPress={retry} />
       </GentleError>
     );
   }
   if (recipes.length === 0) {
     return (
       <GentleError
+        plain
         sprite="potato"
         title="No recipes yet"
-        body="Share a cooking reel from Instagram to potatoes. We’ll turn it into a recipe with nutrition, ready to save as a meal.">
-        <Button label="Import a recipe" icon="recipe" onPress={onImport} />
+        body="Share a cooking reel from Instagram to potatoes, and it becomes a recipe you can save as a meal.">
+        <Button label="Import a recipe" icon="recipe" compact onPress={onImport} />
       </GentleError>
     );
   }
   return (
-    <>
+    <ListGroup inset={spacing.lg + THUMB + spacing.md}>
       {recipes.map((r) => (
-        <RecipeSlot key={r.id} recipe={r} onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} />
+        <RecipeRow key={r.id} recipe={r} onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} />
       ))}
-      <AddSlot label="Import a recipe" onPress={onImport} />
-    </>
+      <AddRow label="Import a recipe" onPress={onImport} />
+    </ListGroup>
   );
 }
 
-function RecipeSlot({ recipe, onPress }: { recipe: RecipeSummary; onPress: () => void }) {
+function RecipeRow({ recipe, onPress }: { recipe: RecipeSummary; onPress: () => void }) {
   const ready = recipe.status === 'ready';
   const cooking = recipe.status === 'processing';
-  const kcal =
+  const perServing =
     ready && recipe.totals.itemsMissingKcal === 0
-      ? `${formatNumber(Math.round(recipe.totals.kcal / recipe.servings))} kcal each`
-      : null;
-  const subtitle = cooking
+      ? `${formatNumber(Math.round(recipe.totals.kcal / recipe.servings))} kcal`
+      : undefined;
+  const title = ready ? recipe.title : cooking ? 'New recipe' : 'Import paused';
+  const status = cooking
     ? 'Cooking… about a minute'
     : recipe.status === 'failed'
       ? FAILURE_COPY[recipe.failure ?? 'error'].title
-      : [formatServings(recipe.servings), kcal, recipe.source?.author ? `@${recipe.source.author}` : null]
+      : [formatServings(recipe.servings), recipe.source?.author ? `@${recipe.source.author}` : null]
           .filter(Boolean)
           .join(' · ');
-  const title = ready ? recipe.title : cooking ? 'New recipe' : 'Import paused';
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${subtitle}`}
-      style={({ pressed }) => [styles.slot, pressed && styles.pressed]}>
-      {recipe.cover ? (
-        <Image source={photoSource(recipe.cover)} style={styles.thumb} contentFit="cover" accessible={false} />
-      ) : (
-        <View style={[styles.thumb, styles.thumbEmpty]}>
-          <Sprite name={cooking ? 'pot' : ready ? 'scroll' : 'potatoSad'} scale={3} />
-        </View>
-      )}
-      <View style={styles.text}>
-        {cooking ? (
-          <PixelText size={10} bold color="wood">
-            COOKING…
-          </PixelText>
+    <ListRow
+      leading={
+        recipe.cover ? (
+          <Image source={photoSource(recipe.cover)} style={styles.thumb} contentFit="cover" transition={120} accessible={false} />
         ) : (
-          <AppText variant="label" numberOfLines={2}>
-            {title}
+          <View style={[styles.thumb, styles.thumbEmpty]}>
+            <Sprite name={cooking ? 'pot' : ready ? 'scroll' : 'potatoSad'} scale={2} />
+          </View>
+        )
+      }
+      title={title}
+      subtitle={
+        <View style={styles.status}>
+          {cooking ? <PulseDot /> : null}
+          <AppText variant="caption" color="textSecondary" numberOfLines={1} style={styles.flex}>
+            {status}
           </AppText>
-        )}
-        <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-          {subtitle}
-        </AppText>
-      </View>
-    </Pressable>
+        </View>
+      }
+      value={perServing}
+      onPress={onPress}
+      accessibilityLabel={[title, status, perServing ? `${perServing} per serving` : null].filter(Boolean).join(', ')}
+    />
   );
 }
 
+/** A small dot that breathes while a recipe is cooking. Still under Reduce Motion. */
+function PulseDot() {
+  const reduceMotion = useReducedMotion();
+  const t = useSharedValue(1);
+  useEffect(() => {
+    if (!reduceMotion) t.value = withRepeat(withTiming(0.35, { duration: 700 }), -1, true);
+  }, [reduceMotion, t]);
+  const style = useAnimatedStyle(() => ({ opacity: t.value }));
+  return <Animated.View style={[styles.dot, style]} />;
+}
+
 const styles = StyleSheet.create({
-  slot: {
-    ...slotStyle,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.sm,
-  },
-  pressed: {
-    backgroundColor: colors.surfaceMuted,
+  flex: {
+    flex: 1,
   },
   thumb: {
-    width: 60,
-    height: 60,
+    width: THUMB,
+    height: THUMB,
+    borderRadius: radius.sm,
     backgroundColor: colors.surfaceMuted,
-    borderWidth: 2,
-    borderColor: colors.border,
   },
   thumbEmpty: {
     alignItems: 'center',
     justifyContent: 'center',
   },
-  text: {
+  status: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.gold,
+  },
+  skeletonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  skeletonText: {
     flex: 1,
-    gap: 2,
+    gap: spacing.sm,
   },
 });
