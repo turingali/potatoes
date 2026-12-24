@@ -1,5 +1,7 @@
 # Instagram changes often; keep yt-dlp current (its releases fix site breakages).
 yt-dlp==2026.12.12
 faster-whisper==1.2.1
+# faster-whisper 1.2.1 can't open audio with av 19+, and doesn't cap it itself.
+av==18.1.1
 numpy==2.5.5
 pillow==13.0.0

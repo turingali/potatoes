@@ -35,6 +35,17 @@ class UrlChecks(unittest.TestCase):
                 pipeline.check_video_url(bad)
 
 
+class Speech(unittest.TestCase):
+    def test_drops_segments_stuck_on_a_word(self):
+        self.assertEqual(pipeline.join_speech([" Add oil. ", "", "बज़ा बज़ा बज़ा बज़ा बज़ा", "Mix, mix, mix well."]),
+                         "Add oil. Mix, mix, mix well.")
+
+    def test_stops_at_the_budget_and_keeps_what_it_has(self):
+        now = iter([0, 10, 95, 200])
+        with self.assertLogs("media", "WARNING"):
+            self.assertEqual(pipeline.join_speech(["one", "two", "three"], budget=90, clock=lambda: next(now)), "one two")
+
+
 class Stills(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()

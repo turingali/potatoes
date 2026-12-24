@@ -14,6 +14,11 @@ ARG WHISPER_MODEL=small
 ENV WHISPER_MODEL=${WHISPER_MODEL} WHISPER_DIR=/models PYTHONUNBUFFERED=1
 RUN python -c "import os; from faster_whisper import WhisperModel; WhisperModel(os.environ['WHISPER_MODEL'], device='cpu', compute_type='int8', download_root='/models')"
 
+# Fail the build if this mix of versions can't read audio; at runtime that would look like silent reels.
+RUN ffmpeg -v error -f lavfi -i sine=d=1 -c:a aac /tmp/tone.m4a \
+ && python -c "from faster_whisper.audio import decode_audio; assert len(decode_audio('/tmp/tone.m4a')) > 8000" \
+ && rm /tmp/tone.m4a
+
 # The model is in the image now: never go back to Hugging Face at runtime.
 ENV HF_HUB_OFFLINE=1
 

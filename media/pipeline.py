@@ -232,6 +232,27 @@ def whisper():
         return _model
 
 
+# Noisy or fast Hindi speech makes Whisper redo each stretch several times. Past this many
+# seconds, go with what we have: the caption and stills carry the rest.
+SPEECH_BUDGET = 90
+
+_STUCK = re.compile(r"(\S+)(?:\s+\1){4,}")  # the same word five times in a row
+
+
+def join_speech(texts, budget: float = SPEECH_BUDGET, clock=time.monotonic) -> str:
+    """Joins segments as Whisper produces them, minus the ones where it got stuck on a word."""
+    deadline = clock() + budget
+    kept = []
+    for text in texts:
+        text = text.strip()
+        if text and not _STUCK.search(text):
+            kept.append(text)
+        if clock() > deadline:
+            log.warning("transcript cut short after %.0fs", budget)
+            break
+    return " ".join(kept)
+
+
 def transcribe(path: str) -> tuple[str, str]:
     with _whisper_slot:
         try:
@@ -241,10 +262,9 @@ def transcribe(path: str) -> tuple[str, str]:
                 vad_filter=True,  # skip music-only stretches (and Whisper's made-up text there)
                 condition_on_previous_text=False,  # stops repetition loops over background music
             )
-            text = " ".join(s.text.strip() for s in segments if s.text.strip())
-            return text, info.language or ""
+            return join_speech(s.text for s in segments), info.language or ""
         except Exception as e:  # no audio stream, unreadable audio: carry on without speech
-            log.info("no transcript: %s", _short(str(e)))
+            log.warning("no transcript: %s: %s", type(e).__name__, _short(str(e)))
             return "", ""
 
 
