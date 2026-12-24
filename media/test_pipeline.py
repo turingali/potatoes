@@ -82,3 +82,14 @@ class Stills(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HandleTest(unittest.TestCase):
+    def test_prefers_username_over_display_name(self):
+        info = {"uploader": "Chef Priya Sharma", "channel": "priyacooks", "uploader_id": "123456"}
+        self.assertEqual(pipeline.instagram_handle(info), "priyacooks")
+
+    def test_skips_numeric_ids_and_names(self):
+        self.assertEqual(pipeline.instagram_handle({"uploader": "Chef Priya", "uploader_id": "123456"}), "")
+        self.assertEqual(pipeline.instagram_handle({"channel": "@the.cook_99"}), "the.cook_99")
+

@@ -14,6 +14,7 @@ import glob
 import io
 import logging
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -250,6 +251,18 @@ def transcribe(path: str) -> tuple[str, str]:
 # ---- Job ----
 
 
+_HANDLE = re.compile(r"^[A-Za-z0-9._]{1,30}$")
+
+
+def instagram_handle(info: dict) -> str:
+    """The creator's @username (yt-dlp's `channel`), never their display name; "" if unknown."""
+    for key in ("channel", "uploader_id"):
+        value = str(info.get(key) or "").strip().lstrip("@")
+        if _HANDLE.match(value) and not value.isdigit():
+            return value
+    return ""
+
+
 def process(reel_url: str | None, video_url: str | None) -> Result:
     started = time.monotonic()
     workdir = tempfile.mkdtemp(prefix="reel-")
@@ -258,7 +271,7 @@ def process(reel_url: str | None, video_url: str | None) -> Result:
         if reel_url:
             path, info = fetch_reel(check_reel_url(reel_url), workdir)
             res.caption = (info.get("description") or "").strip()
-            res.author = (info.get("uploader") or info.get("channel") or "").strip()
+            res.author = instagram_handle(info)
         elif video_url:
             path = fetch_video(check_video_url(video_url), workdir)
         else:

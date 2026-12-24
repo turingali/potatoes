@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
@@ -19,13 +20,16 @@ import { Button } from '@/components/button';
 import { CookingLoader } from '@/components/cooking-loader';
 import { showAlert } from '@/components/dialog';
 import { GentleError } from '@/components/gentle-error';
-import { Icon } from '@/components/icon';
-import { MacroLine, macroA11y } from '@/components/macro-line';
+import { Icon, type IconName } from '@/components/icon';
+import { ListGroup } from '@/components/list-group';
+import { macroA11y } from '@/components/macro-line';
 import { photoSource } from '@/components/meal-photo';
+import { SegmentedControl } from '@/components/segmented-control';
 import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { colors, radius, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
+import { ingredientIcon } from '@/lib/ingredient-icon';
 import { scaledItems, validateMealForm } from '@/lib/meal-form';
 import { formatAmount, formatNumber } from '@/lib/meals';
 import { RECIPES_KEY, SAVED_MEALS_LIST_KEY } from '@/lib/query-client';
@@ -149,156 +153,278 @@ function PendingRecipe({ recipe }: { recipe: Recipe }) {
   );
 }
 
+type RecipeTab = 'ingredients' | 'method';
+
 function ReadyRecipe({ recipe }: { recipe: Recipe }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const remove = useDeleteAndClose(recipe);
+  const save = useSaveAsMeal(recipe);
+  const [tab, setTab] = useState<RecipeTab>('ingredients');
   const [servings, setServings] = useState(recipe.servings);
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const factor = servings / recipe.servings;
 
+  const cover = recipe.cover ?? recipe.images[0];
+  const others = recipe.images.filter((i) => i.id !== cover?.id);
+
+  const toggle = (id: string) =>
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={[styles.content, styles.readyContent]}>
+        {cover ? (
+          <Image
+            source={photoSource(cover)}
+            style={[styles.cover, { aspectRatio: clampRatio(cover.width, cover.height) }]}
+            contentFit="cover"
+            transition={150}
+            accessibilityIgnoresInvertColors
+            accessible={false}
+          />
+        ) : null}
+
+        <View style={styles.titleBlock}>
+          <AppText variant="title" accessibilityRole="header">
+            {recipe.title}
+          </AppText>
+          <SourceLink recipe={recipe} />
+        </View>
+
+        <NutritionCard recipe={recipe} />
+
+        <View style={styles.section}>
+          <SegmentedControl<RecipeTab>
+            segments={[
+              { key: 'ingredients', label: 'Ingredients', count: recipe.ingredients.length },
+              { key: 'method', label: 'Method', count: recipe.steps.length },
+            ]}
+            selected={tab}
+            onSelect={setTab}
+          />
+
+          <Animated.View key={tab} entering={FadeIn.duration(160)} style={styles.section}>
+            {tab === 'ingredients' ? (
+              <>
+                <View style={styles.servingsRow}>
+                  <AppText variant="caption" color="textSecondary" style={styles.flex}>
+                    {checked.size > 0
+                      ? `${checked.size} of ${recipe.ingredients.length} ready`
+                      : 'Tap to tick off what you have'}
+                  </AppText>
+                  <ServingsStepper value={servings} onChange={setServings} />
+                </View>
+                <ListGroup inset={spacing.lg + 22 + spacing.md + 24 + spacing.md}>
+                  {recipe.ingredients.map((item) => (
+                    <IngredientRow
+                      key={item.id}
+                      name={item.name}
+                      amount={formatAmount(Math.round(item.amount * factor * 100) / 100, item.unit)}
+                      checked={checked.has(item.id)}
+                      onToggle={() => toggle(item.id)}
+                    />
+                  ))}
+                </ListGroup>
+              </>
+            ) : recipe.steps.length > 0 ? (
+              <ListGroup inset={spacing.lg}>
+                {recipe.steps.map((step, i) => (
+                  <View key={i} style={styles.step}>
+                    <AppText variant="caption" color="textTertiary" tabular style={styles.stepNumber}>
+                      {String(i + 1).padStart(2, '0')}
+                    </AppText>
+                    <AppText variant="body" style={styles.flex}>
+                      {step}
+                    </AppText>
+                  </View>
+                ))}
+              </ListGroup>
+            ) : (
+              <AppText variant="body" color="textSecondary" style={styles.center}>
+                The video didn’t spell out a method. Add one in Edit.
+              </AppText>
+            )}
+          </Animated.View>
+        </View>
+
+        {others.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+            {others.map((img) => (
+              <Image
+                key={img.id}
+                source={photoSource(img)}
+                style={[styles.still, { aspectRatio: clampRatio(img.width, img.height) }]}
+                contentFit="cover"
+                accessible={false}
+              />
+            ))}
+          </ScrollView>
+        ) : null}
+
+        <AppText variant="caption" color="textTertiary">
+          Read from the video by AI. Amounts and nutrition are estimates; check them before you rely on them.
+        </AppText>
+      </ScrollView>
+
+      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+        <View style={styles.flex}>
+          {save.saved ? (
+            <Button label="Saved · View in Saved" icon="check" variant="secondary" onPress={() => router.push('/saved')} />
+          ) : (
+            <Button label="Save as meal" icon="bookmark" onPress={save.run} loading={save.pending} />
+          )}
+        </View>
+        <IconButton
+          icon="edit"
+          label="Edit recipe"
+          onPress={() => router.push({ pathname: '/recipe-edit', params: { id: recipe.id } })}
+        />
+        <IconButton icon="trash" label="Delete recipe" tone="danger" onPress={remove.confirm} disabled={remove.pending} />
+      </View>
+    </View>
+  );
+}
+
+/** Calories per serving up top, where they come from (a protein/carbs/fat bar), then each macro. */
+function NutritionCard({ recipe }: { recipe: Recipe }) {
   const per = recipe.servings;
-  const perServing = {
-    kcal: recipe.totals.kcal / per,
+  const g = {
     proteinG: recipe.totals.proteinG / per,
     carbsG: recipe.totals.carbsG / per,
     fatG: recipe.totals.fatG / per,
     fiberG: recipe.totals.fiberG / per,
   };
+  const kcal = recipe.totals.kcal / per;
   const hasKcal = recipe.totals.itemsMissingKcal < recipe.ingredients.length;
-  const cover = recipe.cover ?? recipe.images[0];
-  const others = recipe.images.filter((i) => i.id !== cover?.id);
-
-  const save = useSaveAsMeal(recipe);
+  // Share of energy from each macro (4/4/9 kcal per gram), for the bar.
+  const energy = [
+    { key: 'protein', value: g.proteinG * 4, color: colors.protein },
+    { key: 'carbs', value: g.carbsG * 4, color: colors.carbs },
+    { key: 'fat', value: g.fatG * 9, color: colors.fat },
+  ];
+  const energyTotal = energy.reduce((sum, e) => sum + e.value, 0);
+  const macros = [
+    { label: 'Protein', grams: g.proteinG, color: colors.protein },
+    { label: 'Carbs', grams: g.carbsG, color: colors.carbs },
+    { label: 'Fat', grams: g.fatG, color: colors.fat },
+    { label: 'Fiber', grams: g.fiberG, color: colors.fiber },
+  ];
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}>
-      {cover ? (
-        <Image
-          source={photoSource(cover)}
-          style={[styles.cover, { aspectRatio: clampRatio(cover.width, cover.height) }]}
-          contentFit="cover"
-          transition={150}
-          accessibilityIgnoresInvertColors
-          accessible={false}
-        />
-      ) : null}
-
-      <View style={styles.section}>
-        <AppText variant="title" accessibilityRole="header">
-          {recipe.title}
+    <View
+      style={styles.nutrition}
+      accessible
+      accessibilityLabel={`Per serving: ${hasKcal ? `${Math.round(kcal)} calories, ` : 'calories unknown, '}${macroA11y(g)}`}>
+      <View style={styles.kcalRow}>
+        <AppText variant="title" tabular>
+          {hasKcal ? formatNumber(Math.round(kcal)) : '–'}
         </AppText>
-        <SourceLink recipe={recipe} />
+        <AppText variant="label" color="textSecondary" style={styles.flex}>
+          kcal
+        </AppText>
+        <AppText variant="caption" color="textTertiary">
+          per serving
+        </AppText>
       </View>
 
-      <View
-        style={styles.card}
-        accessible
-        accessibilityLabel={`Per serving: ${hasKcal ? `${Math.round(perServing.kcal)} calories, ` : ''}${macroA11y(perServing)}`}>
-        <View style={styles.cardRow}>
-          <AppText variant="label" color="textSecondary" style={styles.flex}>
-            Per serving
-          </AppText>
-          {hasKcal ? (
-            <AppText variant="heading" tabular>
-              {formatNumber(Math.round(perServing.kcal))} kcal
+      {energyTotal > 0 ? (
+        <View style={styles.energyBar}>
+          {energy.map((e) =>
+            e.value > 0 ? <View key={e.key} style={{ flex: e.value / energyTotal, backgroundColor: e.color }} /> : null,
+          )}
+        </View>
+      ) : null}
+
+      <View style={styles.macros}>
+        {macros.map((m) => (
+          <View key={m.label} style={styles.macro}>
+            <View style={styles.macroLabel}>
+              <View style={[styles.macroDot, { backgroundColor: m.color }]} />
+              <AppText variant="caption" color="textSecondary">
+                {m.label}
+              </AppText>
+            </View>
+            <AppText variant="label" tabular>
+              {formatNumber(Math.round(m.grams * 10) / 10)} g
             </AppText>
-          ) : null}
-        </View>
-        <MacroLine grams={perServing} />
-        {recipe.totals.itemsMissingKcal > 0 && hasKcal ? (
-          <AppText variant="caption" color="textSecondary">
-            Some ingredients have no calories, so this may be low.
-          </AppText>
-        ) : null}
+          </View>
+        ))}
       </View>
 
-      <View style={styles.actions}>
-        {save.saved ? (
-          <Button label="Saved to meals · Open" icon="check" variant="secondary" onPress={() => router.push('/saved')} />
-        ) : (
-          <Button label="Save as meal" icon="bookmark" onPress={save.run} loading={save.pending} />
-        )}
-        <AppText variant="caption" color="textSecondary" style={styles.center}>
-          {save.saved
-            ? 'It’s in Saved › Meals. Tap it there to log it any day.'
-            : `Saves one serving${hasKcal ? ` (${formatNumber(Math.round(perServing.kcal))} kcal)` : ''} to Saved, ready to log in one tap.`}
+      {recipe.totals.itemsMissingKcal > 0 && hasKcal ? (
+        <AppText variant="caption" color="textTertiary">
+          A few ingredients have no calories yet, so this may run a little low.
         </AppText>
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <Button
-              label="Edit"
-              icon="edit"
-              variant="secondary"
-              onPress={() => router.push({ pathname: '/recipe-edit', params: { id: recipe.id } })}
-            />
-          </View>
-          <View style={styles.flex}>
-            <Button label="Delete" icon="trash" variant="danger" onPress={remove.confirm} loading={remove.pending} />
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <View style={styles.cardRow}>
-          <AppText variant="heading" accessibilityRole="header" style={styles.flex}>
-            Ingredients
-          </AppText>
-          <ServingsStepper value={servings} onChange={setServings} />
-        </View>
-        <View style={styles.list}>
-          {recipe.ingredients.map((item, i) => (
-            <View key={item.id} style={[styles.ingredient, i === recipe.ingredients.length - 1 && styles.last]}>
-              <AppText variant="body" style={styles.flex}>
-                {item.name}
-              </AppText>
-              <AppText variant="body" color="textSecondary" tabular>
-                {formatAmount(Math.round(item.amount * factor * 100) / 100, item.unit)}
-              </AppText>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      {recipe.steps.length > 0 ? (
-        <View style={styles.section}>
-          <AppText variant="heading" accessibilityRole="header">
-            Steps
-          </AppText>
-          {recipe.steps.map((step, i) => (
-            <View key={i} style={styles.step}>
-              <View style={styles.stepNumber}>
-                <AppText variant="label" color="accentPressed" tabular>
-                  {i + 1}
-                </AppText>
-              </View>
-              <AppText variant="body" style={styles.flex}>
-                {step}
-              </AppText>
-            </View>
-          ))}
-        </View>
       ) : null}
+    </View>
+  );
+}
 
-      {others.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-          {others.map((img) => (
-            <Image
-              key={img.id}
-              source={photoSource(img)}
-              style={[styles.still, { aspectRatio: clampRatio(img.width, img.height) }]}
-              contentFit="cover"
-              accessible={false}
-            />
-          ))}
-        </ScrollView>
-      ) : null}
-
-      <AppText variant="caption" color="textTertiary">
-        Read from the video by AI. Amounts and nutrition are estimates; check them before you rely on them.
+function IngredientRow({
+  name,
+  amount,
+  checked,
+  onToggle,
+}: {
+  name: string;
+  amount: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onToggle}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={`${name}, ${amount}`}
+      style={({ pressed }) => [styles.ingredient, pressed && styles.pressed]}>
+      <Icon name={checked ? 'checkCircle' : 'circle'} size={22} color={checked ? 'accent' : 'textTertiary'} />
+      <AppText style={styles.emoji} importantForAccessibility="no">
+        {ingredientIcon(name)}
       </AppText>
-    </ScrollView>
+      <AppText
+        variant="body"
+        color={checked ? 'textTertiary' : 'text'}
+        style={[styles.flex, checked && styles.struck]}
+        numberOfLines={2}>
+        {name}
+      </AppText>
+      <AppText variant="label" color={checked ? 'textTertiary' : 'textSecondary'} tabular>
+        {amount}
+      </AppText>
+    </Pressable>
+  );
+}
+
+function IconButton({
+  icon,
+  label,
+  onPress,
+  tone,
+  disabled,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  tone?: 'danger';
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => [styles.iconButton, pressed && styles.pressed, disabled && styles.disabled]}>
+      <Icon name={icon} size={20} color={tone === 'danger' ? 'danger' : 'text'} />
+    </Pressable>
   );
 }
 
@@ -307,7 +433,7 @@ function ServingsStepper({ value, onChange }: { value: number; onChange: (n: num
   return (
     <View style={styles.stepper} accessibilityRole="adjustable" accessibilityLabel={`Ingredients for ${formatServings(value)}`}>
       <StepButton icon="minus" label="Fewer servings" onPress={() => step(-1)} disabled={value <= 1} />
-      <AppText variant="label" tabular>
+      <AppText variant="label" tabular style={styles.stepperValue}>
         {formatServings(value)}
       </AppText>
       <StepButton icon="add" label="More servings" onPress={() => step(1)} disabled={value >= 100} />
@@ -335,11 +461,14 @@ function StepButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [styles.stepButton, pressed && styles.pressed, disabled && styles.disabled]}>
-      <Icon name={icon} size={16} color="text" />
+      <Icon name={icon} size={14} color="text" />
     </Pressable>
   );
 }
 
+const HANDLE = /^[A-Za-z0-9._]{1,30}$/;
+
+/** "@username" (opens the reel in Instagram); older imports stored a display name, so those just say "Instagram". */
 function SourceLink({ recipe }: { recipe: Recipe }) {
   const source = recipe.source;
   if (!source) {
@@ -349,16 +478,17 @@ function SourceLink({ recipe }: { recipe: Recipe }) {
       </AppText>
     );
   }
+  const handle = source.author && HANDLE.test(source.author) ? `@${source.author}` : null;
   return (
     <Pressable
       onPress={() => void Linking.openURL(source.url)}
+      hitSlop={8}
       accessibilityRole="link"
-      accessibilityLabel={`Open the reel${source.author ? ` by ${source.author}` : ''} on Instagram`}
+      accessibilityLabel={`Open the reel${handle ? ` by ${handle}` : ''} on Instagram`}
       style={({ pressed }) => [styles.source, pressed && styles.dim]}>
-      <AppText variant="label" color="accent">
-        {source.author ? `@${source.author} on Instagram` : 'Open the reel on Instagram'}
+      <AppText variant="label" color="accent" numberOfLines={1}>
+        {handle ?? 'View on Instagram'}
       </AppText>
-      <Icon name="openExternal" size={14} color="accent" />
     </Pressable>
   );
 }
@@ -446,96 +576,117 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.xl,
   },
-  pending: {
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.xl,
+  readyContent: {
+    paddingBottom: spacing.xxl,
   },
   section: {
-    gap: spacing.sm,
+    gap: spacing.md,
   },
-  actions: {
-    gap: spacing.sm,
-  },
-  row: {
-    flexDirection: 'row',
-    gap: spacing.sm,
+  titleBlock: {
+    gap: spacing.xs,
   },
   cover: {
     width: '100%',
     borderRadius: radius.lg,
     backgroundColor: colors.surfaceMuted,
   },
-  card: {
-    gap: spacing.sm,
+  source: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+  },
+  dim: {
+    opacity: 0.6,
+  },
+  // Nutrition card
+  nutrition: {
+    gap: spacing.md,
     padding: spacing.lg,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  cardRow: {
+  kcalRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: spacing.xs,
+  },
+  energyBar: {
+    flexDirection: 'row',
+    height: 6,
+    gap: 2,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  macros: {
+    flexDirection: 'row',
+  },
+  macro: {
+    flex: 1,
+    gap: 2,
+  },
+  macroLabel: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: 5,
   },
-  list: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+  macroDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  // Ingredients
+  servingsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   ingredient: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  last: {
-    borderBottomWidth: 0,
-  },
-  step: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-  stepNumber: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: colors.accentSoft,
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: spacing.md,
+    minHeight: 52,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  emoji: {
+    width: 24,
+    fontSize: 20,
+    lineHeight: 26,
+    textAlign: 'center',
+  },
+  struck: {
+    textDecorationLine: 'line-through',
   },
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
+  stepperValue: {
+    minWidth: 82,
+    textAlign: 'center',
+  },
   stepButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.surfaceMuted,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pressed: {
-    backgroundColor: colors.border,
-  },
-  disabled: {
-    opacity: 0.4,
-  },
-  source: {
+  // Method
+  step: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    alignSelf: 'flex-start',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
-  dim: {
-    opacity: 0.6,
+  stepNumber: {
+    width: 20,
+    paddingTop: 3,
   },
   strip: {
     gap: spacing.sm,
@@ -544,5 +695,32 @@ const styles = StyleSheet.create({
     height: 140,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
+  },
+  // Bottom bar
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    backgroundColor: colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  iconButton: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  pressed: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  disabled: {
+    opacity: 0.4,
   },
 });
