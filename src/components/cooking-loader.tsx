@@ -1,22 +1,11 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withTiming,
-  Easing,
-} from 'react-native-reanimated';
 
 import { colors, spacing } from '@/constants/theme';
 
 import { AppText } from './app-text';
-import { PixelFrame, PixelText, SegmentBar, Sprite } from './pixel';
-
-/** One sprite pixel, in points. */
-const PX = 5;
+import { CookingScene } from './cooking-scene';
+import { PixelFrame, PixelText, SegmentBar } from './pixel';
 
 /** What usually happens when, for a typical one-minute reel. Labels only; the server doesn't report steps. */
 const STEPS = [
@@ -35,13 +24,12 @@ const TIPS = [
 ];
 
 /**
- * Loading screen for a recipe import, in the style of a game's loading screen: a pot bubbling
- * over a fire, a segmented bar, the current step and a rotating tip. The bar is an estimate
- * (it eases toward full over about a minute and never claims to be done). Reduce Motion: no
- * flicker or bubbles, same text.
+ * Loading screen for a recipe import, in the style of a game's loading screen: ingredients
+ * tumbling into a pot over a fire, a segmented bar, the current step and a rotating tip. The bar
+ * is an estimate (it eases toward full over about a minute and never claims to be done). Under
+ * Reduce Motion the scene holds still, with the same text.
  */
 export function CookingLoader() {
-  const reduceMotion = useReducedMotion();
   const [seconds, setSeconds] = useState(0);
 
   useEffect(() => {
@@ -61,9 +49,7 @@ export function CookingLoader() {
         accessibilityRole="progressbar"
         accessibilityLabel={`Cooking up your recipe: ${step.label}. This usually takes about a minute.`}
         style={styles.scene}>
-        <Bubbles animate={!reduceMotion} />
-        <Sprite name="pot" scale={PX} />
-        <Fire animate={!reduceMotion} />
+        <CookingScene />
       </View>
 
       <PixelText size={16} bold style={styles.center} accessibilityRole="header">
@@ -89,41 +75,6 @@ export function CookingLoader() {
   );
 }
 
-function Fire({ animate }: { animate: boolean }) {
-  const [frame, setFrame] = useState(0);
-  useEffect(() => {
-    if (!animate) return;
-    const id = setInterval(() => setFrame((f) => 1 - f), 220);
-    return () => clearInterval(id);
-  }, [animate]);
-  return <Sprite name={frame ? 'fireB' : 'fireA'} scale={PX} />;
-}
-
-/** Three steam/bubble pixels drifting up from the pot, staggered. */
-function Bubbles({ animate }: { animate: boolean }) {
-  return (
-    <View style={styles.bubbles} importantForAccessibility="no-hide-descendants">
-      {[2, 6, 9].map((column, i) => (
-        <Bubble key={column} left={column * PX} delay={i * 450} animate={animate} />
-      ))}
-    </View>
-  );
-}
-
-function Bubble({ left, delay, animate }: { left: number; delay: number; animate: boolean }) {
-  const t = useSharedValue(0);
-  useEffect(() => {
-    if (!animate) return;
-    t.value = withDelay(delay, withRepeat(withTiming(1, { duration: 1400, easing: Easing.out(Easing.quad) }), -1));
-  }, [animate, delay, t]);
-  const style = useAnimatedStyle(() => ({
-    opacity: animate ? 1 - t.value : 0.6,
-    // Snap to the pixel grid so it moves like a sprite, not a smooth blob.
-    transform: [{ translateY: -Math.round(t.value * 6) * PX }],
-  }));
-  return <Animated.View style={[styles.bubble, { left }, style]} />;
-}
-
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
@@ -139,25 +90,10 @@ const styles = StyleSheet.create({
     borderColor: colors.woodDark,
   },
   scene: {
-    alignSelf: 'center',
+    // Out to the panel's edges, past its padding.
+    marginHorizontal: -spacing.xl,
     alignItems: 'center',
-    paddingTop: 7 * PX,
-  },
-  bubbles: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 7 * PX,
-  },
-  bubble: {
-    position: 'absolute',
-    bottom: 0,
-    width: PX,
-    height: PX,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.textTertiary,
+    overflow: 'hidden',
   },
   bar: {
     gap: spacing.sm,

@@ -19,6 +19,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { CookingLoader } from '@/components/cooking-loader';
 import { showAlert } from '@/components/dialog';
+import { FOOD_ICON_WIDTH, FoodIcon } from '@/components/food-icon';
 import { GentleError } from '@/components/gentle-error';
 import { Icon, type IconName } from '@/components/icon';
 import { ListGroup } from '@/components/list-group';
@@ -29,7 +30,6 @@ import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { colors, radius, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
-import { ingredientIcon } from '@/lib/ingredient-icon';
 import { scaledItems, validateMealForm } from '@/lib/meal-form';
 import { formatAmount, formatNumber } from '@/lib/meals';
 import { RECIPES_KEY, SAVED_MEALS_LIST_KEY } from '@/lib/query-client';
@@ -220,7 +220,7 @@ function ReadyRecipe({ recipe }: { recipe: Recipe }) {
                   </AppText>
                   <ServingsStepper value={servings} onChange={setServings} />
                 </View>
-                <ListGroup inset={spacing.lg + 22 + spacing.md + 24 + spacing.md}>
+                <ListGroup inset={spacing.lg + 22 + spacing.md + FOOD_ICON_WIDTH + spacing.md}>
                   {recipe.ingredients.map((item) => (
                     <IngredientRow
                       key={item.id}
@@ -385,9 +385,7 @@ function IngredientRow({
       accessibilityLabel={`${name}, ${amount}`}
       style={({ pressed }) => [styles.ingredient, pressed && styles.pressed]}>
       <Icon name={checked ? 'checkCircle' : 'circle'} size={22} color={checked ? 'accent' : 'textTertiary'} />
-      <AppText style={styles.emoji} importantForAccessibility="no">
-        {ingredientIcon(name)}
-      </AppText>
+      <FoodIcon name={name} checked={checked} />
       <AppText
         variant="body"
         color={checked ? 'textTertiary' : 'text'}
@@ -648,12 +646,6 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-  },
-  emoji: {
-    width: 24,
-    fontSize: 20,
-    lineHeight: 26,
-    textAlign: 'center',
   },
   struck: {
     textDecorationLine: 'line-through',
