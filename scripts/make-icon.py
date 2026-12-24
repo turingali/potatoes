@@ -29,6 +29,38 @@ BANANA = [
     "................",
 ]
 
+BUNCH = [
+    "...................tt.........",
+    "...............tt..bb..tt.....",
+    "...............bb..bb..bb.....",
+    "...............bbb.bbb.bb.....",
+    "..............ooooboooobo.....",
+    ".............oyyyosyyyooyo....",
+    "............oyhyyoyyyoyyyso...",
+    "............oyhyooyhyoyhyyso..",
+    "...........oyhyyooyhyoyhyyyso.",
+    "..........oyhyyyooyhyoyhyyyso.",
+    "........ooyhyyyooyyhyoyhyyyyso",
+    ".....oooyhhyyysoyyhyyoyyhyyyso",
+    ".ttooyyyyyyysooyyhyyyoyyhyyyso",
+    ".ttoyyyyyyyysooyyhyyyoyyhyyyso",
+    "....osyyyyysooyyhyyyyoyyhyyyso",
+    ".....oossssooyyhyyyyooyyhyyyso",
+    ".......ooooyyhhyyyysoyyhyyyso.",
+    "........ooyhhyyyyysooyyhyyyso.",
+    ".....oooyyyyyyyyysooyyhyyyyso.",
+    "...ttoyyyyyyyyyysooyyhyyyyso..",
+    "...ttoyyyyyyyyysooyyhyyyyyso..",
+    "......osyyyyyysooyyhyyyyyso...",
+    ".......oossssooyyhhyyyyyso....",
+    ".........ooooyyhhyyyyyyso.....",
+    "..........ooyyyyyyyyyyso......",
+    "........ttoyyyyyyyyysso.......",
+    "........ttoyyyyyyyssoo........",
+    "...........oosssssoo..........",
+    ".............ooooo............",
+]
+
 PALETTE = {
     "o": (74, 50, 18),     # outline
     "y": (246, 201, 58),   # peel
@@ -41,11 +73,11 @@ PALETTE = {
 BACKGROUND = (246, 245, 242)  # the app's background colour (colors.background)
 
 
-def sprite() -> Image.Image:
-    h, w = len(BANANA), len(BANANA[0])
-    assert all(len(r) == w for r in BANANA), "rows must be the same width"
+def sprite(rows=BANANA) -> Image.Image:
+    h, w = len(rows), len(rows[0])
+    assert all(len(r) == w for r in rows), "rows must be the same width"
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    for y, row in enumerate(BANANA):
+    for y, row in enumerate(rows):
         for x, ch in enumerate(row):
             if ch != ".":
                 img.putpixel((x, y), (*PALETTE[ch], 255))
@@ -60,6 +92,8 @@ def decorate(img, left, top, rows, colors):
 
 
 def alternate(name: str) -> Image.Image:
+    if name == "Bunch":
+        return sprite(BUNCH)
     if name in ("Fresh", "Midnight"):
         img = sprite().resize((32, 28), Image.NEAREST)
         if name == "Fresh":

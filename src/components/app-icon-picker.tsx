@@ -7,6 +7,7 @@ import { colors, radius, spacing } from '@/constants/theme';
 
 const icons = [
   { name: null, image: require('@/assets/images/icon.png') },
+  { name: 'Bunch', image: require('@/assets/images/bunch.png') },
   { name: 'Christmas', image: require('@/assets/images/christmas.png') },
   { name: 'Fresh', image: require('@/assets/images/fresh.png') },
   { name: 'Midnight', image: require('@/assets/images/midnight.png') },
@@ -80,6 +81,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'center',
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.xs,
     rowGap: spacing.md,
@@ -88,7 +90,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  option: { flexGrow: 1, flexBasis: '25%', minWidth: 68, alignItems: 'center', gap: spacing.xs },
+  option: { flexBasis: '33%', minWidth: 68, alignItems: 'center', gap: spacing.xs },
   pressed: { opacity: 0.65 },
   frame: { padding: 2, borderRadius: radius.lg, borderWidth: 2, borderColor: 'transparent' },
   selected: { borderColor: colors.accent },

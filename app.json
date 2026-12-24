@@ -75,6 +75,14 @@
         "expo-alternate-app-icons",
         [
           {
+            "name": "Bunch",
+            "ios": "./assets/images/bunch.png",
+            "android": {
+              "foregroundImage": "./assets/images/bunch-foreground.png",
+              "backgroundColor": "#FFDDB0"
+            }
+          },
+          {
             "name": "Christmas",
             "ios": "./assets/images/christmas.png",
             "android": {
