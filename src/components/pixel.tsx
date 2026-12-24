@@ -106,7 +106,7 @@ export const SPRITES = {
   },
   target: {
     rows: ['..rrrr..', '.rwwwwr.', 'rwwrrwwr', 'rwrwwrwr', 'rwrwwrwr', 'rwwrrwwr', '.rwwwwr.', '..rrrr..'],
-    palette: { r: '#3F7432', w: '#FBF6E9' },
+    palette: { r: '#5A3A1D', w: '#FBF6E9' },
   },
   bolt: {
     rows: ['....yyo.', '...yyo..', '..yyo...', '.yyyyyy.', '...oyyo.', '...yyo..', '..yyo...', '.yo.....'],

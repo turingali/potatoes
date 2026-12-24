@@ -153,7 +153,7 @@ function PendingRecipe({ recipe }: { recipe: Recipe }) {
   );
 }
 
-type RecipeTab = 'ingredients' | 'method';
+type RecipeTab = 'ingredients' | 'cooking';
 
 function ReadyRecipe({ recipe }: { recipe: Recipe }) {
   const router = useRouter();
@@ -203,7 +203,7 @@ function ReadyRecipe({ recipe }: { recipe: Recipe }) {
           <SegmentedControl<RecipeTab>
             segments={[
               { key: 'ingredients', label: 'Ingredients', count: recipe.ingredients.length },
-              { key: 'method', label: 'Method', count: recipe.steps.length },
+              { key: 'cooking', label: 'Cooking', count: recipe.steps.length },
             ]}
             selected={tab}
             onSelect={setTab}
@@ -247,7 +247,7 @@ function ReadyRecipe({ recipe }: { recipe: Recipe }) {
               </ListGroup>
             ) : (
               <AppText variant="body" color="textSecondary" style={styles.center}>
-                The video didn’t spell out a method. Add one in Edit.
+                The video didn’t spell out the steps. Add them in Edit.
               </AppText>
             )}
           </Animated.View>
@@ -669,7 +669,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Method
+  // Cooking
   step: {
     flexDirection: 'row',
     gap: spacing.md,

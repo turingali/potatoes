@@ -547,8 +547,8 @@ function whenText(mode: Extract<MealEditorMode, { kind: 'log' }>, mealType: Meal
   return `${day} · ${format(at, 'h:mm a')}`;
 }
 
-/** Each food's colour in the "Made of" bar — shades of the accent, distinct from macro colours. */
-const SWATCHES = ['#3F7432', '#E3A932', '#8A5A2E', '#9CC07A', '#5A3A1D', '#D9784A'];
+/** Each food's colour in the "Made of" bar — wood and harvest shades. */
+const SWATCHES = ['#5A3A1D', '#E3A932', '#A65A33', '#D9BC8C', '#8A6A45', '#E08A5A'];
 const swatchFor = (index: number) => SWATCHES[index % SWATCHES.length];
 
 /**

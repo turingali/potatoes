@@ -3,7 +3,7 @@ import '@/global.css';
 import type { TextStyle } from 'react-native';
 
 /**
- * Light-only "farmhouse" palette: parchment surfaces, wood ink, leaf-green actions and a
+ * Light-only "farmhouse" palette: parchment surfaces, wood ink, espresso actions and a
  * harvest-gold highlight, in the spirit of cozy farming games (original colours, no game art).
  * Accent and text pass WCAG AA (4.5:1) on every surface.
  */
@@ -17,9 +17,9 @@ export const colors = {
   textSecondary: '#6B553C',
   textTertiary: '#8A7354',
 
-  accent: '#36662B',
-  accentPressed: '#2A5021',
-  accentSoft: '#E1ECCF',
+  accent: '#5A3A1D',
+  accentPressed: '#422912',
+  accentSoft: '#EBDCC3',
   onAccent: '#FFFDF6',
 
   danger: '#A8321F',
