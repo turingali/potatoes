@@ -10,6 +10,7 @@ import {
   useGetAuthProviders,
   useListIdentities,
 } from '@/api/generated/endpoints';
+import { AppIconPicker } from '@/components/app-icon-picker';
 import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
@@ -92,6 +93,8 @@ export default function AccountScreen() {
           ) : null}
         </View>
       </View>
+
+      <AppIconPicker />
 
       <View style={styles.section}>
         <AppText variant="label" color="textSecondary" accessibilityRole="header">
