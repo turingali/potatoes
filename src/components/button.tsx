@@ -13,7 +13,7 @@ const VARIANTS: Record<Variant, { bg: string; pressedBg: string; fg: ColorName; 
   ghost: { bg: 'transparent', pressedBg: colors.surfaceMuted, fg: 'accent' },
   danger: { bg: 'transparent', pressedBg: colors.dangerSoft, fg: 'danger' },
   /** Filled red: the confirming button of a destructive dialog. */
-  destructive: { bg: colors.danger, pressedBg: '#8F1C13', fg: 'onAccent' },
+  destructive: { bg: colors.danger, pressedBg: '#86271A', fg: 'onAccent' },
 };
 
 type Props = {

@@ -106,7 +106,7 @@ export const SPRITES = {
   },
   target: {
     rows: ['..rrrr..', '.rwwwwr.', 'rwwrrwwr', 'rwrwwrwr', 'rwrwwrwr', 'rwwrrwwr', '.rwwwwr.', '..rrrr..'],
-    palette: { r: '#C4541C', w: '#FFFFFF' },
+    palette: { r: '#3F7432', w: '#FBF6E9' },
   },
   bolt: {
     rows: ['....yyo.', '...yyo..', '..yyo...', '.yyyyyy.', '...oyyo.', '...yyo..', '..yyo...', '.yo.....'],
@@ -180,6 +180,44 @@ export const SPRITES = {
       '..dddddd..',
     ],
     palette: { w: '#FFFFFF', e: '#1D1C1A' },
+  },
+  /** Stew pot for the import loader; sits on `fireA` / `fireB`. */
+  pot: {
+    rows: [
+      '.kkkkkkkkkk.',
+      'kllllllllllk',
+      'kssssshssssk',
+      'kkppgpppppkk',
+      'k.ppgppppp.k',
+      'kkppgpppppkk',
+      '.kppppppppk.',
+      '..kkkkkkkk..',
+    ],
+    palette: { k: '#2E2A28', l: '#8C8378', s: '#D9784A', h: '#F2A877', p: '#4A4650', g: '#77727E' },
+  },
+  /** Two flame frames, swapped a few times a second under the pot. */
+  fireA: {
+    rows: ['...y....y...', '..yoy..yoyy.', '.yoroyyoroy.', 'wwwwwwwwwwww'],
+    palette: { y: '#F6D25A', o: '#E8892E', r: '#C0392B', w: '#7A5320' },
+  },
+  fireB: {
+    rows: ['....y..y....', '.yyoy..yoy..', '.yoroyyoroy.', 'wwwwwwwwwwww'],
+    palette: { y: '#F6D25A', o: '#E8892E', r: '#C0392B', w: '#7A5320' },
+  },
+  /** The potatoes mascot, for empty states. */
+  potato: {
+    rows: ['..bbbbbb..', '.bttttttb.', 'btettttetb', 'bttttttdtb', 'btmttttmtb', '.btmmmmtb.', '..bbbbbb..'],
+    palette: { b: '#7A5320', t: '#D9A75F', e: '#3A2817', d: '#B98545', m: '#3A2817' },
+  },
+  /** Worried potato, for gentle errors. */
+  potatoSad: {
+    rows: ['..bbbbbb..', '.bttttttb.', 'btettttetb', 'bttttttdtb', 'bttmmmmttb', '.bmttttmb.', '..bbbbbb..'],
+    palette: { b: '#7A5320', t: '#D9A75F', e: '#3A2817', d: '#B98545', m: '#3A2817' },
+  },
+  /** Recipe scroll, for the Recipes tab. */
+  scroll: {
+    rows: ['.hhhhhhhh.', 'hwwwwwwwwh', '.wllllllw.', '.wwwwwwww.', '.wlllllww.', '.wwwwwwww.', 'hwwwwwwwwh', '.hhhhhhhh.'],
+    palette: { h: '#8A5A2E', w: '#FBF0D2', l: '#8A7354' },
   },
 } satisfies Record<string, SpriteData>;
 

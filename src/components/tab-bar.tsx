@@ -79,11 +79,13 @@ export function TabButton({ icon, label, isFocused, style: _style, ref: _ref, ..
 function AddButton() {
   const router = useRouter();
   const pathname = usePathname();
-  const { date } = useGlobalSearchParams<{ date?: string }>();
+  const { date, tab } = useGlobalSearchParams<{ date?: string; tab?: string }>();
 
   const action = (() => {
     if (pathname.startsWith('/saved')) {
-      return { label: 'Create saved meal', run: () => router.push('/saved-meal') };
+      return tab === 'recipes'
+        ? { label: 'Import a recipe', run: () => router.push('/import-recipe') }
+        : { label: 'Create saved meal', run: () => router.push('/saved-meal') };
     }
     if (pathname.startsWith('/supplements')) {
       return { label: 'Add supplement', run: () => router.push('/supplement') };

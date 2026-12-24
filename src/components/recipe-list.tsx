@@ -2,100 +2,101 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { describeError } from '@/api/client';
 import type { RecipeSummary } from '@/api/generated/model';
-import { colors, radius, spacing } from '@/constants/theme';
+import { colors, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { FAILURE_COPY, formatServings } from '@/lib/recipes';
 
 import { AppText } from './app-text';
-import { Icon } from './icon';
+import { Button } from './button';
+import { GentleError } from './gentle-error';
+import { AddSlot, slotStyle } from './inventory-tabs';
 import { photoSource } from './meal-photo';
+import { PixelText, Sprite } from './pixel';
 import { Skeleton } from './skeleton';
-import { StateMessage } from './state-message';
 
 type Props = {
   recipes: RecipeSummary[] | undefined;
   pending: boolean;
   error: unknown;
   retry: () => void;
+  onImport: () => void;
 };
 
-/** The Saved tab's recipes: imported from reels, newest first. */
-export function RecipeList({ recipes, pending, error, retry }: Props) {
+/** The Saved tab's recipes, as inventory slots: imported from reels, newest first. */
+export function RecipeList({ recipes, pending, error, retry, onImport }: Props) {
   const router = useRouter();
-  const importRecipe = () => router.push('/import-recipe');
 
   if (pending) {
-    return (
-      <View style={styles.list}>
-        {Array.from({ length: 3 }, (_, i) => (
-          <Skeleton key={i} height={88} rounded={radius.lg} />
-        ))}
-      </View>
-    );
+    return Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={80} rounded={0} />);
   }
   if (error || !recipes) {
     return (
-      <StateMessage
-        title="Couldn’t load recipes"
-        description={describeError(error)}
-        action={{ label: 'Try again', icon: 'refresh', onPress: retry }}
-      />
+      <GentleError title="Your recipes didn’t load" body="Pull down to refresh, or try again in a moment.">
+        <Button label="Try again" icon="refresh" variant="secondary" onPress={retry} />
+      </GentleError>
     );
   }
   if (recipes.length === 0) {
     return (
-      <StateMessage
+      <GentleError
+        sprite="potato"
         title="No recipes yet"
-        description="Share a cooking reel from Instagram to potatoes, and we’ll turn it into a recipe with nutrition you can log."
-        action={{ label: 'Import a recipe', icon: 'recipe', onPress: importRecipe }}
-      />
+        body="Share a cooking reel from Instagram to potatoes. We’ll turn it into a recipe with nutrition, ready to save as a meal.">
+        <Button label="Import a recipe" icon="recipe" onPress={onImport} />
+      </GentleError>
     );
   }
   return (
-    <View style={styles.list}>
+    <>
       {recipes.map((r) => (
-        <RecipeCard key={r.id} recipe={r} onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} />
+        <RecipeSlot key={r.id} recipe={r} onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} />
       ))}
-    </View>
+      <AddSlot label="Import a recipe" onPress={onImport} />
+    </>
   );
 }
 
-function RecipeCard({ recipe, onPress }: { recipe: RecipeSummary; onPress: () => void }) {
+function RecipeSlot({ recipe, onPress }: { recipe: RecipeSummary; onPress: () => void }) {
   const ready = recipe.status === 'ready';
+  const cooking = recipe.status === 'processing';
   const kcal =
     ready && recipe.totals.itemsMissingKcal === 0
       ? `${formatNumber(Math.round(recipe.totals.kcal / recipe.servings))} kcal each`
       : null;
-  const subtitle =
-    recipe.status === 'processing'
-      ? 'Reading the video…'
-      : recipe.status === 'failed'
-        ? FAILURE_COPY[recipe.failure ?? 'error'].title
-        : [formatServings(recipe.servings), kcal, recipe.source?.author ? `@${recipe.source.author}` : null]
-            .filter(Boolean)
-            .join(' · ');
-  const title = ready ? recipe.title : 'Recipe import';
+  const subtitle = cooking
+    ? 'Cooking… about a minute'
+    : recipe.status === 'failed'
+      ? FAILURE_COPY[recipe.failure ?? 'error'].title
+      : [formatServings(recipe.servings), kcal, recipe.source?.author ? `@${recipe.source.author}` : null]
+          .filter(Boolean)
+          .join(' · ');
+  const title = ready ? recipe.title : cooking ? 'New recipe' : 'Import paused';
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${subtitle}`}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.slot, pressed && styles.pressed]}>
       {recipe.cover ? (
         <Image source={photoSource(recipe.cover)} style={styles.thumb} contentFit="cover" accessible={false} />
       ) : (
         <View style={[styles.thumb, styles.thumbEmpty]}>
-          <Icon name={ready ? 'recipe' : 'video'} size={22} color="textTertiary" />
+          <Sprite name={cooking ? 'pot' : ready ? 'scroll' : 'potatoSad'} scale={3} />
         </View>
       )}
       <View style={styles.text}>
-        <AppText variant="heading" numberOfLines={2}>
-          {title}
-        </AppText>
-        <AppText variant="caption" color={recipe.status === 'failed' ? 'danger' : 'textSecondary'} numberOfLines={1}>
+        {cooking ? (
+          <PixelText size={10} bold color="wood">
+            COOKING…
+          </PixelText>
+        ) : (
+          <AppText variant="label" numberOfLines={2}>
+            {title}
+          </AppText>
+        )}
+        <AppText variant="caption" color="textSecondary" numberOfLines={1}>
           {subtitle}
         </AppText>
       </View>
@@ -104,27 +105,22 @@ function RecipeCard({ recipe, onPress }: { recipe: RecipeSummary; onPress: () =>
 }
 
 const styles = StyleSheet.create({
-  list: {
-    gap: spacing.md,
-  },
-  card: {
+  slot: {
+    ...slotStyle,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    padding: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    padding: spacing.sm,
   },
   pressed: {
     backgroundColor: colors.surfaceMuted,
   },
   thumb: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.md,
+    width: 60,
+    height: 60,
     backgroundColor: colors.surfaceMuted,
+    borderWidth: 2,
+    borderColor: colors.border,
   },
   thumbEmpty: {
     alignItems: 'center',
@@ -132,6 +128,6 @@ const styles = StyleSheet.create({
   },
   text: {
     flex: 1,
-    gap: spacing.xs,
+    gap: 2,
   },
 });

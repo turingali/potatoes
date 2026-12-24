@@ -6,11 +6,19 @@ import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
-import { getGetRecipeQueryKey, useDeleteRecipe, useGetRecipe, useRetryRecipe } from '@/api/generated/endpoints';
+import {
+  getGetRecipeQueryKey,
+  useCreateSavedMeal,
+  useDeleteRecipe,
+  useGetRecipe,
+  useRetryRecipe,
+} from '@/api/generated/endpoints';
 import type { Recipe } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { CookingLoader } from '@/components/cooking-loader';
 import { showAlert } from '@/components/dialog';
+import { GentleError } from '@/components/gentle-error';
 import { Icon } from '@/components/icon';
 import { MacroLine, macroA11y } from '@/components/macro-line';
 import { photoSource } from '@/components/meal-photo';
@@ -18,8 +26,9 @@ import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { colors, radius, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
-import { formatAmount, formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
-import { RECIPES_KEY } from '@/lib/query-client';
+import { scaledItems, validateMealForm } from '@/lib/meal-form';
+import { formatAmount, formatNumber } from '@/lib/meals';
+import { RECIPES_KEY, SAVED_MEALS_LIST_KEY } from '@/lib/query-client';
 import { FAILURE_COPY, formatServings, pickVideo, retryWithVideo } from '@/lib/recipes';
 
 /** How often to check on an import that's still running. */
@@ -94,7 +103,7 @@ function PendingRecipe({ recipe }: { recipe: Recipe }) {
       track('recipe_import_started', { source: 'retry_upload' });
       show(await retryWithVideo(recipe.id, video));
     } catch (e) {
-      showAlert('Couldn’t upload the video', describeError(e));
+      showAlert('The video didn’t upload', describeError(e));
     } finally {
       setUploading(false);
     }
@@ -102,39 +111,26 @@ function PendingRecipe({ recipe }: { recipe: Recipe }) {
 
   const tryAgain = () => {
     track('recipe_import_started', { source: 'retry' });
-    retry.mutate({ id: recipe.id }, { onSuccess: show, onError: (e) => showAlert('Couldn’t retry', describeError(e)) });
+    retry.mutate(
+      { id: recipe.id },
+      { onSuccess: show, onError: (e) => showAlert('That didn’t go through', `${describeError(e)} Give it another try in a moment.`) },
+    );
   };
 
   if (recipe.status === 'processing') {
     return (
-      <View style={styles.content}>
-        <View style={styles.pending} accessibilityLiveRegion="polite">
-          <Icon name="recipe" size={28} color="accent" />
-          <AppText variant="heading">Reading the video…</AppText>
-          <AppText variant="body" color="textSecondary" style={styles.center}>
-            Listening to it, reading the caption and picking a few pictures. This usually takes about a minute.
-            You can close this; the recipe will be in Saved when it’s done.
-          </AppText>
-        </View>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <CookingLoader />
         <SourceLink recipe={recipe} />
-      </View>
+      </ScrollView>
     );
   }
 
   const copy = FAILURE_COPY[recipe.failure ?? 'error'];
   const busy = uploading || retry.isPending || remove.pending;
   return (
-    <View style={styles.content}>
-      <View style={styles.pending}>
-        <AppText variant="heading" style={styles.center}>
-          {copy.title}
-        </AppText>
-        <AppText variant="body" color="textSecondary" style={styles.center}>
-          {copy.body}
-        </AppText>
-      </View>
-      <SourceLink recipe={recipe} />
-      <View style={styles.actions}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <GentleError title={copy.title} body={copy.body}>
         {copy.upload ? (
           <Button label="Upload the video" icon="video" onPress={() => void uploadVideo()} loading={uploading} disabled={busy} />
         ) : null}
@@ -146,9 +142,10 @@ function PendingRecipe({ recipe }: { recipe: Recipe }) {
           loading={retry.isPending}
           disabled={busy}
         />
-        <Button label="Delete" icon="trash" variant="danger" onPress={remove.confirm} disabled={busy} />
-      </View>
-    </View>
+        <Button label="Remove this import" icon="trash" variant="danger" onPress={remove.confirm} disabled={busy} />
+      </GentleError>
+      <SourceLink recipe={recipe} />
+    </ScrollView>
   );
 }
 
@@ -171,13 +168,7 @@ function ReadyRecipe({ recipe }: { recipe: Recipe }) {
   const cover = recipe.cover ?? recipe.images[0];
   const others = recipe.images.filter((i) => i.id !== cover?.id);
 
-  const logServing = () => {
-    const now = new Date();
-    router.push({
-      pathname: '/log-meal',
-      params: { recipeId: recipe.id, date: toDayParam(now), mealType: mealTypeForTime(now) },
-    });
-  };
+  const save = useSaveAsMeal(recipe);
 
   return (
     <ScrollView
@@ -224,7 +215,16 @@ function ReadyRecipe({ recipe }: { recipe: Recipe }) {
       </View>
 
       <View style={styles.actions}>
-        <Button label="Log a serving" icon="add" onPress={logServing} />
+        {save.saved ? (
+          <Button label="Saved to meals · Open" icon="check" variant="secondary" onPress={() => router.push('/saved')} />
+        ) : (
+          <Button label="Save as meal" icon="bookmark" onPress={save.run} loading={save.pending} />
+        )}
+        <AppText variant="caption" color="textSecondary" style={styles.center}>
+          {save.saved
+            ? 'It’s in Saved › Meals. Tap it there to log it any day.'
+            : `Saves one serving${hasKcal ? ` (${formatNumber(Math.round(perServing.kcal))} kcal)` : ''} to Saved, ready to log in one tap.`}
+        </AppText>
         <View style={styles.row}>
           <View style={styles.flex}>
             <Button
@@ -363,6 +363,35 @@ function SourceLink({ recipe }: { recipe: Recipe }) {
   );
 }
 
+/** Saves one serving of the recipe as a saved meal, which can then be logged from Saved. */
+function useSaveAsMeal(recipe: Recipe) {
+  const queryClient = useQueryClient();
+  const create = useCreateSavedMeal();
+  const [saved, setSaved] = useState(false);
+
+  const run = () => {
+    const form = { name: recipe.title, mealType: 'lunch' as const, items: scaledItems(recipe.ingredients, 1 / recipe.servings) };
+    const { data } = validateMealForm(form, { requireName: true });
+    if (!data) {
+      showAlert('This one needs a tweak first', 'Some ingredient amounts don’t add up. Open Edit, check them, then save again.');
+      return;
+    }
+    create.mutate(
+      { data: { name: data.name, items: data.items } },
+      {
+        onSuccess: () => {
+          setSaved(true);
+          track('saved_meal_created', { items: data.items.length });
+          void queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
+        },
+        onError: (e) => showAlert('Didn’t save just yet', `${describeError(e)} Try again in a moment.`),
+      },
+    );
+  };
+
+  return { run, saved, pending: create.isPending };
+}
+
 /** Asks first, deletes, then leaves the screen. */
 function useDeleteAndClose(recipe: Recipe) {
   const router = useRouter();
@@ -385,7 +414,7 @@ function useDeleteAndClose(recipe: Recipe) {
                 queryClient.removeQueries({ queryKey: getGetRecipeQueryKey(recipe.id) });
                 void queryClient.invalidateQueries({ queryKey: RECIPES_KEY });
                 if (router.canGoBack()) router.back();
-                else router.replace('/saved');
+                else router.replace({ pathname: '/saved', params: { tab: 'recipes' } });
               },
               onError: (e) => showAlert('Couldn’t delete it', describeError(e)),
             },

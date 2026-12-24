@@ -10,34 +10,55 @@ export { findReelUrl } from './reel-url';
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 const MAX_VIDEO_MS = 5 * 60 * 1000;
 
-/** Why an import failed, in words, and whether uploading the video could help. */
+/**
+ * Why an import failed, said gently, and whether uploading the video could help. Nothing here
+ * blames the person; each one ends with a way forward.
+ */
 export const FAILURE_COPY: Record<RecipeFailure & string, { title: string; body: string; upload: boolean }> = {
   fetch_failed: {
-    title: 'Couldn’t get the video',
-    body: 'Instagram didn’t let us download this reel. It may be private or removed. Save it to your phone and upload it here instead.',
+    title: 'Instagram kept this one to itself',
+    body: 'We couldn’t download the reel. It may be private, removed, or Instagram said no for now. Save it to your phone and upload it here, and we’ll cook from that.',
     upload: true,
   },
   too_long: {
-    title: 'That video is too long',
-    body: 'Recipes can come from videos up to 5 minutes long. Trim it and upload it instead.',
+    title: 'That’s a long video',
+    body: 'We can read videos up to 5 minutes. Trim it to the cooking part and upload that.',
     upload: true,
   },
   no_speech: {
-    title: 'Nothing to read in this video',
-    body: 'There was no speech, caption or clear picture to take a recipe from.',
+    title: 'The pot came up empty',
+    body: 'We didn’t find any talking, caption or clear shots to read a recipe from. A video with someone explaining the steps works best.',
     upload: true,
   },
   not_recipe: {
-    title: 'This doesn’t look like a recipe',
-    body: 'We couldn’t find ingredients in it. If it is a recipe, try again or upload the video.',
+    title: 'No recipe in this one',
+    body: 'We looked, but couldn’t spot ingredients. If it is a recipe, give it another go or upload the video.',
     upload: true,
   },
   error: {
-    title: 'Something went wrong',
-    body: 'We couldn’t finish this import. Try again in a minute.',
+    title: 'The kitchen needs a moment',
+    body: 'Something on our side didn’t go to plan. Your reel is safe. Try again in a little while.',
     upload: false,
   },
 };
+
+/** Gentle wording for an error from starting an import (before any job exists). */
+export function importErrorCopy(error: unknown): { title: string; body: string } {
+  const status = (error as { status?: number } | null)?.status;
+  if (status === 503) {
+    return { title: 'The kitchen is closed right now', body: 'Recipe imports are taking a break. Try again a bit later.' };
+  }
+  if (status === 401) {
+    return { title: 'You’ve been signed out', body: 'Sign in again, then share the reel once more.' };
+  }
+  if (status === 413) {
+    return { title: 'That video is too big', body: 'Pick one under 100 MB, or trim it first.' };
+  }
+  if (status != null && status >= 400 && status < 500) {
+    return { title: 'That link didn’t work', body: 'Make sure it’s a link to an Instagram reel or post, then try again.' };
+  }
+  return { title: 'Couldn’t reach the kitchen', body: 'Check your connection and try again.' };
+}
 
 export type PickedVideo = { uri: string };
 

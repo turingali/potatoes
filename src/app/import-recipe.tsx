@@ -1,25 +1,27 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { describeError } from '@/api/client';
 import { getGetRecipeQueryKey, useImportRecipe } from '@/api/generated/endpoints';
 import type { Recipe } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { CookingLoader } from '@/components/cooking-loader';
 import { showAlert } from '@/components/dialog';
+import { GentleError } from '@/components/gentle-error';
 import { SheetFrame } from '@/components/sheet-frame';
 import { TextField } from '@/components/text-field';
 import { spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import { RECIPES_KEY } from '@/lib/query-client';
-import { findReelUrl, importFromVideo, pickVideo } from '@/lib/recipes';
+import { findReelUrl, importErrorCopy, importFromVideo, pickVideo } from '@/lib/recipes';
 
 /**
  * Import a recipe from an Instagram reel: paste its link, share it here from Instagram
- * (?shared=<shared text>, see useRecipeShares), or upload the video. The server does the
- * work in the background, so this only starts the import and opens the recipe.
+ * (?shared=<shared text>, see useRecipeShares), or upload the video. A shared reel starts
+ * right away, with no extra tap. The server does the work in the background, so this only
+ * starts the import and opens the recipe, which shows the cooking loader.
  */
 export default function ImportRecipeScreen() {
   const { shared } = useLocalSearchParams<{ shared?: string }>();
@@ -41,12 +43,25 @@ export default function ImportRecipeScreen() {
     router.replace({ pathname: '/recipe/[id]', params: { id: recipe.id } });
   };
 
+  const start = (reelUrl: string) => {
+    track('recipe_import_started', { source: fromShare ? 'share' : 'link' });
+    importLink.mutate({ data: { url: reelUrl } }, { onSuccess: open });
+  };
+
   const submit = () => {
     setTouched(true);
-    if (!url) return;
-    track('recipe_import_started', { source: fromShare ? 'share' : 'link' });
-    importLink.mutate({ data: { url } }, { onSuccess: open });
+    if (url) start(url);
   };
+
+  // A reel shared from Instagram starts cooking straight away.
+  const autoStarted = useRef(false);
+  const sharedUrl = shared ? findReelUrl(shared) : null;
+  useEffect(() => {
+    if (!sharedUrl || autoStarted.current) return;
+    autoStarted.current = true;
+    start(sharedUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the shared link only
+  }, [sharedUrl]);
 
   const upload = async () => {
     try {
@@ -56,27 +71,35 @@ export default function ImportRecipeScreen() {
       track('recipe_import_started', { source: 'upload' });
       open(await importFromVideo(video));
     } catch (e) {
-      showAlert('Couldn’t upload the video', describeError(e));
+      const copy = importErrorCopy(e);
+      showAlert(copy.title, copy.body);
     } finally {
       setUploading(false);
     }
   };
 
   const busy = importLink.isPending || uploading;
+  const errorCopy = importLink.error ? importErrorCopy(importLink.error) : null;
+
+  // Shared reel: show the loader while the import starts, or a gentle note if it couldn't.
+  if (sharedUrl && !errorCopy) {
+    return (
+      <SheetFrame title="Import a recipe">
+        <CookingLoader />
+      </SheetFrame>
+    );
+  }
 
   return (
     <SheetFrame
       title="Import a recipe"
       footer={
         <>
-          {importLink.error ? (
-            <AppText variant="caption" color="danger" accessibilityLiveRegion="polite">
-              {describeError(importLink.error)}
-            </AppText>
-          ) : null}
           <Button label="Get the recipe" icon="recipe" onPress={submit} loading={importLink.isPending} disabled={busy} />
         </>
       }>
+      {errorCopy ? <GentleError title={errorCopy.title} body={errorCopy.body} /> : null}
+
       <AppText variant="body" color="textSecondary">
         Share a reel to potatoes from Instagram, or paste its link. We’ll pull out the ingredients, steps and
         nutrition. It takes about a minute.

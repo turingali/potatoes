@@ -3,26 +3,34 @@ import '@/global.css';
 import type { TextStyle } from 'react-native';
 
 /**
- * Light-only palette. Neutral surfaces so food photos carry the colour; one warm accent.
- * Accent passes WCAG AA (4.5:1) against white.
+ * Light-only "farmhouse" palette: parchment surfaces, wood ink, leaf-green actions and a
+ * harvest-gold highlight, in the spirit of cozy farming games (original colours, no game art).
+ * Accent and text pass WCAG AA (4.5:1) on every surface.
  */
 export const colors = {
-  background: '#F6F5F2',
-  surface: '#FFFFFF',
-  surfaceMuted: '#EFEDE8',
-  border: '#E4E1DA',
+  background: '#F2E8D0',
+  surface: '#FBF6E9',
+  surfaceMuted: '#E9DDC1',
+  border: '#D6C39C',
 
-  text: '#1D1C1A',
-  textSecondary: '#6E6A63',
-  textTertiary: '#8A857C',
+  text: '#3A2817',
+  textSecondary: '#6B553C',
+  textTertiary: '#8A7354',
 
-  accent: '#C4541C',
-  accentPressed: '#A8461A',
-  accentSoft: '#FCEBE2',
-  onAccent: '#FFFFFF',
+  accent: '#36662B',
+  accentPressed: '#2A5021',
+  accentSoft: '#E1ECCF',
+  onAccent: '#FFFDF6',
 
-  danger: '#B42318',
-  dangerSoft: '#FBE9E5',
+  danger: '#A8321F',
+  dangerSoft: '#F6E0D6',
+
+  /** Wooden frames, tabs and pixel ink. */
+  wood: '#8A5A2E',
+  woodDark: '#5A3A1D',
+  woodLight: '#C08F5A',
+  /** Highlights: stars, selected slots, progress. */
+  gold: '#E3A932',
 
   protein: '#4F7CAC',
   carbs: '#D9A23B',
