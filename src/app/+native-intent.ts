@@ -2,10 +2,11 @@
 const SHARE_URL = /^[a-z][\w+.-]*:\/\/expo-sharing(?:[/?#]|$)/i;
 
 /**
- * Links that open the app go through here first. Something shared into potatoes from another
- * app (an Instagram reel link) arrives as an expo-sharing URL; send it to the import sheet,
- * which reads the shared text itself.
+ * Links that open the app go through here first. A share from another app arrives as an
+ * expo-sharing URL, which isn't a screen: start on Today (or stay where the app is) and let
+ * useRecipeShares open the import sheet with the shared text.
  */
-export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
-  return SHARE_URL.test(path) ? '/import-recipe?shared=1' : path;
+export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string | null {
+  if (SHARE_URL.test(path)) return initial ? '/' : null;
+  return path;
 }

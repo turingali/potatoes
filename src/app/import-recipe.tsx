@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { clearSharedPayloads, useIncomingShare } from 'expo-sharing';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { describeError } from '@/api/client';
@@ -19,32 +18,19 @@ import { findReelUrl, importFromVideo, pickVideo } from '@/lib/recipes';
 
 /**
  * Import a recipe from an Instagram reel: paste its link, share it here from Instagram
- * (?shared=1), or upload the video. The server does the work in the background, so this
- * only starts the import and opens the recipe, which shows its progress.
+ * (?shared=<shared text>, see useRecipeShares), or upload the video. The server does the
+ * work in the background, so this only starts the import and opens the recipe.
  */
 export default function ImportRecipeScreen() {
   const { shared } = useLocalSearchParams<{ shared?: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const incoming = useIncomingShare();
-  const [link, setLink] = useState('');
-  const [touched, setTouched] = useState(false);
+  // Text shared from Instagram ("Check out this reel … https://…") arrives as ?shared=.
+  const [link, setLink] = useState(() => (shared ? (findReelUrl(shared) ?? shared.trim()) : ''));
+  const [touched, setTouched] = useState(!!shared);
   const [uploading, setUploading] = useState(false);
   const importLink = useImportRecipe();
-
-  // A share from Instagram fills in the link once (set during render, not in an effect), then
-  // the payload is cleared so it isn't picked up again next time.
-  const sharedText = shared ? incoming.sharedPayloads.find((p) => p.shareType !== 'file')?.value : undefined;
-  const [usedShare, setUsedShare] = useState<string>();
-  if (sharedText && sharedText !== usedShare) {
-    setUsedShare(sharedText);
-    setLink(findReelUrl(sharedText) ?? sharedText);
-    setTouched(true);
-  }
-  const fromShare = !!usedShare;
-  useEffect(() => {
-    if (sharedText) clearSharedPayloads();
-  }, [sharedText]);
+  const fromShare = !!shared;
 
   const url = findReelUrl(link);
   const linkError = touched && link.trim() && !url ? 'Paste a link to an Instagram reel or post' : undefined;

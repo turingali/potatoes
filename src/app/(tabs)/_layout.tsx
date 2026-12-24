@@ -3,8 +3,10 @@ import { StyleSheet } from 'react-native';
 
 import { TabBar, TabButton } from '@/components/tab-bar';
 import { colors } from '@/constants/theme';
+import { useRecipeShares } from '@/lib/incoming-share';
 
 export default function TabsLayout() {
+  useRecipeShares();
   return (
     <Tabs style={styles.root}>
       <TabSlot />
