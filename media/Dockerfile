@@ -14,8 +14,11 @@ ARG WHISPER_MODEL=small
 ENV WHISPER_MODEL=${WHISPER_MODEL} WHISPER_DIR=/models PYTHONUNBUFFERED=1
 RUN python -c "import os; from faster_whisper import WhisperModel; WhisperModel(os.environ['WHISPER_MODEL'], device='cpu', compute_type='int8', download_root='/models')"
 
+# The model is in the image now: never go back to Hugging Face at runtime.
+ENV HF_HUB_OFFLINE=1
+
 COPY *.py .
-RUN useradd --system --uid 10001 media && chown -R media /app
+RUN useradd --system --uid 10001 media && chown -R media /app /models
 USER media
 
 EXPOSE 8080
