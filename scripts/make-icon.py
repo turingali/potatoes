@@ -41,26 +41,54 @@ PALETTE = {
 BACKGROUND = (246, 245, 242)  # the app's background colour (colors.background)
 
 
-def sprite(palette=PALETTE) -> Image.Image:
+def sprite() -> Image.Image:
     h, w = len(BANANA), len(BANANA[0])
     assert all(len(r) == w for r in BANANA), "rows must be the same width"
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     for y, row in enumerate(BANANA):
         for x, ch in enumerate(row):
             if ch != ".":
-                img.putpixel((x, y), (*palette[ch], 255))
+                img.putpixel((x, y), (*PALETTE[ch], 255))
     return img
 
 
+def decorate(img, left, top, rows, colors):
+    for y, row in enumerate(rows):
+        for x, pixel in enumerate(row):
+            if pixel != ".":
+                img.putpixel((left + x, top + y), ImageColor.getcolor(colors[pixel], "RGBA"))
+
+
 def alternate(name: str) -> Image.Image:
-    if name == "Fresh":
-        return sprite({**PALETTE, "o": (38, 71, 33), "y": (151, 207, 48),
-                       "h": (234, 255, 130), "s": (81, 152, 46)})
-    if name == "Midnight":
-        img = sprite({**PALETTE, "o": (128, 72, 161), "y": (211, 161, 255),
-                      "h": (255, 223, 251), "s": (166, 108, 224)})
-        for x, y in [(5, 2), (4, 3), (5, 3), (6, 3), (5, 4), (9, 1), (1, 11), (15, 12)]:
-            img.putpixel((x, y), (255, 230, 130, 255))
+    if name in ("Fresh", "Midnight"):
+        img = sprite().resize((32, 28), Image.NEAREST)
+        if name == "Fresh":
+            decorate(img, 8, 2, [
+                ".........gggg",
+                "........glllg",
+                "gggg...gllggg",
+                "glllg..glggg.",
+                ".ggllggggg...",
+                "..ggggg......",
+                "......g......",
+                "......g......",
+            ], {"g": "#207448", "l": "#7ACD49"})
+            for x, y in [(3, 21), (21, 1), (29, 24)]:
+                decorate(img, x, y, [".w.", "wyw", ".w."], {"w": "#FFFFFF", "y": "#F19324"})
+        else:
+            decorate(img, 9, 1, [
+                "...www..",
+                "..ww....",
+                ".www....",
+                ".www....",
+                ".wwww..w",
+                "..wwwwww",
+                "...wwww.",
+            ], {"w": "#FFF4C2"})
+            for x, y in [(19, 4), (3, 21), (28, 23)]:
+                decorate(img, x, y, [".s.", "sss", ".s."], {"s": "#D7C6FF"})
+            for point in [(5, 3), (14, 10), (23, 1), (25, 26), (0, 17)]:
+                img.putpixel(point, (255, 255, 255, 255))
         return img
     if name != "Christmas":
         raise ValueError(name)
@@ -75,10 +103,7 @@ def alternate(name: str) -> Image.Image:
         "ww..wwwwww",
     ]
     colors = {"r": "#B31E31", "R": "#FA4443", "w": "#FFFCF1"}
-    for y, row in enumerate(hat):
-        for x, pixel in enumerate(row):
-            if pixel != ".":
-                img.putpixel((7 + x, y + 2), ImageColor.getcolor(colors[pixel], "RGBA"))
+    decorate(img, 7, 2, hat, colors)
     for point in [(2, 4), (5, 8), (6, 2), (1, 14), (16, 15)]:
         img.putpixel(point, (255, 255, 255, 255))
     return img
