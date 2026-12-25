@@ -22,7 +22,7 @@ export default function TabsLayout() {
             <TabButton icon="bookmark" label="Saved" />
           </TabTrigger>
           <TabTrigger name="supplements" href="/supplements" asChild>
-            <TabButton icon="pill" label="Supplements" />
+            <TabButton icon="pill" label="Supps" accessibilityLabel="Supplements" />
           </TabTrigger>
           <TabTrigger name="history" href="/history" asChild>
             <TabButton icon="calendar" label="History" />
