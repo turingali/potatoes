@@ -376,3 +376,29 @@ func TestRecipeImportDailyLimit(t *testing.T) {
 		t.Errorf("someone else: %d, want 202", s)
 	}
 }
+
+func TestRecipeImportSameReelAtOnce(t *testing.T) {
+	c, _, _, _, _ := recipeSetup(t)
+	importReel := func(name string) int {
+		s, _ := c.do("POST", "/recipes/import", map[string]any{"url": "https://www.instagram.com/reel/" + name + "/"})
+		return s
+	}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			if s := importReel("sameReel1"); s != 202 {
+				t.Errorf("same reel: %d, want 202", s)
+			}
+		})
+	}
+	wg.Wait()
+	// Only one of the ten was used.
+	for i := range 9 {
+		if s := importReel(fmt.Sprintf("another%d", i)); s != 202 {
+			t.Fatalf("import %d: %d, want 202", i+2, s)
+		}
+	}
+	if s := importReel("oneTooMany"); s != 429 {
+		t.Errorf("11th import: %d, want 429", s)
+	}
+}
