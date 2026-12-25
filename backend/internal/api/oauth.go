@@ -119,27 +119,33 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		http.Redirect(w, r, u.String(), http.StatusFound)
 	}
-	name := providerNames[provider]
-	fail := func(msg string) {
+	ticket, problem := s.completeFlow(ctx, p, flow, query)
+	if problem != "" {
 		if err := s.q.DeleteOAuthFlow(ctx, flow.ID); err != nil {
 			slog.Warn("oauth callback: delete flow", "err", err)
 		}
-		back("error", msg)
+		back("error", problem)
+		return
 	}
+	back("ticket", ticket)
+}
+
+// completeFlow turns the provider's answer into a ticket for the app. If that isn't possible,
+// problem says why, in words the app can show.
+func (s *Server) completeFlow(ctx context.Context, p OAuthProvider, flow dbgen.OauthFlow, query url.Values) (ticket, problem string) {
+	const somethingWrong = "Something went wrong. Try again."
+	provider, name := flow.Provider, providerNames[flow.Provider]
 
 	if e := query.Get("error"); e != "" {
 		if e == "access_denied" {
-			fail("cancelled")
-		} else {
-			slog.Info("oauth callback: provider error", "provider", provider, "error", e)
-			fail(name + " sign-in didn't complete. Try again.")
+			return "", "cancelled"
 		}
-		return
+		slog.Info("oauth callback: provider error", "provider", provider, "error", e)
+		return "", name + " sign-in didn't complete. Try again."
 	}
 	code := query.Get("code")
 	if code == "" {
-		fail(name + " sign-in didn't complete. Try again.")
-		return
+		return "", name + " sign-in didn't complete. Try again."
 	}
 
 	exchangeCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
@@ -149,8 +155,7 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		slog.Warn("oauth callback: exchange", "provider", provider, "err", err)
-		fail(fmt.Sprintf("Couldn't sign in with %s. Try again.", name))
-		return
+		return "", fmt.Sprintf("Couldn't sign in with %s. Try again.", name)
 	}
 
 	var linkTo *uuid.UUID
@@ -162,23 +167,20 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var se huma.StatusError
 		if errors.As(err, &se) && se.GetStatus() < 500 {
-			fail(se.Error())
-		} else {
-			slog.Error("oauth callback: resolve identity", "provider", provider, "err", err)
-			fail("Something went wrong. Try again.")
+			return "", se.Error()
 		}
-		return
+		slog.Error("oauth callback: resolve identity", "provider", provider, "err", err)
+		return "", somethingWrong
 	}
 
-	ticket := randomToken()
+	ticket = randomToken()
 	if err := s.q.CompleteOAuthFlow(ctx, dbgen.CompleteOAuthFlowParams{
 		ID: flow.ID, TicketHash: hashToken(ticket), ResultUserID: pgUUID(&user.ID),
 	}); err != nil {
 		slog.Error("oauth callback: complete flow", "err", err)
-		fail("Something went wrong. Try again.")
-		return
+		return "", somethingWrong
 	}
-	back("ticket", ticket)
+	return ticket, ""
 }
 
 func callbackPage(w http.ResponseWriter, status int, msg string) {

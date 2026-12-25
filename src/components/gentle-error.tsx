@@ -4,7 +4,8 @@ import { StyleSheet, View } from 'react-native';
 import { colors, spacing } from '@/constants/theme';
 
 import { AppText } from './app-text';
-import { PixelFrame, Sprite, type SpriteName } from './pixel';
+import { PixelFrame, Sprite } from './pixel';
+import type { SpriteName } from './pixel-sprites';
 
 type Props = {
   title: string;

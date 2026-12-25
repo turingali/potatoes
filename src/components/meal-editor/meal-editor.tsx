@@ -1,25 +1,22 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { format, isToday, isYesterday } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { describeError } from '@/api/client';
-import {
-  getGetMealQueryKey,
-  getGetSavedMealQueryKey,
-  getListSavedMealsQueryKey,
-  useCreateMeal,
-  useCreateSavedMeal,
-  useDeleteMeal,
-  useDeleteSavedMeal,
-  shareMeal,
-  useListSavedMeals,
-  useUpdateMeal,
-  useUpdateSavedMeal,
-} from '@/api/generated/endpoints';
-import type { ListSavedMealsOutputBody, Meal, SavedMeal } from '@/api/generated/model';
+import type { Meal, SavedMeal } from '@/api/generated/model';
+import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
+import { showAlert } from '@/components/dialog';
+import { Dropdown } from '@/components/dropdown';
+import { ErrorBanner } from '@/components/error-banner';
+import { FoodRow } from '@/components/food-row';
+import { Icon } from '@/components/icon';
+import { MacroLine } from '@/components/macro-line';
+import { MealPhotoField } from '@/components/meal-photo';
+import { SheetFrame } from '@/components/sheet-frame';
+import { SwitchRow } from '@/components/switch-row';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { track } from '@/lib/analytics';
 import {
   defaultMealName,
   firstInvalidItem,
@@ -33,24 +30,14 @@ import {
   type ItemFormValues,
   type MealFormValues,
 } from '@/lib/meal-form';
-import { track } from '@/lib/analytics';
 import { defaultEatenAt, formatNumber, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
-import { formTotals, parseNumber } from '@/lib/nutrition';
-import { startPhotoUpload } from '@/lib/photo-uploads';
-import { removeMealPhoto, type PhotoDraft } from '@/lib/photos';
-import { COOKS_KEY, MEALS_LIST_KEY, SAVED_MEALS_LIST_KEY, TAVERN_KEY } from '@/lib/query-client';
+import { formTotals } from '@/lib/nutrition';
+import type { PhotoDraft } from '@/lib/photos';
 import { useSession } from '@/lib/session';
 
-import { AppText } from './app-text';
-import { Button } from './button';
-import { Chip } from './chip';
-import { showAlert } from './dialog';
-import { Dropdown } from './dropdown';
-import { FoodRow } from './food-row';
-import { Icon } from './icon';
-import { MacroLine } from './macro-line';
-import { MealPhotoField } from './meal-photo';
-import { SheetFrame } from './sheet-frame';
+import { CompositionBar, swatchFor } from './composition-bar';
+import { SavedMealPicker } from './saved-meal-picker';
+import { useLoggedMealActions, useSavedMealActions, type SavedMealRef } from './use-meal-actions';
 
 export type MealEditorMode =
   /** Logging a meal for `day`, or editing `meal` if given. */
@@ -62,12 +49,11 @@ type Props = {
   mode: MealEditorMode;
   initial: MealFormValues;
   /** Set when the form was pre-filled from a saved meal. */
-  fromSaved?: { id: string; name: string };
+  fromSaved?: SavedMealRef;
 };
 
 export function MealEditor({ mode, initial, fromSaved }: Props) {
   const router = useRouter();
-  const queryClient = useQueryClient();
 
   const isLog = mode.kind === 'log';
   const editing = isLog ? mode.meal : mode.saved;
@@ -87,13 +73,12 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   // Only "Add another food" focuses a field; opening the sheet leaves the keyboard closed.
   const [justAddedKey, setJustAddedKey] = useState<string | null>(null);
   // The saved meal this log started from, if any.
-  const [pickedSaved, setPickedSaved] = useState<{ id: string; name: string } | undefined>(fromSaved);
+  const [pickedSaved, setPickedSaved] = useState<SavedMealRef | undefined>(fromSaved);
   const [addToSaved, setAddToSaved] = useState(false);
   // Off by default: edits while logging from a saved meal only change this entry unless asked.
   const [alsoUpdateSaved, setAlsoUpdateSaved] = useState(false);
   const savedPhoto = isLog ? mode.meal?.photo : undefined;
   const [photo, setPhoto] = useState<PhotoDraft>(savedPhoto ? { kind: 'saved', photo: savedPhoto } : null);
-  const [photoSaving, setPhotoSaving] = useState(false);
   const { state: session } = useSession();
   const cookName = session.status === 'signedIn' ? session.user.username : null;
   const wasPinned = isLog && !!mode.meal?.sharedAt;
@@ -110,22 +95,12 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
     setPinned(on);
   };
 
-  const createMeal = useCreateMeal();
-  const updateMeal = useUpdateMeal();
-  const deleteMeal = useDeleteMeal();
-  const createSaved = useCreateSavedMeal();
-  const updateSaved = useUpdateSavedMeal();
-  const deleteSaved = useDeleteSavedMeal();
-
-  const saving =
-    createMeal.isPending ||
-    updateMeal.isPending ||
-    createSaved.isPending ||
-    updateSaved.isPending ||
-    photoSaving;
-  const deleting = deleteMeal.isPending || deleteSaved.isPending;
-  const saveError = createMeal.error ?? updateMeal.error ?? updateSaved.error ?? (!isLog ? createSaved.error : null);
-  const deleteError = deleteMeal.error ?? deleteSaved.error;
+  const loggedMeal = useLoggedMealActions(isLog ? mode.meal : undefined);
+  const savedMeal = useSavedMealActions();
+  const saving = loggedMeal.saving || savedMeal.saving;
+  const deleting = loggedMeal.deleting || savedMeal.deleting;
+  const saveError = loggedMeal.saveError ?? savedMeal.updateError ?? savedMeal.createError;
+  const deleteError = loggedMeal.deleteError ?? savedMeal.deleteError;
 
   const { data: parsed, errors } = validateMealForm(values, { requireName: !isLog });
   const visible = (key: string) => (touched[key] || submitted ? errors[key] : undefined);
@@ -172,14 +147,6 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
 
   // ---- Save / delete ----
 
-  /** Put an updated saved meal into the cache right away, so the Saved tab never shows the old name. */
-  const showSavedMealNow = (updated: SavedMeal) => {
-    queryClient.setQueryData(getGetSavedMealQueryKey(updated.id), updated);
-    queryClient.setQueryData<ListSavedMealsOutputBody>(getListSavedMealsQueryKey(), (old) =>
-      old ? { ...old, savedMeals: old.savedMeals.map((m) => (m.id === updated.id ? updated : m)) } : old,
-    );
-  };
-
   const save = async () => {
     setSubmitted(true);
     if (!parsed) {
@@ -190,87 +157,12 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
 
     try {
       if (mode.kind === 'log') {
-        const eatenAt = mode.meal
-          ? mode.meal.eatenAt
-          : defaultEatenAt(mode.day, parsed.mealType).toISOString();
-        const data = { ...parsed, eatenAt, note: mode.meal?.note ?? null };
-        let saved = mode.meal
-          ? await updateMeal.mutateAsync({ id: mode.meal.id, data })
-          : await createMeal.mutateAsync({ data });
-
-        // A new photo uploads after the sheet closes; Today shows it right away from the phone.
-        if (photo?.kind === 'picked') {
-          startPhotoUpload(saved.id, saved.name, photo.picked);
-        } else if (!photo && savedPhoto) {
-          // Removing is quick (no file to send); the meal is saved either way.
-          setPhotoSaving(true);
-          try {
-            saved = await removeMealPhoto(saved.id);
-          } catch (e) {
-            showAlert('Meal saved', `The photo couldn’t be removed: ${describeError(e)} Open the meal to try again.`);
-          } finally {
-            setPhotoSaving(false);
-          }
-        }
-        if (!mode.meal) {
-          track('meal_logged', {
-            meal_type: parsed.mealType,
-            items: parsed.items.length,
-            has_photo: photo?.kind === 'picked',
-            pinned,
-            from_saved: !!pickedSaved,
-          });
-        }
-        if (pinned !== wasPinned || (pinned && !mode.meal)) {
-          try {
-            saved = await shareMeal(saved.id, { shared: pinned });
-            if (pinned !== wasPinned) track('meal_pinned', { pinned });
-          } catch (e) {
-            showAlert('Meal saved', `It couldn’t be ${pinned ? 'pinned to' : 'taken off'} the Tavern: ${describeError(e)}`);
-          }
-        }
-        queryClient.setQueryData(getGetMealQueryKey(saved.id), saved);
-        queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });
-        if (pinned || wasPinned) {
-          queryClient.invalidateQueries({ queryKey: TAVERN_KEY });
-          queryClient.invalidateQueries({ queryKey: COOKS_KEY });
-        }
-
-        if (pickedSaved && alsoUpdateSaved) {
-          try {
-            const updated = await updateSaved.mutateAsync({
-              id: pickedSaved.id,
-              data: { name: parsed.name, items: parsed.items },
-            });
-            showSavedMealNow(updated);
-            queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
-          } catch (e) {
-            showAlert(
-              'Meal logged',
-              `“${pickedSaved.name}” couldn’t be updated: ${describeError(e)} You can edit it from the Saved tab.`,
-            );
-          }
-        } else if (addToSaved) {
-          try {
-            await createSaved.mutateAsync({ data: { name: parsed.name, items: parsed.items } });
-            queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
-          } catch (e) {
-            showAlert(
-              'Meal logged',
-              `It couldn’t be added to your saved meals: ${describeError(e)} You can add it from the Saved tab.`,
-            );
-          }
-        }
+        await loggedMeal.save(mode.day, parsed, { photo, pinned, pickedSaved, alsoUpdateSaved, addToSaved });
+      } else if (mode.saved) {
+        await savedMeal.update(mode.saved.id, parsed);
       } else {
-        const data = { name: parsed.name, items: parsed.items };
-        if (mode.saved) {
-          const updated = await updateSaved.mutateAsync({ id: mode.saved.id, data });
-          showSavedMealNow(updated);
-        } else {
-          await createSaved.mutateAsync({ data });
-          track('saved_meal_created', { items: data.items.length });
-        }
-        queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
+        await savedMeal.create(parsed);
+        track('saved_meal_created', { items: parsed.items.length });
       }
       router.back();
     } catch {
@@ -293,20 +185,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
           style: 'destructive',
           onPress: async () => {
             try {
-              if (isSaved) {
-                await deleteSaved.mutateAsync({ id: editing.id });
-                queryClient.removeQueries({ queryKey: getGetSavedMealQueryKey(editing.id) });
-                queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
-              } else {
-                await deleteMeal.mutateAsync({ id: editing.id });
-                track('meal_deleted');
-                queryClient.removeQueries({ queryKey: getGetMealQueryKey(editing.id) });
-                queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });
-                if (wasPinned) {
-                  queryClient.invalidateQueries({ queryKey: TAVERN_KEY });
-                  queryClient.invalidateQueries({ queryKey: COOKS_KEY });
-                }
-              }
+              await (isSaved ? savedMeal : loggedMeal).remove(editing.id);
               router.back();
             } catch {
               // Shown in the footer.
@@ -364,14 +243,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const footer = (
     <>
       {saveError || deleteError ? (
-        <View style={styles.errorBanner} accessibilityLiveRegion="polite">
-          <AppText variant="label" color="danger">
-            {deleteError ? 'Couldn’t delete' : 'Couldn’t save'}
-          </AppText>
-          <AppText variant="caption" color="danger">
-            {describeError(saveError ?? deleteError)}
-          </AppText>
-        </View>
+        <ErrorBanner title={deleteError ? 'Couldn’t delete' : 'Couldn’t save'} error={saveError ?? deleteError} />
       ) : null}
       <View style={styles.footerRow}>
         <View
@@ -460,62 +332,35 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
       </View>
 
       {isLog ? (
-        <View style={styles.switchRow}>
-          <View style={styles.flex}>
-            <AppText variant="label">Pin to the Tavern</AppText>
-            <AppText variant="caption" color="textSecondary">
-              {pinned
-                ? `Everyone in the Tavern sees this dish${cookName ? ` from @${cookName}` : ''}, with its photo.`
-                : 'Off: only you can see this meal.'}
-            </AppText>
-          </View>
-          <Switch
-            value={pinned}
-            onValueChange={togglePin}
-            accessibilityLabel="Pin to the Tavern"
-            trackColor={{ true: colors.accent, false: colors.border }}
-            thumbColor={colors.surface}
-            ios_backgroundColor={colors.border}
-          />
-        </View>
+        <SwitchRow
+          label="Pin to the Tavern"
+          description={
+            pinned
+              ? `Everyone in the Tavern sees this dish${cookName ? ` from @${cookName}` : ''}, with its photo.`
+              : 'Off: only you can see this meal.'
+          }
+          value={pinned}
+          onChange={togglePin}
+        />
       ) : null}
 
       {isLog && pickedSaved ? (
-        <View style={styles.switchRow}>
-          <View style={styles.flex}>
-            <AppText variant="label">Also update “{pickedSaved.name}”</AppText>
-            <AppText variant="caption" color="textSecondary">
-              Save this name and these foods to the saved meal too
-            </AppText>
-          </View>
-          <Switch
-            value={alsoUpdateSaved}
-            onValueChange={setAlsoUpdateSaved}
-            accessibilityLabel={`Also update the saved meal ${pickedSaved.name}`}
-            trackColor={{ true: colors.accent, false: colors.border }}
-            thumbColor={colors.surface}
-            ios_backgroundColor={colors.border}
-          />
-        </View>
+        <SwitchRow
+          label={`Also update “${pickedSaved.name}”`}
+          description="Save this name and these foods to the saved meal too"
+          value={alsoUpdateSaved}
+          onChange={setAlsoUpdateSaved}
+          accessibilityLabel={`Also update the saved meal ${pickedSaved.name}`}
+        />
       ) : null}
 
       {isLog && !pickedSaved ? (
-        <View style={styles.switchRow}>
-          <View style={styles.flex}>
-            <AppText variant="label">Add to saved meals</AppText>
-            <AppText variant="caption" color="textSecondary">
-              Log it again in one tap next time
-            </AppText>
-          </View>
-          <Switch
-            value={addToSaved}
-            onValueChange={setAddToSaved}
-            accessibilityLabel="Add to saved meals"
-            trackColor={{ true: colors.accent, false: colors.border }}
-            thumbColor={colors.surface}
-            ios_backgroundColor={colors.border}
-          />
-        </View>
+        <SwitchRow
+          label="Add to saved meals"
+          description="Log it again in one tap next time"
+          value={addToSaved}
+          onChange={setAddToSaved}
+        />
       ) : null}
 
       {editing ? (
@@ -545,79 +390,6 @@ function whenText(mode: Extract<MealEditorMode, { kind: 'log' }>, mealType: Meal
   const at = mode.meal ? new Date(mode.meal.eatenAt) : defaultEatenAt(mode.day, mealType);
   const day = isToday(at) ? 'Today' : isYesterday(at) ? 'Yesterday' : format(at, 'EEE d MMM');
   return `${day} · ${format(at, 'h:mm a')}`;
-}
-
-/** Each food's colour in the "Made of" bar — wood and harvest shades. */
-const SWATCHES = ['#5A3A1D', '#E3A932', '#A65A33', '#D9BC8C', '#8A6A45', '#E08A5A'];
-const swatchFor = (index: number) => SWATCHES[index % SWATCHES.length];
-
-/**
- * How the meal's calories split across its foods, e.g. Oats 52% · Milk 30% · Whey 18%.
- * Shown once two or more foods have calories.
- */
-function CompositionBar({ items }: { items: ItemFormValues[] }) {
-  const kcal = items.map((it) => Math.max(parseNumber(it.kcal) ?? 0, 0));
-  const total = kcal.reduce((a, b) => a + b, 0);
-  if (total === 0 || kcal.filter((k) => k > 0).length < 2) return null;
-
-  const parts = items
-    .map((it, i) => ({ name: it.name.trim() || 'Unnamed', kcal: kcal[i], color: swatchFor(i) }))
-    .filter((p) => p.kcal > 0);
-
-  return (
-    <View
-      style={styles.composition}
-      accessible
-      accessibilityLabel={`Calories by food: ${parts.map((p) => `${p.name} ${Math.round((p.kcal / total) * 100)} percent`).join(', ')}`}>
-      <View style={styles.compositionBar}>
-        {parts.map((p) => (
-          <View key={p.name + p.color} style={{ flex: p.kcal, backgroundColor: p.color }} />
-        ))}
-      </View>
-      <View style={styles.legend}>
-        {parts.map((p) => (
-          <View key={p.name + p.color} style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: p.color }]} />
-            <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-              {p.name}
-            </AppText>
-            <AppText variant="caption" tabular>
-              {Math.round((p.kcal / total) * 100)}%
-            </AppText>
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-/** Saved meals as quick-fill chips. Hidden when there are none. */
-function SavedMealPicker({ onPick }: { onPick: (saved: SavedMeal) => void }) {
-  const query = useListSavedMeals();
-  const saved = query.data?.savedMeals ?? [];
-  if (saved.length === 0) return null;
-
-  return (
-    <View style={styles.section}>
-      <AppText variant="label" color="textSecondary">
-        From saved meals
-      </AppText>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.chipsRow}>
-        {saved.map((s) => (
-          <Chip
-            key={s.id}
-            label={s.name}
-            accessibilityLabel={`Use saved meal ${s.name}, ${s.items.length} ${s.items.length === 1 ? 'food' : 'foods'}`}
-            onPress={() => onPick(s)}
-          />
-        ))}
-      </ScrollView>
-    </View>
-  );
 }
 
 const styles = StyleSheet.create({
@@ -652,10 +424,6 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     justifyContent: 'space-between',
   },
-  chipsRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -678,38 +446,6 @@ const styles = StyleSheet.create({
   addCardPressed: {
     backgroundColor: colors.accentSoft,
   },
-  composition: {
-    gap: spacing.sm,
-  },
-  compositionBar: {
-    flexDirection: 'row',
-    height: 10,
-    gap: 2,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-  },
-  legend: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: spacing.md,
-    rowGap: spacing.xs,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  legendSwatch: {
-    width: 10,
-    height: 10,
-    borderRadius: 2,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: 44,
-  },
   deleteRow: {
     alignItems: 'flex-start',
   },
@@ -717,11 +453,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
-  },
-  errorBanner: {
-    gap: spacing.xs,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.dangerSoft,
   },
 });

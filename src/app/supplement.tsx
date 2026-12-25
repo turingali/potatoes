@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { describeError } from '@/api/client';
 import { useGetSupplement, useGetSupplementCatalog } from '@/api/generated/endpoints';
 import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
-import { SupplementEditor } from '@/components/supplement-editor';
+import { SupplementEditor } from '@/components/supplement-editor/supplement-editor';
 import { emptySupplementForm, supplementToForm } from '@/lib/supplements';
 
 /**
