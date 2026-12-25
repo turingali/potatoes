@@ -4,6 +4,7 @@ import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
 import { DialogHost } from '@/components/dialog';
 import { colors, FONT_FILES, fonts, radius } from '@/constants/theme';
@@ -26,6 +27,13 @@ const sheetOptions = {
   sheetCornerRadius: radius.xl,
   contentStyle: { backgroundColor: colors.background },
 } as const;
+
+// Android lays a sheet out at its tallest height, so a second, taller stop would push the
+// footer buttons off screen until the sheet is dragged up.
+const importSheetOptions = {
+  ...sheetOptions,
+  sheetAllowedDetents: Platform.OS === 'android' ? [0.62] : [0.62, 1],
+};
 
 const navTheme = {
   ...DefaultTheme,
@@ -84,7 +92,7 @@ function RootNavigator() {
         <Stack.Screen name="account" options={sheetOptions} />
         <Stack.Screen name="cook-name" options={sheetOptions} />
         <Stack.Screen name="cook/[username]" options={{ headerBackTitle: 'Back' }} />
-        <Stack.Screen name="import-recipe" options={sheetOptions} />
+        <Stack.Screen name="import-recipe" options={importSheetOptions} />
         <Stack.Screen name="recipe-edit" options={sheetOptions} />
         <Stack.Screen name="recipe/[id]" options={{ headerBackTitle: 'Back' }} />
       </Stack.Protected>

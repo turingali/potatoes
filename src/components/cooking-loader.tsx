@@ -1,110 +1,67 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 
 import { AppText } from './app-text';
+import { Button } from './button';
 import { CookingScene } from './cooking-scene';
-import { PixelFrame, PixelText, SegmentBar } from './pixel';
+import { PixelText } from './pixel';
+import { SheetFrame } from './sheet-frame';
 
-/** What usually happens when, for a typical one-minute reel. Labels only; the server doesn't report steps. */
-const STEPS = [
-  { after: 0, label: 'Fetching the reel' },
-  { after: 8, label: 'Listening to the cook' },
-  { after: 30, label: 'Picking the best shots' },
-  { after: 45, label: 'Writing your recipe card' },
-] as const;
-
-const TIPS = [
-  'You can close this. The recipe keeps cooking and lands in Saved.',
-  'Save a recipe as a meal, then log it from Saved in one tap.',
-  'Change the servings on a recipe and every ingredient scales.',
-  'If Instagram won’t hand over a reel, upload the video instead.',
-  'Amounts are estimates from the video. Tweak them in Edit.',
+const MESSAGES = [
+  'Picking out the ingredients…',
+  'Measuring a pinch of this and that…',
+  'Putting the steps in order…',
+  'Working out the nutrition…',
+  'Letting it simmer…',
 ];
 
-/**
- * Loading screen for a recipe import, in the style of a game's loading screen: ingredients
- * tumbling into a pot over a fire, a segmented bar, the current step and a rotating tip. The bar
- * is an estimate (it eases toward full over about a minute and never claims to be done). Under
- * Reduce Motion the scene holds still, with the same text.
- */
-export function CookingLoader() {
-  const [seconds, setSeconds] = useState(0);
+export function CookingLoader({ starting }: { starting?: string }) {
+  const router = useRouter();
+  const [index, setIndex] = useState(0);
 
   useEffect(() => {
-    const id = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  const step = [...STEPS].reverse().find((s) => seconds >= s.after) ?? STEPS[0];
-  const tip = TIPS[Math.floor(seconds / 7) % TIPS.length];
-  // 1 − e^(−t/40): ~53% at 30s, ~78% at 60s, then crawls; capped so it never looks finished.
-  const progress = Math.min(0.95, 1 - Math.exp(-seconds / 40));
+    if (starting) return;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % MESSAGES.length), 6000);
+    return () => clearInterval(timer);
+  }, [starting]);
 
   return (
-    <PixelFrame contentStyle={styles.panel}>
-      <View
-        accessible
-        accessibilityRole="progressbar"
-        accessibilityLabel={`Cooking up your recipe: ${step.label}. This usually takes about a minute.`}
-        style={styles.scene}>
+    <SheetFrame
+      title="Import a recipe"
+      footer={!starting && <Button label="Keep cooking in background" onPress={() => router.back()} />}>
+      <View style={styles.scene} accessible accessibilityRole="progressbar" accessibilityLabel="Cooking your recipe">
         <CookingScene />
       </View>
-
-      <PixelText size={16} bold style={styles.center} accessibilityRole="header">
-        COOKING…
-      </PixelText>
-
-      <View style={styles.bar}>
-        <SegmentBar value={progress} max={1} segments={16} color={colors.gold} height={12} />
-        <AppText variant="label" color="textSecondary" style={styles.center} accessibilityLiveRegion="polite">
-          {step.label}…
-        </AppText>
-      </View>
-
-      <View style={styles.tip}>
-        <PixelText size={8} color="wood" bold>
-          TIP
+      <View style={styles.copy}>
+        <PixelText size={16} bold style={styles.center} accessibilityRole="header">
+          COOKING…
         </PixelText>
-        <AppText variant="caption" color="textSecondary" style={styles.flex}>
-          {tip}
+        <AppText variant="label" style={styles.center} accessibilityLiveRegion="polite">
+          {starting ? `${starting}…` : MESSAGES[index]}
+        </AppText>
+        <AppText variant="body" color="textSecondary" style={styles.center}>
+          {starting ? 'This usually takes about a minute.' : 'You can close this sheet. Your recipe will be in Saved → Recipes.'}
         </AppText>
       </View>
-    </PixelFrame>
+    </SheetFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  center: {
-    textAlign: 'center',
-  },
-  panel: {
-    alignItems: 'stretch',
-    gap: spacing.lg,
-    padding: spacing.xl,
-    backgroundColor: colors.surface,
-    borderColor: colors.woodDark,
-  },
   scene: {
-    // Out to the panel's edges, past its padding.
-    marginHorizontal: -spacing.xl,
+    marginHorizontal: -spacing.lg,
     alignItems: 'center',
     overflow: 'hidden',
   },
-  bar: {
-    gap: spacing.sm,
+  copy: {
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
   },
-  tip: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    alignItems: 'baseline',
-    paddingTop: spacing.md,
-    borderTopWidth: 2,
-    borderTopColor: colors.surfaceMuted,
-    borderStyle: 'dashed',
+  center: {
+    textAlign: 'center',
   },
 });
