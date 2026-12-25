@@ -1,165 +1,21 @@
-import { format as formatDate, isToday, startOfDay } from 'date-fns';
+import { format as formatDate, isToday } from 'date-fns';
 import { Image as CachedImage } from 'expo-image';
-import * as Sharing from 'expo-sharing';
-import { useEffect, useRef, useState, type ComponentRef, type Ref } from 'react';
-import {
-  Image,
-  Modal,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
-import { captureRef } from 'react-native-view-shot';
+import { useEffect, useState, type ComponentRef, type Ref } from 'react';
+import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { describeError } from '@/api/client';
-import { useListMeals, useListSupplementIntakes } from '@/api/generated/endpoints';
 import type { Meal, SupplementIntake, TavernPost } from '@/api/generated/model';
+import { AppText } from '@/components/app-text';
+import { toneFor } from '@/components/cook-badge';
+import { MacroLine } from '@/components/macro-line';
+import { PixelText, Sprite } from '@/components/pixel';
+import { QualityStar } from '@/components/quality-star';
+import { Skeleton } from '@/components/skeleton';
+import { SummaryCard } from '@/components/summary-card';
 import { colors, radius, spacing } from '@/constants/theme';
-import { track } from '@/lib/analytics';
-import { dayRange, formatNumber, MEAL_TYPE_LABELS, type MealType } from '@/lib/meals';
+import { formatNumber, MEAL_TYPE_LABELS, type MealType } from '@/lib/meals';
 import { qualityStar } from '@/lib/tavern';
 
-import { AppText } from './app-text';
-import { Button } from './button';
-import { Chip } from './chip';
-import { toneFor } from './cook-badge';
-import { showAlert } from './dialog';
-import { MacroLine } from './macro-line';
-import { PixelText, Sprite } from './pixel';
-import { QualityStar } from './quality-star';
-import { Skeleton } from './skeleton';
-import { SummaryCard } from './summary-card';
-
-/**
- * Both pictures are laid out at a fixed 360-point width (so text is the same size on every
- * phone) and exported at 1080 px wide. The on-screen preview is just scaled down.
- */
-const BASE_WIDTH = 360;
-const EXPORT_WIDTH = 1080;
-
-type Format = 'post' | 'story';
-
-const FORMATS: Record<Format, { label: string; ratio: number; description: string }> = {
-  // 1080 × 1350: Instagram feed, WhatsApp, X.
-  post: { label: 'Post', ratio: 5 / 4, description: 'Square-ish picture for feeds and chats' },
-  // 1080 × 1920: Instagram and WhatsApp stories.
-  story: { label: 'Story', ratio: 16 / 9, description: 'Tall picture for stories' },
-};
-
-type Props = {
-  post: TavernPost;
-  visible: boolean;
-  onClose: () => void;
-};
-
-/**
- * Preview of a dish as a shareable picture, with a Share button that opens the phone's share
- * sheet (Instagram, WhatsApp, …). Like an activity card: photo, dish, numbers, cook and app name.
- */
-export function ShareCardSheet({ post, visible, onClose }: Props) {
-  const window = useWindowDimensions();
-  const cardRef = useRef<ComponentRef<typeof View>>(null);
-  const [sharing, setSharing] = useState(false);
-  const [format, setFormat] = useState<Format>('post');
-  const { ratio } = FORMATS[format];
-  // The sheet keeps the post width so it doesn't jump when switching; the story preview is narrower.
-  const fit = (r: number) => Math.min(window.width - spacing.xl * 2, (window.height * 0.58) / r, 400);
-  const sheetWidth = fit(FORMATS.post.ratio);
-  const previewWidth = fit(ratio);
-  const scale = previewWidth / BASE_WIDTH;
-
-  // The story shows the whole day's progress (the Today card) for the day this dish was eaten.
-  // Only your own dishes can be shared, so these are your meals; usually already cached from Today.
-  const range = dayRange(startOfDay(new Date(post.eatenAt)));
-  // Loaded as soon as the sheet opens, so switching to Story is instant.
-  const wantDay = visible;
-  const dayMeals = useListMeals(range, { query: { enabled: wantDay } });
-  const dayIntakes = useListSupplementIntakes(range, { query: { enabled: wantDay } });
-  const day =
-    dayMeals.data && dayIntakes.data ? { meals: dayMeals.data.meals, intakes: dayIntakes.data.intakes } : null;
-  const dayFailed = dayMeals.isError || dayIntakes.isError;
-
-  const share = async () => {
-    setSharing(true);
-    try {
-      if (!(await Sharing.isAvailableAsync())) {
-        showAlert('Sharing isn’t available', 'This phone doesn’t offer a share sheet for images.');
-        return;
-      }
-      const uri = await captureRef(cardRef, {
-        format: 'png',
-        quality: 1,
-        result: 'tmpfile',
-        width: EXPORT_WIDTH,
-        height: Math.round(EXPORT_WIDTH * ratio),
-      });
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: `Share ${post.name}` });
-      track('card_shared', { has_photo: !!post.photo, format });
-    } catch (e) {
-      showAlert('Couldn’t make the picture', describeError(e));
-    } finally {
-      setSharing(false);
-    }
-  };
-
-  const fullHeight = BASE_WIDTH * ratio;
-  return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
-        <View style={[styles.sheet, { width: sheetWidth + spacing.lg * 2 }]}>
-          <View style={styles.formats} accessibilityRole="radiogroup" accessibilityLabel="Picture shape">
-            {(Object.keys(FORMATS) as Format[]).map((f) => (
-              <Chip
-                key={f}
-                label={FORMATS[f].label}
-                selected={format === f}
-                onPress={() => setFormat(f)}
-                accessibilityLabel={`${FORMATS[f].label}: ${FORMATS[f].description}`}
-              />
-            ))}
-          </View>
-          <View style={styles.preview}>
-            <View style={[styles.previewBox, { width: previewWidth, height: previewWidth * ratio }]}>
-              <View
-                style={{
-                  position: 'absolute',
-                  width: BASE_WIDTH,
-                  height: fullHeight,
-                  left: (previewWidth - BASE_WIDTH) / 2,
-                  top: (previewWidth * ratio - fullHeight) / 2,
-                  transform: [{ scale }],
-                }}>
-                {format === 'post' ? (
-                  <PostCard ref={cardRef} post={post} />
-                ) : (
-                  <StoryCard ref={cardRef} post={post} day={day} dayFailed={dayFailed} />
-                )}
-              </View>
-            </View>
-          </View>
-          <View style={styles.actions}>
-            <View style={styles.flex}>
-              <Button label="Close" variant="secondary" onPress={onClose} disabled={sharing} />
-            </View>
-            <View style={styles.flex}>
-              <Button
-                label="Share"
-                icon="share"
-                onPress={share}
-                loading={sharing}
-                disabled={format === 'story' && !day && !dayFailed}
-              />
-            </View>
-          </View>
-        </View>
-      </View>
-    </Modal>
-  );
-}
+import { BASE_WIDTH, FORMATS } from './formats';
 
 type CardProps = { post: TavernPost; ref: Ref<ComponentRef<typeof View>> };
 
@@ -244,7 +100,7 @@ function madeOfText(post: TavernPost) {
 }
 
 /** 4:5: photo on top, dish and numbers below. */
-function PostCard({ post, ref }: CardProps) {
+export function PostCard({ post, ref }: CardProps) {
   const kcal = post.totals.kcal > 0 ? `${formatNumber(post.totals.kcal)} kcal` : null;
   const star = qualityStar(post.totals);
   return (
@@ -286,7 +142,7 @@ function PostCard({ post, ref }: CardProps) {
  * 9:16: the dish on top and, below it, the day's progress against your goals (the same card
  * as on Today). Content stays clear of Instagram's profile bar (top) and reply box (bottom).
  */
-function StoryCard({
+export function StoryCard({
   post,
   day,
   dayFailed,
@@ -337,34 +193,6 @@ function StoryCard({
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(29,28,26,0.6)',
-  },
-  sheet: {
-    padding: spacing.lg,
-    gap: spacing.lg,
-    borderRadius: radius.xl,
-    backgroundColor: colors.surface,
-  },
-  formats: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
-  preview: {
-    alignItems: 'center',
-  },
-  previewBox: {
-    overflow: 'hidden',
-    borderRadius: radius.md,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
   card: {
     width: BASE_WIDTH,
     backgroundColor: colors.background,

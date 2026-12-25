@@ -16,7 +16,7 @@ import { photoSource } from './meal-photo';
 import { PhotoPeek } from './photo-peek';
 import { Sprite } from './pixel';
 import { QualityStar } from './quality-star';
-import { ShareCardSheet } from './share-card';
+import { ShareCardSheet } from './share-card/share-card-sheet';
 
 // Notes pinned to the board, each at a slightly different angle.
 const TILTS = ['-0.6deg', '0.4deg', '-0.2deg', '0.7deg'];

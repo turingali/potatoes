@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
 	"strings"
 	"sync"
 	"time"
@@ -153,15 +152,11 @@ func (s *Server) ProcessNextRecipe(ctx context.Context) (bool, error) {
 
 // runImportJob runs one job. A non-empty failure is final (no retry); an error is retried.
 func (s *Server) runImportJob(ctx context.Context, job dbgen.Recipe) (failure string, err error) {
-	var src MediaSource
-	switch {
-	case job.UploadKey != nil:
-		if src.VideoURL, err = s.photos.SignedURL(ctx, *job.UploadKey, 30*time.Minute); err != nil {
-			return "", err
-		}
-	case job.SourceUrl != nil:
-		src.ReelURL = *job.SourceUrl
-	default:
+	src, ok, err := s.importSource(ctx, job)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
 		return "error", nil
 	}
 
@@ -196,38 +191,7 @@ func (s *Server) runImportJob(ctx context.Context, job dbgen.Recipe) (failure st
 		return "", err
 	}
 
-	var oldKeys []string
-	err = s.inTx(ctx, func(q *dbgen.Queries) error {
-		if err := q.DeleteRecipeIngredients(ctx, job.ID); err != nil {
-			return err
-		}
-		var err error
-		if oldKeys, err = q.DeleteRecipeImages(ctx, job.ID); err != nil {
-			return err
-		}
-		if _, err := q.InsertRecipeIngredients(ctx, ingredientRows(job.ID, clean.Ingredients)); err != nil {
-			return err
-		}
-		imgs := make([]dbgen.InsertRecipeImagesParams, len(keys))
-		for i, k := range keys {
-			imgs[i] = dbgen.InsertRecipeImagesParams{
-				RecipeID: job.ID, Position: int32(i), StorageKey: k,
-				Width: int32(frames[i].Width), Height: int32(frames[i].Height),
-			}
-		}
-		if _, err := q.InsertRecipeImages(ctx, imgs); err != nil {
-			return err
-		}
-		cover := clean.CoverFrame
-		if cover < 0 || cover >= len(keys) {
-			cover = len(keys) - 1 // the last still usually shows the finished dish
-		}
-		return q.FinishRecipeJob(ctx, dbgen.FinishRecipeJobParams{
-			ID: job.ID, Title: clean.Title, Servings: clean.Servings, Steps: clean.Steps,
-			Caption: clip(media.Caption), Transcript: clip(media.Transcript),
-			SourceAuthor: nonEmpty(media.Author), CoverPosition: int32(cover),
-		})
-	})
+	oldKeys, err := s.saveImport(ctx, job.ID, media, clean, frames, keys)
 	if err != nil {
 		s.deletePhotoFiles(keys)
 		return "", err
@@ -237,6 +201,56 @@ func (s *Server) runImportJob(ctx context.Context, job dbgen.Recipe) (failure st
 	}
 	s.deletePhotoFiles(oldKeys)
 	return "", nil
+}
+
+// importSource is what to download for a job: the uploaded video, or the reel link. False if it has neither.
+func (s *Server) importSource(ctx context.Context, job dbgen.Recipe) (MediaSource, bool, error) {
+	switch {
+	case job.UploadKey != nil:
+		link, err := s.photos.SignedURL(ctx, *job.UploadKey, 30*time.Minute)
+		return MediaSource{VideoURL: link}, true, err
+	case job.SourceUrl != nil:
+		return MediaSource{ReelURL: *job.SourceUrl}, true, nil
+	default:
+		return MediaSource{}, false, nil
+	}
+}
+
+// saveImport writes the finished recipe in one transaction, replacing anything from an earlier
+// attempt. It returns the storage keys of the replaced images, which can now be deleted.
+func (s *Server) saveImport(ctx context.Context, recipeID uuid.UUID, media *ReelMedia, draft *RecipeDraft, frames []Frame, keys []string) (oldKeys []string, err error) {
+	err = s.inTx(ctx, func(q *dbgen.Queries) error {
+		if err := q.DeleteRecipeIngredients(ctx, recipeID); err != nil {
+			return err
+		}
+		var err error
+		if oldKeys, err = q.DeleteRecipeImages(ctx, recipeID); err != nil {
+			return err
+		}
+		if _, err := q.InsertRecipeIngredients(ctx, ingredientRows(recipeID, draft.Ingredients)); err != nil {
+			return err
+		}
+		imgs := make([]dbgen.InsertRecipeImagesParams, len(keys))
+		for i, k := range keys {
+			imgs[i] = dbgen.InsertRecipeImagesParams{
+				RecipeID: recipeID, Position: int32(i), StorageKey: k,
+				Width: int32(frames[i].Width), Height: int32(frames[i].Height),
+			}
+		}
+		if _, err := q.InsertRecipeImages(ctx, imgs); err != nil {
+			return err
+		}
+		cover := draft.CoverFrame
+		if cover < 0 || cover >= len(keys) {
+			cover = len(keys) - 1 // the last still usually shows the finished dish
+		}
+		return q.FinishRecipeJob(ctx, dbgen.FinishRecipeJobParams{
+			ID: recipeID, Title: draft.Title, Servings: draft.Servings, Steps: draft.Steps,
+			Caption: clip(media.Caption), Transcript: clip(media.Transcript),
+			SourceAuthor: nonEmpty(media.Author), CoverPosition: int32(cover),
+		})
+	})
+	return oldKeys, err
 }
 
 // storeFrames uploads the stills in parallel. On any failure, the ones already stored are removed.
@@ -257,81 +271,6 @@ func (s *Server) storeFrames(ctx context.Context, recipeID uuid.UUID, frames []F
 }
 
 var itemUnits = map[string]bool{"g": true, "ml": true, "cup": true, "tbsp": true, "tsp": true, "scoop": true, "piece": true, "serving": true}
-
-// cleanDraft never trusts the model's output: it keeps only valid ingredients and steps and
-// clamps every number to what the API accepts. Nil means there's no usable recipe.
-func cleanDraft(d *RecipeDraft, frames int) *RecipeDraft {
-	if d == nil || !d.IsRecipe {
-		return nil
-	}
-	out := &RecipeDraft{IsRecipe: true, CoverFrame: d.CoverFrame}
-	if frames == 0 {
-		out.CoverFrame = -1
-	}
-	out.Title = truncateRunes(strings.TrimSpace(d.Title), 200)
-	if out.Title == "" {
-		out.Title = "Imported recipe"
-	}
-	out.Servings = d.Servings
-	if !(out.Servings > 0) || math.IsInf(out.Servings, 0) {
-		out.Servings = 1
-	}
-	out.Servings = math.Min(math.Round(out.Servings*2)/2, 100) // halves, like the app's stepper
-	if out.Servings == 0 {
-		out.Servings = 0.5
-	}
-
-	for _, it := range d.Ingredients {
-		if len(out.Ingredients) == 50 {
-			break
-		}
-		it.Name = truncateRunes(strings.TrimSpace(it.Name), 200)
-		if it.Name == "" || !(it.Amount > 0) || math.IsInf(it.Amount, 0) {
-			continue
-		}
-		if !itemUnits[it.Unit] {
-			it.Unit = "serving"
-		}
-		it.Amount = math.Round(it.Amount*100) / 100
-		if it.Kcal != nil {
-			k := min(max(*it.Kcal, 0), 10000)
-			it.Kcal = &k
-		}
-		it.ProteinG, it.CarbsG, it.FatG, it.FiberG = clampGrams(it.ProteinG), clampGrams(it.CarbsG), clampGrams(it.FatG), clampGrams(it.FiberG)
-		out.Ingredients = append(out.Ingredients, it)
-	}
-	if len(out.Ingredients) == 0 {
-		return nil
-	}
-	for _, st := range d.Steps {
-		if st = truncateRunes(strings.TrimSpace(st), maxRecipeStepLen); st != "" && len(out.Steps) < maxRecipeSteps {
-			out.Steps = append(out.Steps, st)
-		}
-	}
-	if out.Steps == nil {
-		out.Steps = []string{}
-	}
-	return out
-}
-
-func clampGrams(v *float64) *float64 {
-	if v == nil || math.IsNaN(*v) {
-		return nil
-	}
-	g := math.Round(min(max(*v, 0), 1000)*10) / 10
-	return &g
-}
-
-func truncateRunes(s string, n int) string {
-	if len(s) <= n { // bytes ≥ runes, so this is the common fast path
-		return s
-	}
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n])
-}
 
 func clip(s string) *string {
 	s = truncateRunes(strings.TrimSpace(s), maxStoredText)

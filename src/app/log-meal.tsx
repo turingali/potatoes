@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 
 import { describeError } from '@/api/client';
 import { useGetMeal, useGetRecipe, useGetSavedMeal } from '@/api/generated/endpoints';
-import { MealEditor } from '@/components/meal-editor';
+import { MealEditor } from '@/components/meal-editor/meal-editor';
 import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
 import { emptyMealForm, mealToForm, recipeServingToForm, savedMealToForm } from '@/lib/meal-form';
 import { fromDayParam, MEAL_TYPES, mealTypeForTime, type MealType } from '@/lib/meals';
