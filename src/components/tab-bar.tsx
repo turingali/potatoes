@@ -48,15 +48,26 @@ export function TabBar({ children }: { children?: ReactNode }) {
 
 type TabButtonProps = TabTriggerSlotProps & { icon: IconName; label: string };
 
-/** Active tab: an ink pill with icon and label. Inactive: icon only, so the bar stays compact. */
-export function TabButton({ icon, label, isFocused, style: _style, ref: _ref, ...props }: TabButtonProps) {
+/**
+ * Active tab: an ink pill with icon and label. Inactive: icon only, and it gives up width first
+ * so the bar keeps its side margins on narrow phones.
+ */
+export function TabButton({
+  icon,
+  label,
+  accessibilityLabel = label,
+  isFocused,
+  style: _style,
+  ref: _ref,
+  ...props
+}: TabButtonProps) {
   return (
     // The animated wrapper owns size and fill, so the pill springs between tabs.
-    <Animated.View layout={spring} style={[styles.item, isFocused && styles.itemActive]}>
+    <Animated.View layout={spring} style={[styles.item, isFocused ? styles.itemActive : styles.itemInactive]}>
       <Pressable
         {...props}
         accessibilityRole="tab"
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel}
         accessibilityState={{ selected: !!isFocused }}
         style={({ pressed }) => [
           styles.itemInner,
@@ -65,7 +76,7 @@ export function TabButton({ icon, label, isFocused, style: _style, ref: _ref, ..
         <Icon name={icon} size={20} color={isFocused ? 'onAccent' : 'textSecondary'} />
         {isFocused ? (
           <Animated.View entering={FadeIn.duration(180).delay(60)} exiting={FadeOut.duration(80)}>
-            <AppText variant="label" color="onAccent" numberOfLines={1}>
+            <AppText variant="label" color="onAccent" numberOfLines={1} maxFontSizeMultiplier={1.2}>
               {label}
             </AppText>
           </Animated.View>
@@ -120,12 +131,14 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
+    paddingHorizontal: spacing.md,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     gap: spacing.sm,
   },
   track: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
@@ -137,6 +150,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   tabs: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
@@ -161,7 +175,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   itemActive: {
+    flexShrink: 0,
     backgroundColor: colors.text,
+  },
+  itemInactive: {
+    flexShrink: 1,
+    width: ITEM_SIZE,
   },
   itemInner: {
     flexDirection: 'row',
@@ -169,8 +188,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     height: ITEM_SIZE,
-    minWidth: ITEM_SIZE,
-    paddingHorizontal: 12,
   },
   itemInnerActive: {
     paddingLeft: 14,
