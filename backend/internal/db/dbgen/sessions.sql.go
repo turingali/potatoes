@@ -12,6 +12,22 @@ import (
 	"github.com/google/uuid"
 )
 
+const createAdminSession = `-- name: CreateAdminSession :exec
+INSERT INTO sessions (user_id, token_hash, expires_at, admin)
+VALUES ($1, $2, now() + interval '7 days', true)
+`
+
+type CreateAdminSessionParams struct {
+	UserID    uuid.UUID `json:"user_id"`
+	TokenHash []byte    `json:"token_hash"`
+}
+
+// Fixed length, matching the admin cookie.
+func (q *Queries) CreateAdminSession(ctx context.Context, arg CreateAdminSessionParams) error {
+	_, err := q.db.Exec(ctx, createAdminSession, arg.UserID, arg.TokenHash)
+	return err
+}
+
 const createSession = `-- name: CreateSession :exec
 INSERT INTO sessions (user_id, token_hash, expires_at)
 VALUES ($1, $2, now() + interval '180 days')
@@ -45,9 +61,26 @@ func (q *Queries) DeleteSession(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const getActiveAdminSession = `-- name: GetActiveAdminSession :one
+SELECT id, user_id FROM sessions
+WHERE token_hash = $1 AND expires_at > now() AND admin
+`
+
+type GetActiveAdminSessionRow struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) GetActiveAdminSession(ctx context.Context, tokenHash []byte) (GetActiveAdminSessionRow, error) {
+	row := q.db.QueryRow(ctx, getActiveAdminSession, tokenHash)
+	var i GetActiveAdminSessionRow
+	err := row.Scan(&i.ID, &i.UserID)
+	return i, err
+}
+
 const getActiveSession = `-- name: GetActiveSession :one
 SELECT id, user_id, last_used_at FROM sessions
-WHERE token_hash = $1 AND expires_at > now()
+WHERE token_hash = $1 AND expires_at > now() AND NOT admin
 `
 
 type GetActiveSessionRow struct {

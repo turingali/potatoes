@@ -99,13 +99,27 @@ func unauthorized(w http.ResponseWriter, detail string) {
 // newSession returns a random token for the client and stores only its hash.
 func (s *Server) newSession(ctx context.Context, userID uuid.UUID) (string, error) {
 	token := randomToken()
-	if err := s.q.DeleteExpiredSessions(ctx, userID); err != nil {
-		slog.Warn("delete expired sessions", "err", err)
-	}
+	s.deleteExpiredSessions(ctx, userID)
 	if err := s.q.CreateSession(ctx, dbgen.CreateSessionParams{UserID: userID, TokenHash: hashToken(token)}); err != nil {
 		return "", err
 	}
 	return token, nil
+}
+
+// newAdminSession is a session for the admin site only; the API doesn't accept it.
+func (s *Server) newAdminSession(ctx context.Context, userID uuid.UUID) (string, error) {
+	token := randomToken()
+	s.deleteExpiredSessions(ctx, userID)
+	if err := s.q.CreateAdminSession(ctx, dbgen.CreateAdminSessionParams{UserID: userID, TokenHash: hashToken(token)}); err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+func (s *Server) deleteExpiredSessions(ctx context.Context, userID uuid.UUID) {
+	if err := s.q.DeleteExpiredSessions(ctx, userID); err != nil {
+		slog.Warn("delete expired sessions", "err", err)
+	}
 }
 
 // randomToken is 256 random bits, URL-safe. crypto/rand.Read never fails (Go 1.24+).

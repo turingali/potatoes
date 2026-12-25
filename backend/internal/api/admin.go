@@ -66,7 +66,7 @@ func (s *Server) adminUser(r *http.Request) *dbgen.User {
 	if err != nil || c.Value == "" {
 		return nil
 	}
-	sess, err := s.q.GetActiveSession(r.Context(), hashToken(c.Value))
+	sess, err := s.q.GetActiveAdminSession(r.Context(), hashToken(c.Value))
 	if err != nil {
 		return nil
 	}
@@ -206,7 +206,7 @@ func (s *Server) adminLogin(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusInternalServerError, "Couldn’t sign you in right now.")
 		return
 	}
-	token, err := s.newSession(r.Context(), user.ID)
+	token, err := s.newAdminSession(r.Context(), user.ID)
 	if err != nil {
 		slog.Error("admin session", "err", err)
 		fail(http.StatusInternalServerError, "Couldn’t sign you in right now.")
@@ -236,7 +236,7 @@ func (s *Server) adminLogout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if c, err := r.Cookie(adminCookie); err == nil && c.Value != "" {
-		sess, err := s.q.GetActiveSession(r.Context(), hashToken(c.Value))
+		sess, err := s.q.GetActiveAdminSession(r.Context(), hashToken(c.Value))
 		if err == nil {
 			if err := s.q.DeleteSession(r.Context(), sess.ID); err != nil {
 				slog.Warn("admin logout", "err", err)
