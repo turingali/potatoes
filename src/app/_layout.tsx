@@ -84,7 +84,7 @@ function RootNavigator() {
         <Stack.Screen name="account" options={sheetOptions} />
         <Stack.Screen name="cook-name" options={sheetOptions} />
         <Stack.Screen name="cook/[username]" options={{ headerBackTitle: 'Back' }} />
-        <Stack.Screen name="import-recipe" options={sheetOptions} />
+        <Stack.Screen name="import-recipe" options={{ ...sheetOptions, sheetAllowedDetents: [0.62, 1] }} />
         <Stack.Screen name="recipe-edit" options={sheetOptions} />
         <Stack.Screen name="recipe/[id]" options={{ headerBackTitle: 'Back' }} />
       </Stack.Protected>

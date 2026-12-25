@@ -73,7 +73,13 @@ export function RecipeList({ recipes, pending, error, retry, onImport }: Props) 
   return (
     <ListGroup inset={spacing.lg + THUMB + spacing.md}>
       {recipes.map((r) => (
-        <RecipeRow key={r.id} recipe={r} onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} />
+        <RecipeRow
+          key={r.id}
+          recipe={r}
+          onPress={() =>
+            router.push({ pathname: r.status === 'ready' ? '/recipe/[id]' : '/import-recipe', params: { id: r.id } })
+          }
+        />
       ))}
       <AddRow label="Import a recipe" onPress={onImport} />
     </ListGroup>

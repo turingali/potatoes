@@ -54,6 +54,9 @@ export function importErrorCopy(error: unknown): { title: string; body: string }
   if (status === 413) {
     return { title: 'That video is too big', body: 'Pick one under 100 MB, or trim it first.' };
   }
+  if (status === 429) {
+    return { title: 'That’s enough cooking for today', body: 'You’ve used today’s recipe imports. Try again tomorrow.' };
+  }
   if (status != null && status >= 400 && status < 500) {
     return { title: 'That link didn’t work', body: 'Make sure it’s a link to an Instagram reel or post, then try again.' };
   }

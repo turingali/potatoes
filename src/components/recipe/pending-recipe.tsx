@@ -1,29 +1,66 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { Redirect } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 
 import { describeError } from '@/api/client';
-import { getGetRecipeQueryKey, useRetryRecipe } from '@/api/generated/endpoints';
+import { getGetRecipeQueryKey, useGetRecipe, useRetryRecipe } from '@/api/generated/endpoints';
 import type { Recipe } from '@/api/generated/model';
 import { Button } from '@/components/button';
 import { CookingLoader } from '@/components/cooking-loader';
 import { showAlert } from '@/components/dialog';
 import { GentleError } from '@/components/gentle-error';
-import { colors, spacing } from '@/constants/theme';
+import { SheetFrame } from '@/components/sheet-frame';
 import { track } from '@/lib/analytics';
+import { RECIPES_KEY } from '@/lib/query-client';
 import { FAILURE_COPY, pickVideo, retryWithVideo } from '@/lib/recipes';
 
 import { SourceLink } from './source-link';
 import { useDeleteAndClose } from './use-recipe-actions';
 
 /** Still importing, or the import failed. */
-export function PendingRecipe({ recipe }: { recipe: Recipe }) {
+export function PendingRecipe({ id }: { id: string }) {
   const queryClient = useQueryClient();
-  const retry = useRetryRecipe();
+  const query = useGetRecipe(id, {
+    query: {
+      staleTime: 0,
+      refetchInterval: (q) => (q.state.data?.status === 'processing' ? 3000 : false),
+    },
+  });
+  const recipe = query.data;
+  const previous = useRef(recipe?.status);
+  useEffect(() => {
+    if (!recipe) return;
+    if (previous.current === 'processing' && recipe.status !== 'processing') {
+      void queryClient.invalidateQueries({ queryKey: RECIPES_KEY });
+      track('recipe_imported', { ok: recipe.status === 'ready', failure: recipe.failure ?? undefined });
+    }
+    previous.current = recipe.status;
+  }, [recipe, queryClient]);
+
+  if (!recipe && query.isError) {
+    return (
+      <SheetFrame title="Import a recipe">
+        <GentleError title="Couldn’t check this import" body={describeError(query.error)}>
+          <Button label="Try again" icon="refresh" onPress={() => void query.refetch()} />
+        </GentleError>
+      </SheetFrame>
+    );
+  }
+  if (!recipe || recipe.status === 'processing') return <CookingLoader />;
+  if (recipe.status === 'ready') return <Redirect href={{ pathname: '/recipe/[id]', params: { id } }} />;
+  return <FailedRecipe recipe={recipe} />;
+}
+
+function FailedRecipe({ recipe }: { recipe: Recipe }) {
+  const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
   const remove = useDeleteAndClose(recipe);
 
-  const show = (updated: Recipe) => queryClient.setQueryData(getGetRecipeQueryKey(updated.id), updated);
+  const show = (updated: Recipe) => {
+    queryClient.setQueryData(getGetRecipeQueryKey(updated.id), updated);
+    void queryClient.invalidateQueries({ queryKey: RECIPES_KEY });
+  };
+  const retry = useRetryRecipe({ mutation: { onSuccess: show } });
 
   const uploadVideo = async () => {
     try {
@@ -43,23 +80,14 @@ export function PendingRecipe({ recipe }: { recipe: Recipe }) {
     track('recipe_import_started', { source: 'retry' });
     retry.mutate(
       { id: recipe.id },
-      { onSuccess: show, onError: (e) => showAlert('That didn’t go through', `${describeError(e)} Give it another try in a moment.`) },
+      { onError: (e) => showAlert('That didn’t go through', `${describeError(e)} Give it another try in a moment.`) },
     );
   };
-
-  if (recipe.status === 'processing') {
-    return (
-      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        <CookingLoader />
-        <SourceLink recipe={recipe} />
-      </ScrollView>
-    );
-  }
 
   const copy = FAILURE_COPY[recipe.failure ?? 'error'];
   const busy = uploading || retry.isPending || remove.pending;
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <SheetFrame title="Import paused">
       <GentleError title={copy.title} body={copy.body}>
         {copy.upload ? (
           <Button label="Upload the video" icon="video" onPress={() => void uploadVideo()} loading={uploading} disabled={busy} />
@@ -75,17 +103,6 @@ export function PendingRecipe({ recipe }: { recipe: Recipe }) {
         <Button label="Remove this import" icon="trash" variant="danger" onPress={remove.confirm} disabled={busy} />
       </GentleError>
       <SourceLink recipe={recipe} />
-    </ScrollView>
+    </SheetFrame>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    padding: spacing.lg,
-    gap: spacing.xl,
-  },
-});
