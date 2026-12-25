@@ -43,6 +43,41 @@ func (s *Server) importsReady() error {
 	return nil
 }
 
+// maxImportsPerDay limits how many imports one person can start or retry in 24 hours, because
+// each one costs money (transcription and Claude).
+const maxImportsPerDay = 10
+
+// startImport queues an import and counts it toward the person's daily limit. queue creates or
+// requeues the recipe; if it fails, the import isn't counted.
+func (s *Server) startImport(ctx context.Context, queue func(q *dbgen.Queries) (dbgen.Recipe, error)) (*RecipeOutput, error) {
+	userID := s.userID(ctx)
+	var row dbgen.Recipe
+	err := s.inTx(ctx, func(q *dbgen.Queries) error {
+		if err := q.LockUser(ctx, userID); err != nil {
+			return err
+		}
+		started, err := q.CountRecentImportStarts(ctx, userID)
+		if err != nil {
+			return err
+		}
+		if started >= maxImportsPerDay {
+			return huma.Error429TooManyRequests("You’ve reached today’s limit of 10 recipe imports. Try again tomorrow.")
+		}
+		if row, err = queue(q); err != nil {
+			return err
+		}
+		if err := q.DeleteOldImportStarts(ctx, userID); err != nil {
+			return err
+		}
+		return q.AddImportStart(ctx, userID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.wakeImporter()
+	return s.recipeOutput(ctx, row)
+}
+
 func (s *Server) importRecipe(ctx context.Context, in *ImportRecipeInput) (*RecipeOutput, error) {
 	if err := s.importsReady(); err != nil {
 		return nil, err
@@ -51,14 +86,18 @@ func (s *Server) importRecipe(ctx context.Context, in *ImportRecipeInput) (*Reci
 	if !ok {
 		return nil, huma.Error422UnprocessableEntity("That isn’t an Instagram reel link. Copy it from the reel’s Share menu.")
 	}
-	row, err := s.q.CreateRecipeImport(ctx, dbgen.CreateRecipeImportParams{
-		UserID: s.userID(ctx), SourceUrl: &link, SourceShortcode: &code,
-	})
-	if err != nil {
+	existing, err := s.q.GetRecipeByReel(ctx, dbgen.GetRecipeByReelParams{UserID: s.userID(ctx), SourceShortcode: &code})
+	if err == nil {
+		return s.recipeOutput(ctx, existing)
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	s.wakeImporter()
-	return s.recipeOutput(ctx, row)
+	return s.startImport(ctx, func(q *dbgen.Queries) (dbgen.Recipe, error) {
+		return q.CreateRecipeImport(ctx, dbgen.CreateRecipeImportParams{
+			UserID: s.userID(ctx), SourceUrl: &link, SourceShortcode: &code,
+		})
+	})
 }
 
 func (s *Server) uploadRecipe(ctx context.Context, in *UploadRecipeInput) (*RecipeOutput, error) {
@@ -69,13 +108,14 @@ func (s *Server) uploadRecipe(ctx context.Context, in *UploadRecipeInput) (*Reci
 	if err != nil {
 		return nil, err
 	}
-	row, err := s.q.CreateRecipeImport(ctx, dbgen.CreateRecipeImportParams{UserID: s.userID(ctx), UploadKey: &key})
+	out, err := s.startImport(ctx, func(q *dbgen.Queries) (dbgen.Recipe, error) {
+		return q.CreateRecipeImport(ctx, dbgen.CreateRecipeImportParams{UserID: s.userID(ctx), UploadKey: &key})
+	})
 	if err != nil {
 		s.deletePhotoFiles([]string{key})
 		return nil, err
 	}
-	s.wakeImporter()
-	return s.recipeOutput(ctx, row)
+	return out, nil
 }
 
 func (s *Server) retryRecipe(ctx context.Context, in *RecipeIDParam) (*RecipeOutput, error) {
@@ -86,15 +126,13 @@ func (s *Server) retryRecipe(ctx context.Context, in *RecipeIDParam) (*RecipeOut
 	if err != nil {
 		return nil, recipeNotFound()
 	}
-	row, err := s.q.RequeueRecipe(ctx, dbgen.RequeueRecipeParams{ID: id, UserID: s.userID(ctx)})
+	out, err := s.startImport(ctx, func(q *dbgen.Queries) (dbgen.Recipe, error) {
+		return q.RequeueRecipe(ctx, dbgen.RequeueRecipeParams{ID: id, UserID: s.userID(ctx)})
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error409Conflict("Only a failed import can be tried again.")
 	}
-	if err != nil {
-		return nil, err
-	}
-	s.wakeImporter()
-	return s.recipeOutput(ctx, row)
+	return out, err
 }
 
 func (s *Server) retryRecipeWithVideo(ctx context.Context, in *RetryRecipeVideoInput) (*RecipeOutput, error) {
@@ -112,7 +150,9 @@ func (s *Server) retryRecipeWithVideo(ctx context.Context, in *RetryRecipeVideoI
 	if err != nil {
 		return nil, err
 	}
-	row, err := s.q.RequeueRecipe(ctx, dbgen.RequeueRecipeParams{ID: current.ID, UserID: current.UserID, UploadKey: &key})
+	out, err := s.startImport(ctx, func(q *dbgen.Queries) (dbgen.Recipe, error) {
+		return q.RequeueRecipe(ctx, dbgen.RequeueRecipeParams{ID: current.ID, UserID: current.UserID, UploadKey: &key})
+	})
 	if err != nil {
 		s.deletePhotoFiles([]string{key})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -123,8 +163,7 @@ func (s *Server) retryRecipeWithVideo(ctx context.Context, in *RetryRecipeVideoI
 	if current.UploadKey != nil {
 		s.deletePhotoFiles([]string{*current.UploadKey})
 	}
-	s.wakeImporter()
-	return s.recipeOutput(ctx, row)
+	return out, nil
 }
 
 // storeVideo streams an uploaded video to storage (it's only kept until it's processed).

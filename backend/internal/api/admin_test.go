@@ -122,6 +122,32 @@ func TestAdminSite(t *testing.T) {
 		}
 	}
 
+	t.Run("app and admin sessions don't open each other's doors", func(t *testing.T) {
+		app := &client{t: t, srv: srv}
+		app.signIn("google:admin-sub:admin@example.com")
+		req, _ := http.NewRequest("GET", srv.URL+"/admin", nil)
+		req.AddCookie(&http.Cookie{Name: "potatoes_admin", Value: app.token})
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if strings.Contains(string(b), "App stats") {
+			t.Error("an admin's app session opened the admin site without the password")
+		}
+
+		site, _ := url.Parse(srv.URL + "/admin")
+		cookies := jar.Cookies(site)
+		if len(cookies) != 1 {
+			t.Fatalf("admin cookies: %d, want 1", len(cookies))
+		}
+		app.token = cookies[0].Value
+		if s, _ := app.do("GET", "/me", nil); s != 401 {
+			t.Errorf("admin session on the API: %d, want 401", s)
+		}
+	})
+
 	req, _ := http.NewRequest("POST", srv.URL+"/admin/logout", nil)
 	res, err := browser.Do(req)
 	if err != nil {

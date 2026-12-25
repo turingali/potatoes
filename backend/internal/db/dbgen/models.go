@@ -90,6 +90,11 @@ type RecipeImage struct {
 	Height     int32     `json:"height"`
 }
 
+type RecipeImportStart struct {
+	UserID    uuid.UUID `json:"user_id"`
+	StartedAt time.Time `json:"started_at"`
+}
+
 type RecipeIngredient struct {
 	ID       uuid.UUID `json:"id"`
 	RecipeID uuid.UUID `json:"recipe_id"`
@@ -133,6 +138,7 @@ type Session struct {
 	CreatedAt  time.Time `json:"created_at"`
 	LastUsedAt time.Time `json:"last_used_at"`
 	ExpiresAt  time.Time `json:"expires_at"`
+	Admin      bool      `json:"admin"`
 }
 
 type SupplementBrand struct {

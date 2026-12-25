@@ -6,6 +6,24 @@ ON CONFLICT (user_id, source_shortcode) WHERE source_shortcode IS NOT NULL
 DO UPDATE SET updated_at = recipes.updated_at
 RETURNING *;
 
+-- name: GetRecipeByReel :one
+SELECT * FROM recipes WHERE user_id = $1 AND source_shortcode = $2;
+
+-- name: LockUser :exec
+-- Makes one user's import starts wait for each other, so the limit can't be raced past.
+SELECT id FROM users WHERE id = $1 FOR UPDATE;
+
+-- name: CountRecentImportStarts :one
+SELECT count(*) FROM recipe_import_starts
+WHERE user_id = $1 AND started_at > now() - interval '24 hours';
+
+-- name: AddImportStart :exec
+INSERT INTO recipe_import_starts (user_id) VALUES ($1);
+
+-- name: DeleteOldImportStarts :exec
+DELETE FROM recipe_import_starts
+WHERE user_id = $1 AND started_at <= now() - interval '24 hours';
+
 -- name: ListRecipes :many
 -- One row per recipe with its cover and whole-recipe totals; no transcript or steps.
 SELECT r.id, r.status, r.failure, r.title, r.servings, r.source_url, r.source_author, r.created_at, r.updated_at,

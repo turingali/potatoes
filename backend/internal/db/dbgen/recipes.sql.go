@@ -13,6 +13,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addImportStart = `-- name: AddImportStart :exec
+INSERT INTO recipe_import_starts (user_id) VALUES ($1)
+`
+
+func (q *Queries) AddImportStart(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, addImportStart, userID)
+	return err
+}
+
 const claimRecipeJob = `-- name: ClaimRecipeJob :one
 
 UPDATE recipes SET claimed_at = now(), attempts = attempts + 1
@@ -54,6 +63,18 @@ func (q *Queries) ClaimRecipeJob(ctx context.Context) (Recipe, error) {
 		&i.CoverImageID,
 	)
 	return i, err
+}
+
+const countRecentImportStarts = `-- name: CountRecentImportStarts :one
+SELECT count(*) FROM recipe_import_starts
+WHERE user_id = $1 AND started_at > now() - interval '24 hours'
+`
+
+func (q *Queries) CountRecentImportStarts(ctx context.Context, userID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countRecentImportStarts, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const createRecipeImport = `-- name: CreateRecipeImport :one
@@ -101,6 +122,16 @@ func (q *Queries) CreateRecipeImport(ctx context.Context, arg CreateRecipeImport
 		&i.CoverImageID,
 	)
 	return i, err
+}
+
+const deleteOldImportStarts = `-- name: DeleteOldImportStarts :exec
+DELETE FROM recipe_import_starts
+WHERE user_id = $1 AND started_at <= now() - interval '24 hours'
+`
+
+func (q *Queries) DeleteOldImportStarts(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteOldImportStarts, userID)
+	return err
 }
 
 const deleteRecipe = `-- name: DeleteRecipe :many
@@ -260,6 +291,41 @@ type GetRecipeParams struct {
 
 func (q *Queries) GetRecipe(ctx context.Context, arg GetRecipeParams) (Recipe, error) {
 	row := q.db.QueryRow(ctx, getRecipe, arg.ID, arg.UserID)
+	var i Recipe
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Status,
+		&i.Failure,
+		&i.SourceUrl,
+		&i.SourceShortcode,
+		&i.SourceAuthor,
+		&i.UploadKey,
+		&i.Title,
+		&i.Servings,
+		&i.Steps,
+		&i.Caption,
+		&i.Transcript,
+		&i.Attempts,
+		&i.ClaimedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.CoverImageID,
+	)
+	return i, err
+}
+
+const getRecipeByReel = `-- name: GetRecipeByReel :one
+SELECT id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id FROM recipes WHERE user_id = $1 AND source_shortcode = $2
+`
+
+type GetRecipeByReelParams struct {
+	UserID          uuid.UUID `json:"user_id"`
+	SourceShortcode *string   `json:"source_shortcode"`
+}
+
+func (q *Queries) GetRecipeByReel(ctx context.Context, arg GetRecipeByReelParams) (Recipe, error) {
+	row := q.db.QueryRow(ctx, getRecipeByReel, arg.UserID, arg.SourceShortcode)
 	var i Recipe
 	err := row.Scan(
 		&i.ID,
@@ -455,6 +521,16 @@ func (q *Queries) ListRecipes(ctx context.Context, userID uuid.UUID) ([]ListReci
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockUser = `-- name: LockUser :exec
+SELECT id FROM users WHERE id = $1 FOR UPDATE
+`
+
+// Makes one user's import starts wait for each other, so the limit can't be raced past.
+func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockUser, id)
+	return err
 }
 
 const releaseRecipeJob = `-- name: ReleaseRecipeJob :exec

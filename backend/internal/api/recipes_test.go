@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -332,5 +333,46 @@ func TestRecipeImportNotSetUp(t *testing.T) {
 	}
 	if s, list := c.do("GET", "/recipes", nil); s != 200 || len(list["recipes"].([]any)) != 0 {
 		t.Errorf("list: %d %v", s, list)
+	}
+}
+
+func TestRecipeImportDailyLimit(t *testing.T) {
+	c, _, _, _, store := recipeSetup(t)
+	importReel := func(i int) (int, map[string]any) {
+		return c.do("POST", "/recipes/import", map[string]any{"url": fmt.Sprintf("https://www.instagram.com/reel/limit%05d/", i)})
+	}
+	var first string
+	for i := range 10 {
+		s, r := importReel(i)
+		if s != 202 {
+			t.Fatalf("import %d: %d %v", i, s, r)
+		}
+		if i == 0 {
+			first = r["id"].(string)
+		}
+	}
+	if s, _ := importReel(10); s != 429 {
+		t.Errorf("11th import: %d, want 429", s)
+	}
+	if s, r := importReel(0); s != 202 || r["id"] != first {
+		t.Errorf("a reel you already have: %d %v, want the same recipe", s, r["id"])
+	}
+	if s, _ := c.do("DELETE", "/recipes/"+first, nil); s != 204 {
+		t.Fatalf("delete: %d", s)
+	}
+	if s, _ := importReel(0); s != 429 {
+		t.Errorf("after deleting a recipe: %d, want 429 (it doesn't give the import back)", s)
+	}
+	if s, _ := c.uploadVideo("POST", "/recipes/upload", []byte("video")); s != 429 {
+		t.Errorf("upload over the limit: %d, want 429", s)
+	}
+	if len(store.files) != 0 {
+		t.Errorf("%d refused videos left in storage", len(store.files))
+	}
+
+	other := &client{t: t, srv: c.srv}
+	other.signIn("google:sam-sub:sam@example.com")
+	if s, _ := other.do("POST", "/recipes/import", map[string]any{"url": "https://www.instagram.com/reel/limit00001/"}); s != 202 {
+		t.Errorf("someone else: %d, want 202", s)
 	}
 }
