@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { TavernPost } from '@/api/generated/model';
 import { colors, radius, spacing } from '@/constants/theme';
 import { formatNumber, MEAL_TYPE_LABELS, type MealType } from '@/lib/meals';
+import { useLikePost } from '@/lib/tavern';
 
 import { AppText } from './app-text';
 import { CookBadge } from './cook-badge';
@@ -118,6 +119,7 @@ export function TavernCard({ post, index, showCook = true }: Props) {
             ) : null}
             <MacroLine grams={post.totals} />
           </View>
+          <LikeButton post={post} />
           {post.mine ? (
             <Pressable
               onPress={() => setSharing(true)}
@@ -132,6 +134,49 @@ export function TavernCard({ post, index, showCook = true }: Props) {
       </View>
       {post.mine ? <ShareCardSheet post={post} visible={sharing} onClose={() => setSharing(false)} /> : null}
     </View>
+  );
+}
+
+function likesLabel(count: number) {
+  return `${count} ${count === 1 ? 'like' : 'likes'}`;
+}
+
+/** A heart others tap to like the dish. On your own dish it only shows how many likes it got. */
+function LikeButton({ post }: { post: TavernPost }) {
+  const like = useLikePost();
+  const count = post.likeCount > 0 ? (
+    <AppText variant="label" tabular color={post.liked ? 'danger' : 'textSecondary'}>
+      {formatNumber(post.likeCount)}
+    </AppText>
+  ) : null;
+
+  if (post.mine) {
+    if (!post.likeCount) return null;
+    return (
+      <View style={styles.likes} accessibilityLabel={likesLabel(post.likeCount)}>
+        <Icon name="heartFill" size={16} color="danger" />
+        {count}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      onPress={() =>
+        like.mutate({ postId: post.id, liked: !post.liked, before: { liked: post.liked, likeCount: post.likeCount } })
+      }
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityState={{ selected: post.liked }}
+      accessibilityLabel={`Like ${post.name}`}
+      accessibilityValue={{ text: likesLabel(post.likeCount) }}
+      style={({ pressed }) => [
+        styles.likeButton,
+        post.liked && styles.likeButtonLiked,
+        pressed && styles.shareButtonPressed,
+      ]}>
+      <Icon name={post.liked ? 'heartFill' : 'heart'} size={18} color={post.liked ? 'danger' : 'textSecondary'} />
+      {count}
+    </Pressable>
   );
 }
 
@@ -201,6 +246,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceMuted,
+  },
+  likes: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    height: 40,
+  },
+  likeButton: {
+    minWidth: 40,
+    height: 40,
+    borderRadius: 20,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    backgroundColor: colors.surfaceMuted,
+  },
+  likeButtonLiked: {
+    backgroundColor: colors.dangerSoft,
   },
   shareButtonPressed: {
     backgroundColor: colors.border,

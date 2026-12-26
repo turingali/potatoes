@@ -17,6 +17,10 @@ export interface TavernPost {
   /** The meal's ID */
   id: string;
   items: TavernItem[];
+  /** How many people liked this post */
+  likeCount: number;
+  /** The signed-in user liked this post */
+  liked: boolean;
   mealType: TavernPostMealType;
   /** Pinned by the signed-in user */
   mine: boolean;

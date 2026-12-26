@@ -494,6 +494,54 @@
         ],
         "type": "object"
       },
+      "LikePostInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/LikePostInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "liked": {
+            "description": "true likes the post; false takes the like back",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "liked"
+        ],
+        "type": "object"
+      },
+      "LikeState": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/LikeState.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "likeCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "liked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "liked",
+          "likeCount"
+        ],
+        "type": "object"
+      },
       "ListIntakesOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -1741,6 +1789,15 @@
             },
             "type": "array"
           },
+          "likeCount": {
+            "description": "How many people liked this post",
+            "format": "int64",
+            "type": "integer"
+          },
+          "liked": {
+            "description": "The signed-in user liked this post",
+            "type": "boolean"
+          },
           "mealType": {
             "enum": [
               "breakfast",
@@ -1777,7 +1834,9 @@
           "sharedAt",
           "items",
           "totals",
-          "mine"
+          "mine",
+          "likeCount",
+          "liked"
         ],
         "type": "object"
       },
@@ -3852,6 +3911,60 @@
           }
         },
         "summary": "Everyone's pinned meals, newest first",
+        "tags": [
+          "Tavern"
+        ]
+      }
+    },
+    "/tavern/{id}/like": {
+      "put": {
+        "operationId": "likePost",
+        "parameters": [
+          {
+            "description": "Meal ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Meal ID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LikePostInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LikeState"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Like someone's pinned meal, or take the like back",
         "tags": [
           "Tavern"
         ]

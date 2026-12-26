@@ -1,7 +1,7 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 
-import { listCookPosts, listTavern } from '@/api/generated/endpoints';
-import type { TavernPage, Totals } from '@/api/generated/model';
+import { likePost, listCookPosts, listTavern } from '@/api/generated/endpoints';
+import type { LikeState, TavernPage, Totals } from '@/api/generated/model';
 import { COOKS_KEY, TAVERN_KEY } from '@/lib/query-client';
 
 export type StarTier = 'silver' | 'gold' | 'purple';
@@ -41,6 +41,41 @@ export function useTavernFeed(username?: string) {
     },
     initialPageParam: '',
     getNextPageParam: (last) => last.nextCursor,
+  });
+}
+
+/** Sets a post's like state wherever it's cached: the board and its cook's profile. */
+function setLikeState(queryClient: QueryClient, postId: string, like: LikeState) {
+  for (const key of [TAVERN_KEY, COOKS_KEY]) {
+    queryClient.setQueriesData<InfiniteData<TavernPage>>({ queryKey: key }, (data) =>
+      data?.pages
+        ? {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              posts: page.posts.map((p) => (p.id === postId ? { ...p, ...like } : p)),
+            })),
+          }
+        : data,
+    );
+  }
+}
+
+/** Like or unlike someone's post. The heart changes at once and goes back if the server says no. */
+export function useLikePost() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, liked }: { postId: string; liked: boolean; before: LikeState }) =>
+      likePost(postId, { liked }),
+    onMutate: async ({ postId, liked, before }) => {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: TAVERN_KEY }),
+        queryClient.cancelQueries({ queryKey: COOKS_KEY }),
+      ]);
+      setLikeState(queryClient, postId, { liked, likeCount: Math.max(0, before.likeCount + (liked ? 1 : -1)) });
+    },
+    onSuccess: (like, { postId }) => setLikeState(queryClient, postId, like),
+    onError: (_error, { postId, before }) => setLikeState(queryClient, postId, before),
   });
 }
 
