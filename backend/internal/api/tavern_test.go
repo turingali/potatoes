@@ -122,6 +122,57 @@ func TestTavern(t *testing.T) {
 		}
 	})
 
+	t.Run("likes", func(t *testing.T) {
+		carol := &client{t: t, srv: srv}
+		carol.signIn("google:carol:carol@example.com")
+		like := func(c *client, id string, liked bool) (int, map[string]any) {
+			return c.do("PUT", "/tavern/"+id+"/like", map[string]bool{"liked": liked})
+		}
+		// alice's meal isn't pinned right now (unpinned above).
+		if s, _ := like(bob, mealID, true); s != 404 {
+			t.Errorf("like an unpinned meal: %d, want 404", s)
+		}
+		_, page := alice.do("GET", "/cooks/bob_bakes/posts?limit=1", nil)
+		post := page["posts"].([]any)[0].(map[string]any)
+		loaf := post["id"].(string)
+		if post["likeCount"] != float64(0) || post["liked"] != false {
+			t.Fatalf("new post likes = %v / %v", post["likeCount"], post["liked"])
+		}
+		if s, _ := like(bob, loaf, true); s != 409 {
+			t.Errorf("bob likes his own post: %d, want 409", s)
+		}
+		for range 2 { // liking twice counts once
+			if s, out := like(alice, loaf, true); s != 200 || out["liked"] != true || out["likeCount"] != float64(1) {
+				t.Errorf("alice likes: %d %v", s, out)
+			}
+		}
+		if _, out := like(carol, loaf, true); out["likeCount"] != float64(2) {
+			t.Errorf("carol likes: %v", out)
+		}
+		postFor := func(c *client) map[string]any {
+			_, board := c.do("GET", "/tavern", nil)
+			for _, p := range board["posts"].([]any) {
+				if p.(map[string]any)["id"] == loaf {
+					return p.(map[string]any)
+				}
+			}
+			t.Fatalf("liked post not on the board")
+			return nil
+		}
+		if p := postFor(bob); p["likeCount"] != float64(2) || p["liked"] != false {
+			t.Errorf("bob sees %v / %v, want 2 / false", p["likeCount"], p["liked"])
+		}
+		if s, out := like(alice, loaf, false); s != 200 || out["liked"] != false || out["likeCount"] != float64(1) {
+			t.Errorf("alice unlikes: %d %v", s, out)
+		}
+		if p := postFor(alice); p["likeCount"] != float64(1) || p["liked"] != false {
+			t.Errorf("alice sees %v / %v after unliking, want 1 / false", p["likeCount"], p["liked"])
+		}
+		if p := postFor(carol); p["liked"] != true {
+			t.Errorf("carol's like isn't marked: %v", p["liked"])
+		}
+	})
+
 	t.Run("cook profiles", func(t *testing.T) {
 		alice.do("PUT", "/meals/"+mealID+"/share", map[string]bool{"shared": true})
 		_, prof := alice.do("GET", "/cooks/bob_bakes", nil)

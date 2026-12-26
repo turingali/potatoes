@@ -6,7 +6,9 @@ RETURNING *;
 
 -- name: ListTavern :many
 -- Newest pins first, keyset-paginated on (shared_at, id). Only cooks with a name appear.
-SELECT sqlc.embed(m), u.username AS cook_username, u.picture_url AS cook_picture_url
+SELECT sqlc.embed(m), u.username AS cook_username, u.picture_url AS cook_picture_url,
+  (SELECT count(*) FROM meal_likes l WHERE l.meal_id = m.id) AS like_count,
+  EXISTS (SELECT 1 FROM meal_likes l WHERE l.meal_id = m.id AND l.user_id = sqlc.arg(viewer_id)::uuid) AS liked
 FROM meals m
 JOIN users u ON u.id = m.user_id
 WHERE m.shared_at IS NOT NULL
@@ -18,3 +20,19 @@ LIMIT sqlc.arg(page_size);
 
 -- name: CountSharedMeals :one
 SELECT count(*) FROM meals WHERE user_id = $1 AND shared_at IS NOT NULL;
+
+-- name: GetTavernPostOwner :one
+-- The cook of a meal that's on the board; no rows when it isn't pinned or its cook has no name.
+SELECT m.user_id
+FROM meals m
+JOIN users u ON u.id = m.user_id
+WHERE m.id = $1 AND m.shared_at IS NOT NULL AND u.username IS NOT NULL;
+
+-- name: LikeMeal :exec
+INSERT INTO meal_likes (meal_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: UnlikeMeal :exec
+DELETE FROM meal_likes WHERE meal_id = $1 AND user_id = $2;
+
+-- name: CountMealLikes :one
+SELECT count(*) FROM meal_likes WHERE meal_id = $1;

@@ -1,7 +1,7 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 
-import { listCookPosts, listTavern } from '@/api/generated/endpoints';
-import type { TavernPage, Totals } from '@/api/generated/model';
+import { likePost, listCookPosts, listTavern } from '@/api/generated/endpoints';
+import type { LikeState, TavernPage, Totals } from '@/api/generated/model';
 import { COOKS_KEY, TAVERN_KEY } from '@/lib/query-client';
 
 export type StarTier = 'silver' | 'gold' | 'purple';
@@ -41,6 +41,83 @@ export function useTavernFeed(username?: string) {
     },
     initialPageParam: '',
     getNextPageParam: (last) => last.nextCursor,
+  });
+}
+
+/** Sets a post's like state wherever it's cached: the board and its cook's profile. */
+function setLikeState(queryClient: QueryClient, postId: string, like: LikeState) {
+  for (const key of [TAVERN_KEY, COOKS_KEY]) {
+    queryClient.setQueriesData<InfiniteData<TavernPage>>({ queryKey: key }, (data) =>
+      data?.pages
+        ? {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              posts: page.posts.map((p) => (p.id === postId ? { ...p, ...like } : p)),
+            })),
+          }
+        : data,
+    );
+  }
+}
+
+/** One tap on a heart. Its direction is set when the tap is queued, from the hearts before it. */
+type LikeTap = { liked?: boolean };
+
+/** Each post's last like state the server confirmed, kept while its taps are queued. */
+const confirmedLikes = new Map<string, LikeState>();
+
+/**
+ * Taps on one post's heart. Each tap flips the heart at once, judged from the taps before it
+ * rather than the last render, so quick taps alternate. Taps reach the server in order, and only
+ * the last one's answer replaces the heart, so a slow earlier reply can't undo a later tap. If the
+ * last tap fails, the heart goes back to the last state the server confirmed, even offline.
+ * Call `mutate({})` for each tap.
+ */
+export function useLikePost(postId: string) {
+  const queryClient = useQueryClient();
+  const mutationKey = ['likePost', postId];
+  // isMutating counts this mutation too while its callbacks run.
+  const isLastTap = () => queryClient.isMutating({ mutationKey }) <= 1;
+  return useMutation({
+    mutationKey,
+    scope: { id: `likePost:${postId}` },
+    mutationFn: (tap: LikeTap) => likePost(postId, { liked: tap.liked ?? true }),
+    onMutate: async (tap) => {
+      const post = [TAVERN_KEY, COOKS_KEY]
+        .flatMap((queryKey) => queryClient.getQueriesData<InfiniteData<TavernPage>>({ queryKey }))
+        .flatMap(([, data]) => data?.pages?.flatMap((p) => p.posts) ?? [])
+        .find((p) => p.id === postId);
+      if (!post) return;
+      if (!confirmedLikes.has(postId)) {
+        confirmedLikes.set(postId, { liked: post.liked, likeCount: post.likeCount });
+      }
+      tap.liked = !post.liked;
+      setLikeState(queryClient, postId, {
+        liked: tap.liked,
+        likeCount: Math.max(0, post.likeCount + (tap.liked ? 1 : -1)),
+      });
+      // Stop refetches that started before the tap from overwriting it.
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: TAVERN_KEY }, { revert: false }),
+        queryClient.cancelQueries({ queryKey: COOKS_KEY }, { revert: false }),
+      ]);
+    },
+    onSuccess: (like) => {
+      confirmedLikes.set(postId, like);
+      if (!isLastTap()) return;
+      setLikeState(queryClient, postId, like);
+      confirmedLikes.delete(postId);
+    },
+    onError: () => {
+      if (!isLastTap()) return;
+      const confirmed = confirmedLikes.get(postId);
+      if (confirmed) setLikeState(queryClient, postId, confirmed);
+      confirmedLikes.delete(postId);
+      // Others may have liked it meanwhile; refresh the count when the network allows.
+      void queryClient.invalidateQueries({ queryKey: TAVERN_KEY });
+      void queryClient.invalidateQueries({ queryKey: COOKS_KEY });
+    },
   });
 }
 
