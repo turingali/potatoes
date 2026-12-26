@@ -141,20 +141,23 @@ function likesLabel(count: number) {
   return `${count} ${count === 1 ? 'like' : 'likes'}`;
 }
 
-/** A heart others tap to like the dish. On your own dish it only shows how many likes it got. */
+/**
+ * The heart and its like count, shown on every dish, 0 included. Others tap it to like the dish;
+ * on your own dish it only shows how many likes it got.
+ */
 function LikeButton({ post }: { post: TavernPost }) {
   const like = useLikePost(post.id);
-  const count = post.likeCount > 0 ? (
+  const count = (
     <AppText variant="label" tabular color={post.liked ? 'danger' : 'textSecondary'}>
       {formatNumber(post.likeCount)}
     </AppText>
-  ) : null;
+  );
 
   if (post.mine) {
-    if (!post.likeCount) return null;
+    const hasLikes = post.likeCount > 0;
     return (
       <View style={styles.likes} accessibilityLabel={likesLabel(post.likeCount)}>
-        <Icon name="heartFill" size={16} color="danger" />
+        <Icon name={hasLikes ? 'heartFill' : 'heart'} size={16} color={hasLikes ? 'danger' : 'textSecondary'} />
         {count}
       </View>
     );
