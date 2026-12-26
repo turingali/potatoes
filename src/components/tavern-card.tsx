@@ -143,7 +143,7 @@ function likesLabel(count: number) {
 
 /** A heart others tap to like the dish. On your own dish it only shows how many likes it got. */
 function LikeButton({ post }: { post: TavernPost }) {
-  const like = useLikePost();
+  const like = useLikePost(post.id);
   const count = post.likeCount > 0 ? (
     <AppText variant="label" tabular color={post.liked ? 'danger' : 'textSecondary'}>
       {formatNumber(post.likeCount)}
@@ -161,9 +161,7 @@ function LikeButton({ post }: { post: TavernPost }) {
   }
   return (
     <Pressable
-      onPress={() =>
-        like.mutate({ postId: post.id, liked: !post.liked, before: { liked: post.liked, likeCount: post.likeCount } })
-      }
+      onPress={() => like.mutate({})}
       hitSlop={8}
       accessibilityRole="button"
       accessibilityState={{ selected: post.liked }}

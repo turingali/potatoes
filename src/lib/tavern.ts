@@ -61,21 +61,49 @@ function setLikeState(queryClient: QueryClient, postId: string, like: LikeState)
   }
 }
 
-/** Like or unlike someone's post. The heart changes at once and goes back if the server says no. */
-export function useLikePost() {
+/** One tap on a heart. Its direction is set when the tap is queued, from the hearts before it. */
+type LikeTap = { liked?: boolean };
+
+/**
+ * Taps on one post's heart. Each tap flips the heart at once, judged from the taps before it
+ * rather than the last render, so quick taps alternate. Taps reach the server in order, and only
+ * the last one's answer (or a refetch, if it failed) replaces the heart, so a slow earlier reply
+ * can't undo a later tap. Call `mutate({})` for each tap.
+ */
+export function useLikePost(postId: string) {
   const queryClient = useQueryClient();
+  const mutationKey = ['likePost', postId];
+  // isMutating counts this mutation too while its callbacks run.
+  const isLastTap = () => queryClient.isMutating({ mutationKey }) <= 1;
   return useMutation({
-    mutationFn: ({ postId, liked }: { postId: string; liked: boolean; before: LikeState }) =>
-      likePost(postId, { liked }),
-    onMutate: async ({ postId, liked, before }) => {
+    mutationKey,
+    scope: { id: `likePost:${postId}` },
+    mutationFn: (tap: LikeTap) => likePost(postId, { liked: tap.liked ?? true }),
+    onMutate: async (tap) => {
+      const post = [TAVERN_KEY, COOKS_KEY]
+        .flatMap((queryKey) => queryClient.getQueriesData<InfiniteData<TavernPage>>({ queryKey }))
+        .flatMap(([, data]) => data?.pages?.flatMap((p) => p.posts) ?? [])
+        .find((p) => p.id === postId);
+      if (!post) return;
+      tap.liked = !post.liked;
+      setLikeState(queryClient, postId, {
+        liked: tap.liked,
+        likeCount: Math.max(0, post.likeCount + (tap.liked ? 1 : -1)),
+      });
+      // Stop refetches that started before the tap from overwriting it.
       await Promise.all([
-        queryClient.cancelQueries({ queryKey: TAVERN_KEY }),
-        queryClient.cancelQueries({ queryKey: COOKS_KEY }),
+        queryClient.cancelQueries({ queryKey: TAVERN_KEY }, { revert: false }),
+        queryClient.cancelQueries({ queryKey: COOKS_KEY }, { revert: false }),
       ]);
-      setLikeState(queryClient, postId, { liked, likeCount: Math.max(0, before.likeCount + (liked ? 1 : -1)) });
     },
-    onSuccess: (like, { postId }) => setLikeState(queryClient, postId, like),
-    onError: (_error, { postId, before }) => setLikeState(queryClient, postId, before),
+    onSuccess: (like) => {
+      if (isLastTap()) setLikeState(queryClient, postId, like);
+    },
+    onError: () => {
+      if (!isLastTap()) return;
+      void queryClient.invalidateQueries({ queryKey: TAVERN_KEY });
+      void queryClient.invalidateQueries({ queryKey: COOKS_KEY });
+    },
   });
 }
 
