@@ -9,6 +9,7 @@ import type { Meal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
+import { CalorieCard } from '@/components/calorie-card';
 import { DayStrip } from '@/components/day-strip';
 import { BossCard } from '@/components/game/boss-card';
 import { BuffBar } from '@/components/game/buff-bar';
@@ -18,7 +19,6 @@ import { MealSection } from '@/components/meal-section';
 import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
-import { SummaryCard } from '@/components/summary-card';
 import { SupplementsCard } from '@/components/supplements-card';
 import { radius, spacing } from '@/constants/theme';
 import { buffsFor, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from '@/lib/game';
@@ -122,7 +122,7 @@ export default function TodayScreen() {
           />
         ) : (
           <>
-            <SummaryCard meals={meals} intakes={intakes} />
+            <CalorieCard meals={meals} intakes={intakes} isToday={isToday(day)} />
             {game ? <Hotbar entries={game.hotbar} day={day} dayMeals={meals} /> : null}
             <BuffBar buffs={buffs} isToday={isToday(day)} />
             <SupplementsCard day={day} intakes={intakes} />
@@ -175,7 +175,7 @@ function LoadingState() {
   const styles = useStyles();
   return (
     <View style={styles.loading}>
-      <Skeleton height={148} rounded={radius.lg} />
+      <Skeleton height={330} rounded={radius.lg} />
       <Skeleton width={120} height={22} />
       <Skeleton height={80} rounded={radius.lg} />
       <Skeleton width={100} height={22} />

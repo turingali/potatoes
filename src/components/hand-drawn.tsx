@@ -79,10 +79,12 @@ export function HandFrame({ children, style, contentStyle, muted }: HandFramePro
 // ---- Sketches ----
 
 const SKETCHES = {
+  avocado: require('@/assets/sketches/avocado.png'),
   banana: require('@/assets/sketches/banana.png'),
   bolt: require('@/assets/sketches/bolt.png'),
   boss: require('@/assets/sketches/boss.png'),
   bowl: require('@/assets/sketches/bowl.png'),
+  bread: require('@/assets/sketches/bread.png'),
   drumstick: require('@/assets/sketches/drumstick.png'),
   heart: require('@/assets/sketches/heart.png'),
   leaf: require('@/assets/sketches/leaf.png'),
