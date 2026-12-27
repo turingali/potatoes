@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestTavern(t *testing.T) {
@@ -170,6 +171,63 @@ func TestTavern(t *testing.T) {
 		}
 		if p := postFor(carol); p["liked"] != true {
 			t.Errorf("carol's like isn't marked: %v", p["liked"])
+		}
+	})
+
+	t.Run("posting a dish", func(t *testing.T) {
+		dana := &client{t: t, srv: srv}
+		dana.signIn("google:dana:dana@example.com")
+		for _, name := range []string{"", "   "} {
+			if s, _ := dana.do("POST", "/tavern", map[string]any{"name": name, "mealType": "lunch"}); s != 422 {
+				t.Errorf("name %q: %d, want 422", name, s)
+			}
+		}
+		s, plain := dana.do("POST", "/tavern", map[string]any{"name": " Toast ", "mealType": "snack"})
+		if s != 201 || plain["name"] != "Toast" || plain["description"] != nil || plain["tavernOnly"] != true || plain["mine"] != true {
+			t.Fatalf("name only: %d %v", s, plain)
+		}
+		s, full := dana.do("POST", "/tavern", map[string]any{
+			"name": "Dal", "mealType": "dinner", "description": "Slow cooked", "kcal": 320, "proteinG": 18,
+		})
+		if s != 201 || full["description"] != "Slow cooked" || full["totals"].(map[string]any)["kcal"] != float64(320) {
+			t.Fatalf("with everything: %d %v", s, full)
+		}
+		dalID := full["id"].(string)
+
+		names := func(c *client, who string) string {
+			_, page := c.do("GET", "/tavern?limit=50&who="+who, nil)
+			var out []string
+			for _, p := range page["posts"].([]any) {
+				out = append(out, p.(map[string]any)["name"].(string))
+			}
+			return strings.Join(out, ",")
+		}
+		if got := names(dana, "mine"); got != "Dal,Toast" {
+			t.Errorf("dana's own = %q", got)
+		}
+		if got := names(dana, "others"); strings.Contains(got, "Dal") || !strings.Contains(got, "Loaf") {
+			t.Errorf("others, for dana = %q", got)
+		}
+		if got := names(bob, "others"); !strings.HasPrefix(got, "Dal,Toast") || strings.Contains(got, "Loaf") {
+			t.Errorf("others, for bob = %q", got)
+		}
+
+		now := time.Now().UTC()
+		day := "/meals?from=" + now.Add(-time.Hour).Format(time.RFC3339) + "&to=" + now.Add(time.Hour).Format(time.RFC3339)
+		if _, log := dana.do("GET", day, nil); len(log["meals"].([]any)) != 0 {
+			t.Errorf("a Tavern post is in the food log: %v", log)
+		}
+		if s, _ := dana.do("PUT", "/meals/"+dalID+"/share", map[string]bool{"shared": false}); s != 404 {
+			t.Errorf("unpin a Tavern-only post: %d, want 404", s)
+		}
+		if s, _ := bob.do("DELETE", "/meals/"+dalID, nil); s != 404 {
+			t.Errorf("bob deletes dana's post: %d, want 404", s)
+		}
+		if s, _ := dana.do("DELETE", "/meals/"+dalID, nil); s != 204 {
+			t.Errorf("dana deletes her post: %d, want 204", s)
+		}
+		if got := names(dana, "mine"); got != "Toast" {
+			t.Errorf("after deleting = %q", got)
 		}
 	})
 

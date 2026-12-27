@@ -1,6 +1,7 @@
 -- name: ListMeals :many
 SELECT * FROM meals
 WHERE user_id = sqlc.arg(user_id)
+  AND NOT tavern_only
   AND eaten_at >= sqlc.arg(from_time)
   AND eaten_at < sqlc.arg(to_time)
 ORDER BY eaten_at;
@@ -12,6 +13,11 @@ WHERE id = $1 AND user_id = $2;
 -- name: CreateMeal :one
 INSERT INTO meals (user_id, eaten_at, meal_type, name, note)
 VALUES ($1, $2, $3, $4, $5)
+RETURNING *;
+
+-- name: CreateTavernPost :one
+INSERT INTO meals (user_id, eaten_at, meal_type, name, description, tavern_only, shared_at)
+VALUES ($1, now(), $2, $3, $4, true, now())
 RETURNING *;
 
 -- name: UpdateMeal :one

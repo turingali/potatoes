@@ -5,6 +5,7 @@
  * Food tracking: meals, amounts, nutrition and photos.
  * OpenAPI spec version: 0.1.0
  */
+import type { ListTavernWho } from './listTavernWho';
 
 export type ListTavernParams = {
   /** From the previous page's nextCursor */
@@ -14,4 +15,6 @@ export type ListTavernParams = {
    * @maximum 50
    */
   limit?: number;
+  /** Whose dishes: everyone's, everyone's but yours, or only yours */
+  who?: ListTavernWho;
 };

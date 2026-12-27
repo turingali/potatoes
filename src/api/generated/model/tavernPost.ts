@@ -12,7 +12,14 @@ import type { TavernPostMealType } from './tavernPostMealType';
 import type { Totals } from './totals';
 
 export interface TavernPost {
+  /** A URL to the JSON Schema for this object. */
+  readonly $schema?: string;
   cook: Cook;
+  /**
+     * What the cook wrote about it
+     * @nullable
+     */
+  description: string | null;
   eatenAt: string;
   /** The meal's ID */
   id: string;
@@ -27,5 +34,7 @@ export interface TavernPost {
   name: string;
   photo?: Photo;
   sharedAt: string;
+  /** Posted straight to the Tavern, so it isn't in the cook's food log */
+  tavernOnly: boolean;
   totals: Totals;
 }

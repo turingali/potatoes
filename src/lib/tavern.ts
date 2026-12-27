@@ -1,8 +1,10 @@
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 
-import { likePost, listCookPosts, listTavern } from '@/api/generated/endpoints';
-import type { LikeState, TavernPage, Totals } from '@/api/generated/model';
-import { COOKS_KEY, TAVERN_KEY } from '@/lib/query-client';
+import { deleteMeal, getGetMealQueryKey, likePost, listCookPosts, listTavern, shareMeal } from '@/api/generated/endpoints';
+import type { LikeState, TavernPage, TavernPost, Totals } from '@/api/generated/model';
+import { track } from '@/lib/analytics';
+import { MEAL_TYPE_LABELS, type MealType } from '@/lib/meals';
+import { COOKS_KEY, MEALS_LIST_KEY, TAVERN_KEY } from '@/lib/query-client';
 
 export type StarTier = 'silver' | 'gold' | 'purple';
 
@@ -29,15 +31,31 @@ export function qualityStar(totals: Totals): QualityStar | null {
   return null;
 }
 
+/** The line under a dish's name: what its cook wrote, or for a logged meal, the meal and its foods. */
+export function aboutPost(post: TavernPost): string {
+  if (post.tavernOnly) return post.description ?? '';
+  const madeOf = post.items.map((i) => i.name).join(', ');
+  return `${MEAL_TYPE_LABELS[post.mealType as MealType]}${madeOf && madeOf !== post.name ? ` · ${madeOf}` : ''}`;
+}
+
+export function hasMacros(t: Totals): boolean {
+  return t.proteinG > 0 || t.carbsG > 0 || t.fatG > 0 || t.fiberG > 0;
+}
+
 const PAGE_SIZE = 15;
 
-/** The board, newest pins first; or one cook's pins when `username` is given. */
-export function useTavernFeed(username?: string) {
+/** Whose dishes to show: one cook's, your own, or everyone else's. */
+export type TavernSource = { username: string } | { who: 'mine' | 'others' };
+
+/** Dishes on the board, newest first. */
+export function useTavernFeed(source: TavernSource) {
   return useInfiniteQuery({
-    queryKey: username ? [...COOKS_KEY, username, 'posts'] : [...TAVERN_KEY],
+    queryKey: 'username' in source ? [...COOKS_KEY, source.username, 'posts'] : [...TAVERN_KEY, source.who],
     queryFn: ({ pageParam }): Promise<TavernPage> => {
       const params = { limit: PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) };
-      return username ? listCookPosts(username, params) : listTavern(params);
+      return 'username' in source
+        ? listCookPosts(source.username, params)
+        : listTavern({ ...params, who: source.who });
     },
     initialPageParam: '',
     getNextPageParam: (last) => last.nextCursor,
@@ -117,6 +135,26 @@ export function useLikePost(postId: string) {
       // Others may have liked it meanwhile; refresh the count when the network allows.
       void queryClient.invalidateQueries({ queryKey: TAVERN_KEY });
       void queryClient.invalidateQueries({ queryKey: COOKS_KEY });
+    },
+  });
+}
+
+/** Takes your own dish off the board. A logged meal is only unpinned. */
+export function useRemovePost(post: TavernPost) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      if (post.tavernOnly) await deleteMeal(post.id);
+      else await shareMeal(post.id, { shared: false });
+    },
+    onSuccess: async () => {
+      if (post.tavernOnly) track('dish_deleted');
+      else track('meal_pinned', { pinned: false });
+      await Promise.all(
+        [TAVERN_KEY, COOKS_KEY, MEALS_LIST_KEY, getGetMealQueryKey(post.id)].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      );
     },
   });
 }

@@ -39,12 +39,9 @@ export function startPhotoUpload(mealId: string, mealName: string, photo: Picked
     try {
       const meal = await uploadMealPhoto(mealId, photo);
       queryClient.setQueryData(getGetMealQueryKey(mealId), meal);
-      // Keep showing the local copy until the list has the uploaded one, so it never flickers.
-      await queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });
-      if (meal.sharedAt) {
-        void queryClient.invalidateQueries({ queryKey: TAVERN_KEY });
-        void queryClient.invalidateQueries({ queryKey: COOKS_KEY });
-      }
+      // Keep showing the local copy until the lists have the uploaded one, so it never flickers.
+      const lists = meal.sharedAt ? [MEALS_LIST_KEY, TAVERN_KEY, COOKS_KEY] : [MEALS_LIST_KEY];
+      await Promise.all(lists.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
       update((m) => m.delete(mealId));
       track('photo_uploaded', { ok: true });
     } catch (e) {

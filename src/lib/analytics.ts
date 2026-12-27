@@ -29,6 +29,9 @@ type Events = {
   meal_relogged: { meal_type: string };
   meal_deleted: Record<string, never>;
   meal_pinned: { pinned: boolean };
+  dish_posted: { has_photo: boolean; has_description: boolean; has_nutrition: boolean };
+  dish_deleted: Record<string, never>;
+  welcome_finished: { skipped: boolean };
   photo_uploaded: { ok: boolean };
   saved_meal_created: { items: number };
   supplement_taken: Record<string, never>;

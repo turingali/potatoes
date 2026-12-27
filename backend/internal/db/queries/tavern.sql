@@ -1,7 +1,8 @@
 -- name: SetMealShared :one
--- Pinning keeps the original pin time if it's already pinned.
+-- Pinning keeps the original pin time if it's already pinned. Tavern-only posts have no private
+-- state to go back to; they're deleted instead.
 UPDATE meals SET shared_at = CASE WHEN sqlc.arg(shared)::bool THEN COALESCE(shared_at, now()) END
-WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
+WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id) AND NOT tavern_only
 RETURNING *;
 
 -- name: ListTavern :many
@@ -15,6 +16,7 @@ WHERE m.shared_at IS NOT NULL
   AND u.username IS NOT NULL
   AND (m.shared_at, m.id) < (sqlc.arg(before_at)::timestamptz, sqlc.arg(before_id)::uuid)
   AND (sqlc.narg(cook_id)::uuid IS NULL OR m.user_id = sqlc.narg(cook_id)::uuid)
+  AND (sqlc.narg(exclude_id)::uuid IS NULL OR m.user_id <> sqlc.narg(exclude_id)::uuid)
 ORDER BY m.shared_at DESC, m.id DESC
 LIMIT sqlc.arg(page_size);
 

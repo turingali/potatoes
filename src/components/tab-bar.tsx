@@ -98,6 +98,9 @@ function AddButton() {
         ? { label: 'Import a recipe', run: () => router.push('/import-recipe') }
         : { label: 'Create saved meal', run: () => router.push('/saved-meal') };
     }
+    if (pathname.startsWith('/tavern')) {
+      return { label: 'Post a dish', run: () => router.push('/post-dish') };
+    }
     if (pathname.startsWith('/supplements')) {
       return { label: 'Add supplement', run: () => router.push('/supplement') };
     }

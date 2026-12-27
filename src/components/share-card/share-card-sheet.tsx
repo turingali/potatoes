@@ -45,7 +45,7 @@ export function ShareCardSheet({ post, visible, onClose }: Props) {
   // Only your own dishes can be shared, so these are your meals; usually already cached from Today.
   const range = dayRange(startOfDay(new Date(post.eatenAt)));
   // Loaded as soon as the sheet opens, so switching to Story is instant.
-  const wantDay = visible;
+  const wantDay = visible && !post.tavernOnly;
   const dayMeals = useListMeals(range, { query: { enabled: wantDay } });
   const dayIntakes = useListSupplementIntakes(range, { query: { enabled: wantDay } });
   const day =
@@ -121,7 +121,7 @@ export function ShareCardSheet({ post, visible, onClose }: Props) {
                 icon="share"
                 onPress={share}
                 loading={sharing}
-                disabled={format === 'story' && !day && !dayFailed}
+                disabled={format === 'story' && wantDay && !day && !dayFailed}
               />
             </View>
           </View>

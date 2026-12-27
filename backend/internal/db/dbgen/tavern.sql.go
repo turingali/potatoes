@@ -65,7 +65,7 @@ func (q *Queries) LikeMeal(ctx context.Context, arg LikeMealParams) error {
 }
 
 const listTavern = `-- name: ListTavern :many
-SELECT m.id, m.user_id, m.eaten_at, m.meal_type, m.name, m.note, m.created_at, m.updated_at, m.shared_at, u.username AS cook_username, u.picture_url AS cook_picture_url,
+SELECT m.id, m.user_id, m.eaten_at, m.meal_type, m.name, m.note, m.created_at, m.updated_at, m.shared_at, m.tavern_only, m.description, u.username AS cook_username, u.picture_url AS cook_picture_url,
   (SELECT count(*) FROM meal_likes l WHERE l.meal_id = m.id) AS like_count,
   EXISTS (SELECT 1 FROM meal_likes l WHERE l.meal_id = m.id AND l.user_id = $1::uuid) AS liked
 FROM meals m
@@ -74,16 +74,18 @@ WHERE m.shared_at IS NOT NULL
   AND u.username IS NOT NULL
   AND (m.shared_at, m.id) < ($2::timestamptz, $3::uuid)
   AND ($4::uuid IS NULL OR m.user_id = $4::uuid)
+  AND ($5::uuid IS NULL OR m.user_id <> $5::uuid)
 ORDER BY m.shared_at DESC, m.id DESC
-LIMIT $5
+LIMIT $6
 `
 
 type ListTavernParams struct {
-	ViewerID uuid.UUID   `json:"viewer_id"`
-	BeforeAt time.Time   `json:"before_at"`
-	BeforeID uuid.UUID   `json:"before_id"`
-	CookID   pgtype.UUID `json:"cook_id"`
-	PageSize int32       `json:"page_size"`
+	ViewerID  uuid.UUID   `json:"viewer_id"`
+	BeforeAt  time.Time   `json:"before_at"`
+	BeforeID  uuid.UUID   `json:"before_id"`
+	CookID    pgtype.UUID `json:"cook_id"`
+	ExcludeID pgtype.UUID `json:"exclude_id"`
+	PageSize  int32       `json:"page_size"`
 }
 
 type ListTavernRow struct {
@@ -101,6 +103,7 @@ func (q *Queries) ListTavern(ctx context.Context, arg ListTavernParams) ([]ListT
 		arg.BeforeAt,
 		arg.BeforeID,
 		arg.CookID,
+		arg.ExcludeID,
 		arg.PageSize,
 	)
 	if err != nil {
@@ -120,6 +123,8 @@ func (q *Queries) ListTavern(ctx context.Context, arg ListTavernParams) ([]ListT
 			&i.Meal.CreatedAt,
 			&i.Meal.UpdatedAt,
 			&i.Meal.SharedAt,
+			&i.Meal.TavernOnly,
+			&i.Meal.Description,
 			&i.CookUsername,
 			&i.CookPictureUrl,
 			&i.LikeCount,
@@ -137,8 +142,8 @@ func (q *Queries) ListTavern(ctx context.Context, arg ListTavernParams) ([]ListT
 
 const setMealShared = `-- name: SetMealShared :one
 UPDATE meals SET shared_at = CASE WHEN $1::bool THEN COALESCE(shared_at, now()) END
-WHERE id = $2 AND user_id = $3
-RETURNING id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at
+WHERE id = $2 AND user_id = $3 AND NOT tavern_only
+RETURNING id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at, tavern_only, description
 `
 
 type SetMealSharedParams struct {
@@ -147,7 +152,8 @@ type SetMealSharedParams struct {
 	UserID uuid.UUID `json:"user_id"`
 }
 
-// Pinning keeps the original pin time if it's already pinned.
+// Pinning keeps the original pin time if it's already pinned. Tavern-only posts have no private
+// state to go back to; they're deleted instead.
 func (q *Queries) SetMealShared(ctx context.Context, arg SetMealSharedParams) (Meal, error) {
 	row := q.db.QueryRow(ctx, setMealShared, arg.Shared, arg.ID, arg.UserID)
 	var i Meal
@@ -161,6 +167,8 @@ func (q *Queries) SetMealShared(ctx context.Context, arg SetMealSharedParams) (M
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SharedAt,
+		&i.TavernOnly,
+		&i.Description,
 	)
 	return i, err
 }

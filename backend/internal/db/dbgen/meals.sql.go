@@ -15,7 +15,7 @@ import (
 const createMeal = `-- name: CreateMeal :one
 INSERT INTO meals (user_id, eaten_at, meal_type, name, note)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at
+RETURNING id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at, tavern_only, description
 `
 
 type CreateMealParams struct {
@@ -45,6 +45,45 @@ func (q *Queries) CreateMeal(ctx context.Context, arg CreateMealParams) (Meal, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SharedAt,
+		&i.TavernOnly,
+		&i.Description,
+	)
+	return i, err
+}
+
+const createTavernPost = `-- name: CreateTavernPost :one
+INSERT INTO meals (user_id, eaten_at, meal_type, name, description, tavern_only, shared_at)
+VALUES ($1, now(), $2, $3, $4, true, now())
+RETURNING id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at, tavern_only, description
+`
+
+type CreateTavernPostParams struct {
+	UserID      uuid.UUID `json:"user_id"`
+	MealType    string    `json:"meal_type"`
+	Name        string    `json:"name"`
+	Description *string   `json:"description"`
+}
+
+func (q *Queries) CreateTavernPost(ctx context.Context, arg CreateTavernPostParams) (Meal, error) {
+	row := q.db.QueryRow(ctx, createTavernPost,
+		arg.UserID,
+		arg.MealType,
+		arg.Name,
+		arg.Description,
+	)
+	var i Meal
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.EatenAt,
+		&i.MealType,
+		&i.Name,
+		&i.Note,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.SharedAt,
+		&i.TavernOnly,
+		&i.Description,
 	)
 	return i, err
 }
@@ -77,7 +116,7 @@ func (q *Queries) DeleteMealItems(ctx context.Context, mealID uuid.UUID) error {
 }
 
 const getMeal = `-- name: GetMeal :one
-SELECT id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at FROM meals
+SELECT id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at, tavern_only, description FROM meals
 WHERE id = $1 AND user_id = $2
 `
 
@@ -99,6 +138,8 @@ func (q *Queries) GetMeal(ctx context.Context, arg GetMealParams) (Meal, error) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SharedAt,
+		&i.TavernOnly,
+		&i.Description,
 	)
 	return i, err
 }
@@ -191,8 +232,9 @@ func (q *Queries) ListMealItems(ctx context.Context, mealIds []uuid.UUID) ([]Mea
 }
 
 const listMeals = `-- name: ListMeals :many
-SELECT id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at FROM meals
+SELECT id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at, tavern_only, description FROM meals
 WHERE user_id = $1
+  AND NOT tavern_only
   AND eaten_at >= $2
   AND eaten_at < $3
 ORDER BY eaten_at
@@ -223,6 +265,8 @@ func (q *Queries) ListMeals(ctx context.Context, arg ListMealsParams) ([]Meal, e
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.SharedAt,
+			&i.TavernOnly,
+			&i.Description,
 		); err != nil {
 			return nil, err
 		}
@@ -242,7 +286,7 @@ UPDATE meals SET
     note       = $6,
     updated_at = now()
 WHERE id = $1 AND user_id = $2
-RETURNING id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at
+RETURNING id, user_id, eaten_at, meal_type, name, note, created_at, updated_at, shared_at, tavern_only, description
 `
 
 type UpdateMealParams struct {
@@ -274,6 +318,8 @@ func (q *Queries) UpdateMeal(ctx context.Context, arg UpdateMealParams) (Meal, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SharedAt,
+		&i.TavernOnly,
+		&i.Description,
 	)
 	return i, err
 }

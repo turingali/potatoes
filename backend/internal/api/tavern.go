@@ -1,7 +1,7 @@
 package api
 
 // The Tavern: meals people chose to pin to a shared board, plus cook names and profiles.
-// Meals are private unless pinned. Posts show the cook name only, never the person's email,
+// Meals are private unless pinned; dishes can also be posted here without logging them. Posts show the cook name only, never the person's email,
 // real name or account photo.
 
 import (
@@ -104,6 +104,72 @@ func (s *Server) shareMeal(ctx context.Context, in *ShareMealInput) (*MealOutput
 	return s.mealOutput(ctx, row)
 }
 
+// ---- Posting ----
+
+type CreatePostInput struct {
+	Body struct {
+		Name        string   `json:"name" minLength:"1" maxLength:"200" example:"Paneer bowl"`
+		Description *string  `json:"description,omitempty" nullable:"true" maxLength:"500" doc:"Shown to everyone in the Tavern"`
+		MealType    string   `json:"mealType" enum:"breakfast,lunch,dinner,snack"`
+		Kcal        *int32   `json:"kcal,omitempty" nullable:"true" minimum:"0" maximum:"10000"`
+		ProteinG    *float64 `json:"proteinG,omitempty" nullable:"true" minimum:"0" maximum:"1000"`
+		CarbsG      *float64 `json:"carbsG,omitempty" nullable:"true" minimum:"0" maximum:"1000"`
+		FatG        *float64 `json:"fatG,omitempty" nullable:"true" minimum:"0" maximum:"1000"`
+		FiberG      *float64 `json:"fiberG,omitempty" nullable:"true" minimum:"0" maximum:"1000"`
+	}
+}
+
+type CreatePostOutput struct{ Body TavernPost }
+
+// createPost puts a dish on the board without adding it to the food log.
+func (s *Server) createPost(ctx context.Context, in *CreatePostInput) (*CreatePostOutput, error) {
+	b := in.Body
+	name := strings.TrimSpace(b.Name)
+	if name == "" {
+		return nil, huma.Error422UnprocessableEntity("Give your dish a name.")
+	}
+	var description *string
+	if b.Description != nil {
+		if d := strings.TrimSpace(*b.Description); d != "" {
+			description = &d
+		}
+	}
+	me, err := s.q.GetUserByID(ctx, s.userID(ctx))
+	if err != nil {
+		return nil, err
+	}
+	if me.Username == nil {
+		return nil, huma.Error409Conflict("Pick a cook name before posting to the Tavern.")
+	}
+	// Nutrition lives on items, so a dish with numbers gets one item: a serving of itself.
+	var items []ItemInput
+	if b.Kcal != nil || b.ProteinG != nil || b.CarbsG != nil || b.FatG != nil || b.FiberG != nil {
+		items = []ItemInput{{
+			Name: name, Amount: 1, Unit: "serving",
+			Kcal: b.Kcal, ProteinG: b.ProteinG, CarbsG: b.CarbsG, FatG: b.FatG, FiberG: b.FiberG,
+		}}
+	}
+	var post TavernPost
+	err = s.inTx(ctx, func(q *dbgen.Queries) error {
+		row, err := q.CreateTavernPost(ctx, dbgen.CreateTavernPostParams{
+			UserID: me.ID, MealType: b.MealType, Name: name, Description: description,
+		})
+		if err != nil {
+			return err
+		}
+		saved, err := insertMealItems(ctx, q, row.ID, items)
+		if err != nil {
+			return err
+		}
+		post = toPost(row, toMeal(row, saved), Cook{Username: *me.Username, PictureURL: me.PictureUrl}, me.ID)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &CreatePostOutput{Body: post}, nil
+}
+
 // ---- Likes ----
 
 type LikePostInput struct {
@@ -168,20 +234,35 @@ type TavernItem struct {
 	Unit   string  `json:"unit"`
 }
 
-// TavernPost is a pinned meal as others see it: no note, no exact nutrition per food.
+// TavernPost is a pinned meal or posted dish as others see it: no note, no exact nutrition per food.
 type TavernPost struct {
-	ID        uuid.UUID    `json:"id" doc:"The meal's ID"`
-	Cook      Cook         `json:"cook"`
-	Name      string       `json:"name"`
-	MealType  string       `json:"mealType" enum:"breakfast,lunch,dinner,snack"`
-	EatenAt   time.Time    `json:"eatenAt"`
-	SharedAt  time.Time    `json:"sharedAt"`
-	Items     []TavernItem `json:"items"`
-	Totals    Totals       `json:"totals"`
-	Photo     *Photo       `json:"photo,omitempty"`
-	Mine      bool         `json:"mine" doc:"Pinned by the signed-in user"`
-	LikeCount int64        `json:"likeCount" doc:"How many people liked this post"`
-	Liked     bool         `json:"liked" doc:"The signed-in user liked this post"`
+	ID          uuid.UUID    `json:"id" doc:"The meal's ID"`
+	Cook        Cook         `json:"cook"`
+	Name        string       `json:"name"`
+	MealType    string       `json:"mealType" enum:"breakfast,lunch,dinner,snack"`
+	EatenAt     time.Time    `json:"eatenAt"`
+	SharedAt    time.Time    `json:"sharedAt"`
+	Items       []TavernItem `json:"items"`
+	Totals      Totals       `json:"totals"`
+	Photo       *Photo       `json:"photo,omitempty"`
+	Mine        bool         `json:"mine" doc:"Pinned by the signed-in user"`
+	LikeCount   int64        `json:"likeCount" doc:"How many people liked this post"`
+	Liked       bool         `json:"liked" doc:"The signed-in user liked this post"`
+	Description *string      `json:"description" nullable:"true" doc:"What the cook wrote about it"`
+	TavernOnly  bool         `json:"tavernOnly" doc:"Posted straight to the Tavern, so it isn't in the cook's food log"`
+}
+
+// toPost has no likes yet; the caller fills them in.
+func toPost(row dbgen.Meal, m Meal, cook Cook, viewer uuid.UUID) TavernPost {
+	items := make([]TavernItem, len(m.Items))
+	for i, it := range m.Items {
+		items[i] = TavernItem{Name: it.Name, Amount: it.Amount, Unit: it.Unit}
+	}
+	return TavernPost{
+		ID: m.ID, Cook: cook, Name: m.Name, MealType: m.MealType,
+		EatenAt: m.EatenAt, SharedAt: row.SharedAt.Time.UTC(), Items: items, Totals: m.Totals,
+		Photo: m.Photo, Mine: row.UserID == viewer, Description: row.Description, TavernOnly: row.TavernOnly,
+	}
 }
 
 type TavernPage struct {
@@ -192,6 +273,11 @@ type TavernPage struct {
 type TavernInput struct {
 	Cursor string `query:"cursor" doc:"From the previous page's nextCursor"`
 	Limit  int    `query:"limit" minimum:"1" maximum:"50" default:"20"`
+}
+
+type ListTavernInput struct {
+	TavernInput
+	Who string `query:"who" enum:"everyone,others,mine" default:"everyone" doc:"Whose dishes: everyone's, everyone's but yours, or only yours"`
 }
 
 type TavernOutput struct{ Body TavernPage }
@@ -240,7 +326,7 @@ func decodeCursor(c string) (time.Time, uuid.UUID, error) {
 	return t, u, err
 }
 
-func (s *Server) tavernPage(ctx context.Context, in TavernInput, cookID *uuid.UUID) (*TavernPage, error) {
+func (s *Server) tavernPage(ctx context.Context, in TavernInput, cookID, excludeID *uuid.UUID) (*TavernPage, error) {
 	beforeAt, beforeID, err := decodeCursor(in.Cursor)
 	if err != nil {
 		return nil, huma.Error422UnprocessableEntity("Invalid cursor.")
@@ -251,7 +337,7 @@ func (s *Server) tavernPage(ctx context.Context, in TavernInput, cookID *uuid.UU
 	}
 	me := s.userID(ctx)
 	rows, err := s.q.ListTavern(ctx, dbgen.ListTavernParams{
-		ViewerID: me, BeforeAt: beforeAt, BeforeID: beforeID, CookID: pgUUID(cookID), PageSize: int32(limit + 1),
+		ViewerID: me, BeforeAt: beforeAt, BeforeID: beforeID, CookID: pgUUID(cookID), ExcludeID: pgUUID(excludeID), PageSize: int32(limit + 1),
 	})
 	if err != nil {
 		return nil, err
@@ -270,16 +356,9 @@ func (s *Server) tavernPage(ctx context.Context, in TavernInput, cookID *uuid.UU
 	}
 	page := &TavernPage{Posts: make([]TavernPost, len(rows))}
 	for i, r := range rows {
-		m := full[i]
-		items := make([]TavernItem, len(m.Items))
-		for j, it := range m.Items {
-			items[j] = TavernItem{Name: it.Name, Amount: it.Amount, Unit: it.Unit}
-		}
-		page.Posts[i] = TavernPost{
-			ID: m.ID, Cook: Cook{Username: *r.CookUsername, PictureURL: r.CookPictureUrl}, Name: m.Name, MealType: m.MealType,
-			EatenAt: m.EatenAt, SharedAt: r.Meal.SharedAt.Time.UTC(), Items: items, Totals: m.Totals,
-			Photo: m.Photo, Mine: r.Meal.UserID == me, LikeCount: r.LikeCount, Liked: r.Liked,
-		}
+		post := toPost(r.Meal, full[i], Cook{Username: *r.CookUsername, PictureURL: r.CookPictureUrl}, me)
+		post.LikeCount, post.Liked = r.LikeCount, r.Liked
+		page.Posts[i] = post
 	}
 	if hasMore {
 		last := rows[len(rows)-1].Meal
@@ -303,15 +382,29 @@ func (s *Server) registerTavern(api huma.API) {
 	}, s.shareMeal)
 
 	huma.Register(api, huma.Operation{
+		OperationID: "createPost", Method: http.MethodPost, Path: "/tavern",
+		Summary: "Post a dish to the Tavern without logging it", Tags: tags,
+		DefaultStatus: http.StatusCreated,
+	}, s.createPost)
+
+	huma.Register(api, huma.Operation{
 		OperationID: "likePost", Method: http.MethodPut, Path: "/tavern/{id}/like",
 		Summary: "Like someone's pinned meal, or take the like back", Tags: tags,
 	}, s.likePost)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "listTavern", Method: http.MethodGet, Path: "/tavern",
-		Summary: "Everyone's pinned meals, newest first", Tags: tags,
-	}, func(ctx context.Context, in *TavernInput) (*TavernOutput, error) {
-		page, err := s.tavernPage(ctx, *in, nil)
+		Summary: "Dishes on the board, newest first", Tags: tags,
+	}, func(ctx context.Context, in *ListTavernInput) (*TavernOutput, error) {
+		me := s.userID(ctx)
+		var only, except *uuid.UUID
+		switch in.Who {
+		case "mine":
+			only = &me
+		case "others":
+			except = &me
+		}
+		page, err := s.tavernPage(ctx, in.TavernInput, only, except)
 		if err != nil {
 			return nil, err
 		}
@@ -343,7 +436,7 @@ func (s *Server) registerTavern(api huma.API) {
 		if err != nil {
 			return nil, err
 		}
-		page, err := s.tavernPage(ctx, in.TavernInput, &u.ID)
+		page, err := s.tavernPage(ctx, in.TavernInput, &u.ID, nil)
 		if err != nil {
 			return nil, err
 		}
