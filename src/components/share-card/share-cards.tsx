@@ -177,7 +177,7 @@ export function StoryCard({
               {isToday(eatenAt) ? 'My day so far' : `My day · ${formatDate(eatenAt, 'EEE d MMM')}`}
             </AppText>
             {day ? (
-              <SummaryCard meals={day.meals} intakes={day.intakes} compact />
+              <SummaryCard meals={day.meals} intakes={day.intakes} />
             ) : (
               <Skeleton height={112} rounded={radius.md} />
             )}
