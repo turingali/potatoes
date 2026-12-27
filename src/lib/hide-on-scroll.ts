@@ -18,14 +18,28 @@ function setHidden(next: boolean) {
   tabBarHidden.set(withTiming(next ? 1 : 0, { duration: 220 }));
 }
 
-export const showTabBar = () => setHidden(false);
+/**
+ * The list last touched. Only it moves the bar: a list left coasting on a page you've swiped or
+ * tapped away from must not hide the bar on the new one.
+ */
+let touched: object | null = null;
+
+function touch(list: object) {
+  touched = list;
+}
+
+/** For when you go somewhere else: shows the bar until a list there is scrolled. */
+export function showTabBar() {
+  touched = null;
+  setHidden(false);
+}
 
 /** Someone using a screen reader can't scroll the bar back into view by feel, so it stays put. */
 export function useKeepTabBarForScreenReaders() {
   useEffect(() => {
     const update = (on: boolean) => {
       screenReader = on;
-      if (on) showTabBar();
+      if (on) setHidden(false);
     };
     AccessibilityInfo.isScreenReaderEnabled().then(update, () => {});
     const subscription = AccessibilityInfo.addEventListener('screenReaderChanged', update);
@@ -38,7 +52,9 @@ export function useHideTabBarOnScroll() {
   const turnedAt = useRef(0);
   return {
     scrollEventThrottle: 16,
+    onTouchStart: () => touch(turnedAt),
     onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (touched !== turnedAt) return;
       const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
       // Leave out the bounce past either end on iOS, which would read as a change of direction.
       const end = Math.max(0, contentSize.height - layoutMeasurement.height);
