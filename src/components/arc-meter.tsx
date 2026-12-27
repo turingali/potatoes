@@ -16,10 +16,10 @@ const HEIGHT = 166;
 const CENTER = WIDTH / 2;
 const RADIUS = 126;
 const THICKNESS = 24;
-const POTATO = 54;
+const BANANA = 64;
 
 /**
- * A hand-drawn half circle that fills from left to right, with a potato riding the end of it.
+ * A hand-drawn half circle that fills from left to right, with a banana riding the end of it.
  * `progress` runs from 0 to 1; children sit in the middle. It slides on every change, or jumps
  * there under Reduce Motion.
  *
@@ -37,7 +37,7 @@ export function ArcMeter({ progress, width, children }: { progress: number; widt
 
   const turned = useAnimatedStyle(() => ({ transform: [{ rotate: `${(shown.get() - 1) * 180}deg` }] }));
   const turnedBack = useAnimatedStyle(() => ({ transform: [{ rotate: `${(1 - shown.get()) * 180}deg` }] }));
-  const potato = useAnimatedStyle(() => {
+  const banana = useAnimatedStyle(() => {
     const angle = Math.PI * (1 - shown.get());
     return {
       transform: [
@@ -53,7 +53,7 @@ export function ArcMeter({ progress, width, children }: { progress: number; widt
       <View style={[styles.drawing, { transform: [{ scale }] }]} importantForAccessibility="no-hide-descendants">
         <Image source={RING} style={styles.paint} tintColor={colors.surfaceMuted} fadeDuration={0} />
         <Image source={TICKS} style={styles.paint} tintColor={colors.border} fadeDuration={0} />
-        <View style={[styles.start, { backgroundColor: colors.accentFill }]} />
+        {progress > 0 ? <View style={[styles.start, { backgroundColor: colors.accentFill }]} /> : null}
         <View style={styles.window}>
           <Animated.View style={[styles.circle, turned]}>
             <View style={styles.window}>
@@ -65,8 +65,8 @@ export function ArcMeter({ progress, width, children }: { progress: number; widt
             </View>
           </Animated.View>
         </View>
-        <Animated.View style={[styles.potato, potato]}>
-          <Sketch name="potato" size={POTATO} />
+        <Animated.View style={[styles.banana, banana]}>
+          <Sketch name="banana" size={BANANA} />
         </Animated.View>
       </View>
       <View style={styles.middle}>{children}</View>
@@ -108,10 +108,10 @@ const styles = StyleSheet.create({
     height: CENTER,
     overflow: 'hidden',
   },
-  potato: {
+  banana: {
     position: 'absolute',
-    left: CENTER - POTATO / 2,
-    top: CENTER - POTATO / 2,
+    left: CENTER - BANANA / 2,
+    top: CENTER - BANANA / 2,
   },
   middle: {
     flex: 1,
