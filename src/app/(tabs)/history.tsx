@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { radius, spacing } from '@/constants/theme';
+import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
 import { dayTotals } from '@/lib/nutrition';
 import { themedStyles, useColors } from '@/lib/theme';
@@ -25,6 +26,7 @@ export default function HistoryScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
+  const hideTabBar = useHideTabBarOnScroll();
 
   const range = useMemo(() => {
     const today = startOfToday();
@@ -46,6 +48,7 @@ export default function HistoryScreen() {
 
   return (
     <ScrollView
+      {...hideTabBar}
       style={styles.screen}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[
