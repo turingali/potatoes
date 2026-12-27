@@ -1,10 +1,11 @@
-import { useRouter } from 'expo-router';
+import { useRoute, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
+import { isDrawnSheet } from '@/lib/typing-sheets';
 
 import { AppText } from './app-text';
 import { Icon } from './icon';
@@ -24,9 +25,10 @@ export function SheetFrame({ title, header, footer, children }: Props) {
   const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const drawn = isDrawnSheet(useRoute().name);
 
-  return (
-    <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+  const content = (
+    <>
       <View style={styles.header}>
         <View style={styles.flex}>
           {header ?? (
@@ -60,6 +62,12 @@ export function SheetFrame({ title, header, footer, children }: Props) {
           {footer}
         </View>
       ) : null}
+    </>
+  );
+
+  return (
+    <KeyboardAvoidingView behavior="padding" style={[styles.flex, drawn && styles.backdrop]}>
+      {drawn ? <View style={[styles.panel, { marginTop: insets.top }]}>{content}</View> : content}
     </KeyboardAvoidingView>
   );
 }
@@ -67,6 +75,16 @@ export function SheetFrame({ title, header, footer, children }: Props) {
 const useStyles = themedStyles((colors) => ({
   flex: {
     flex: 1,
+  },
+  backdrop: {
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+  panel: {
+    flex: 1,
+    overflow: 'hidden',
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',

@@ -29,6 +29,7 @@ import {
   type SupplementFormValues,
 } from '@/lib/supplements';
 import { themedStyles } from '@/lib/theme';
+import { useConfirmDiscard } from '@/lib/unsaved-changes';
 
 import { useSupplementForm } from './use-supplement-form';
 
@@ -53,6 +54,8 @@ export function SupplementEditor({ categories, initial, supplement }: Props) {
   const saving = createSupplement.isPending || updateSupplement.isPending;
   const error = createSupplement.error ?? updateSupplement.error ?? deleteSupplement.error;
 
+  const allowClosing = useConfirmDiscard(values, saving || deleteSupplement.isPending);
+
   const save = async () => {
     form.showErrors();
     if (!parsed) return;
@@ -66,6 +69,7 @@ export function SupplementEditor({ categories, initial, supplement }: Props) {
       queryClient.invalidateQueries({ queryKey: SUPPLEMENTS_LIST_KEY });
       // Saving nutrition also fills it into earlier check-offs that had none, so day totals change.
       queryClient.invalidateQueries({ queryKey: SUPPLEMENT_INTAKES_KEY });
+      allowClosing();
       router.back();
     } catch {
       // Shown in the footer.
@@ -87,6 +91,7 @@ export function SupplementEditor({ categories, initial, supplement }: Props) {
               await deleteSupplement.mutateAsync({ id: supplement.id });
               queryClient.removeQueries({ queryKey: getGetSupplementQueryKey(supplement.id) });
               queryClient.invalidateQueries({ queryKey: SUPPLEMENTS_LIST_KEY });
+              allowClosing();
               router.back();
             } catch {
               // Shown in the footer.

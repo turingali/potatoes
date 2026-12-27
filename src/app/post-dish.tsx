@@ -20,6 +20,7 @@ import { nutrientSchema } from '@/lib/nutrition';
 import { startPhotoUpload } from '@/lib/photo-uploads';
 import type { PhotoDraft } from '@/lib/photos';
 import { COOKS_KEY, TAVERN_KEY } from '@/lib/query-client';
+import { useConfirmDiscard } from '@/lib/unsaved-changes';
 
 const postSchema = z.object({
   name: z.string().trim().min(1, 'Give your dish a name').max(200, 'Keep it under 200 characters'),
@@ -71,6 +72,7 @@ export default function PostDishScreen() {
   const [photo, setPhoto] = useState<PhotoDraft>(null);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [showNutrition, setShowNutrition] = useState(false);
+  const allowClosing = useConfirmDiscard({ values, photo }, postDish.isPending);
 
   const result = postSchema.safeParse(values);
   const errorFor = (field: Field) =>
@@ -87,7 +89,12 @@ export default function PostDishScreen() {
     postDish.mutate(
       { data: { ...rest, description: description || null, mealType: mealTypeForTime(new Date()) }, photo },
       // Skipped if the sheet was closed while posting, so nobody is pulled back here.
-      { onSuccess: () => router.dismissTo({ pathname: '/tavern', params: { tab: 'you' } }) },
+      {
+        onSuccess: () => {
+          allowClosing();
+          router.dismissTo({ pathname: '/tavern', params: { tab: 'you' } });
+        },
+      },
     );
   };
 
