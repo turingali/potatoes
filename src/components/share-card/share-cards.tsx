@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/skeleton';
 import { SummaryCard } from '@/components/summary-card';
 import { colors, radius, spacing } from '@/constants/theme';
 import { formatNumber, MEAL_TYPE_LABELS, type MealType } from '@/lib/meals';
-import { qualityStar } from '@/lib/tavern';
+import { aboutPost, hasMacros, qualityStar } from '@/lib/tavern';
 
 import { BASE_WIDTH, FORMATS } from './formats';
 
@@ -94,11 +94,6 @@ function Brand() {
   );
 }
 
-function madeOfText(post: TavernPost) {
-  const madeOf = post.items.map((i) => i.name).join(', ');
-  return `${MEAL_TYPE_LABELS[post.mealType as MealType]}${madeOf && madeOf !== post.name ? ` · ${madeOf}` : ''}`;
-}
-
 /** 4:5: photo on top, dish and numbers below. */
 export function PostCard({ post, ref }: CardProps) {
   const kcal = post.totals.kcal > 0 ? `${formatNumber(post.totals.kcal)} kcal` : null;
@@ -114,7 +109,7 @@ export function PostCard({ post, ref }: CardProps) {
           <QualityStar totals={post.totals} />
         </View>
         <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-          {madeOfText(post)}
+          {aboutPost(post)}
         </AppText>
         <View style={styles.numbers}>
           {kcal ? (
@@ -122,7 +117,7 @@ export function PostCard({ post, ref }: CardProps) {
               {kcal}
             </AppText>
           ) : null}
-          <MacroLine grams={post.totals} />
+          {hasMacros(post.totals) ? <MacroLine grams={post.totals} /> : null}
           {star ? (
             <AppText variant="caption" color="textSecondary">
               {star.label}
@@ -140,7 +135,7 @@ export function PostCard({ post, ref }: CardProps) {
 
 /**
  * 9:16: the dish on top and, below it, the day's progress against your goals (the same card
- * as on Today). Content stays clear of Instagram's profile bar (top) and reply box (bottom).
+ * as on Today). A dish that was never logged leaves the day out. Content stays clear of Instagram's profile bar (top) and reply box (bottom).
  */
 export function StoryCard({
   post,
@@ -165,12 +160,12 @@ export function StoryCard({
             <QualityStar totals={post.totals} />
           </View>
           <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-            {[MEAL_TYPE_LABELS[post.mealType as MealType], kcal, star?.label].filter(Boolean).join(' · ')}
+            {[post.tavernOnly ? post.description : MEAL_TYPE_LABELS[post.mealType as MealType], kcal, star?.label].filter(Boolean).join(' · ')}
           </AppText>
-          <MacroLine grams={post.totals} />
+          {hasMacros(post.totals) ? <MacroLine grams={post.totals} /> : null}
         </View>
 
-        {dayFailed ? null : (
+        {dayFailed || post.tavernOnly ? null : (
           <View style={styles.dayBlock}>
             <AppText variant="caption" color="textSecondary">
               {isToday(eatenAt) ? 'My day so far' : `My day · ${formatDate(eatenAt, 'EEE d MMM')}`}

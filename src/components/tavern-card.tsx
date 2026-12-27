@@ -4,13 +4,16 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { describeError } from '@/api/client';
 import type { TavernPost } from '@/api/generated/model';
 import { colors, radius, spacing } from '@/constants/theme';
-import { formatNumber, MEAL_TYPE_LABELS, type MealType } from '@/lib/meals';
-import { useLikePost } from '@/lib/tavern';
+import { formatNumber } from '@/lib/meals';
+import { usePendingPhoto } from '@/lib/photo-uploads';
+import { aboutPost, hasMacros, useLikePost, useRemovePost } from '@/lib/tavern';
 
 import { AppText } from './app-text';
 import { CookBadge } from './cook-badge';
+import { showAlert } from './dialog';
 import { Icon } from './icon';
 import { MacroLine } from './macro-line';
 import { photoSource } from './meal-photo';
@@ -35,9 +38,15 @@ export function TavernCard({ post, index, showCook = true }: Props) {
   const [peeking, setPeeking] = useState(false);
   const [sharing, setSharing] = useState(false);
   const when = formatDistanceToNowStrict(new Date(post.sharedAt), { addSuffix: true });
-  const madeOf = post.items.map((i) => i.name).join(', ');
+  const about = aboutPost(post);
+  const pending = usePendingPhoto(post.id)?.photo;
+  const photo = pending
+    ? { source: { uri: pending.uri }, width: pending.width, height: pending.height }
+    : post.photo
+      ? { source: photoSource(post.photo), width: post.photo.width, height: post.photo.height }
+      : null;
   const kcal = post.totals.kcal > 0 ? `${formatNumber(post.totals.kcal)} kcal` : null;
-  const ratio = post.photo?.width && post.photo.height ? post.photo.width / post.photo.height : 4 / 3;
+  const ratio = photo?.width && photo.height ? photo.width / photo.height : 4 / 3;
 
   const openCook = () =>
     router.push({ pathname: '/cook/[username]', params: { username: post.cook.username } });
@@ -48,14 +57,14 @@ export function TavernCard({ post, index, showCook = true }: Props) {
         <Sprite name="pin" scale={3} />
       </View>
 
-      {post.photo ? (
+      {photo ? (
         <>
           <Pressable
             onPress={() => setPeeking(true)}
             accessibilityRole="imagebutton"
             accessibilityLabel={`Photo of ${post.name}. Opens it larger.`}>
             <Image
-              source={photoSource(post.photo)}
+              source={photo.source}
               style={[styles.photo, { aspectRatio: Math.min(Math.max(ratio, 0.9), 1.6) }]}
               contentFit="cover"
               transition={150}
@@ -64,9 +73,9 @@ export function TavernCard({ post, index, showCook = true }: Props) {
           <PhotoPeek
             visible={peeking}
             onClose={() => setPeeking(false)}
-            source={photoSource(post.photo)}
-            width={post.photo.width}
-            height={post.photo.height}
+            source={photo.source}
+            width={photo.width}
+            height={photo.height}
             title={post.name}
             subtitle={`@${post.cook.username}${kcal ? ` · ${kcal}` : ''}`}
           />
@@ -93,9 +102,12 @@ export function TavernCard({ post, index, showCook = true }: Props) {
             </AppText>
           </View>
         ) : (
-          <AppText variant="caption" color="textSecondary">
-            Pinned {when}
-          </AppText>
+          <View style={styles.cookRow}>
+            <AppText variant="caption" color="textSecondary">
+              {post.tavernOnly ? 'Posted' : 'Pinned'} {when}
+            </AppText>
+            {post.mine ? <RemoveButton post={post} /> : null}
+          </View>
         )}
 
         <View style={styles.titleRow}>
@@ -105,10 +117,11 @@ export function TavernCard({ post, index, showCook = true }: Props) {
           <QualityStar totals={post.totals} />
         </View>
 
-        <AppText variant="caption" color="textSecondary" numberOfLines={2}>
-          {MEAL_TYPE_LABELS[post.mealType as MealType]}
-          {madeOf && madeOf !== post.name ? ` · ${madeOf}` : ''}
-        </AppText>
+        {about ? (
+          <AppText variant="caption" color="textSecondary" numberOfLines={post.tavernOnly ? undefined : 2}>
+            {about}
+          </AppText>
+        ) : null}
 
         <View style={styles.bottomRow}>
           <View style={styles.macros}>
@@ -117,7 +130,7 @@ export function TavernCard({ post, index, showCook = true }: Props) {
                 {kcal}
               </AppText>
             ) : null}
-            <MacroLine grams={post.totals} />
+            {hasMacros(post.totals) ? <MacroLine grams={post.totals} /> : null}
           </View>
           <LikeButton post={post} />
           {post.mine ? (
@@ -134,6 +147,36 @@ export function TavernCard({ post, index, showCook = true }: Props) {
       </View>
       {post.mine ? <ShareCardSheet post={post} visible={sharing} onClose={() => setSharing(false)} /> : null}
     </View>
+  );
+}
+
+/** Takes your dish off the board: deletes a posted dish, or unpins a logged meal. */
+function RemoveButton({ post }: { post: TavernPost }) {
+  const remove = useRemovePost(post);
+  const confirm = () =>
+    showAlert(
+      post.tavernOnly ? `Delete “${post.name}”?` : `Take “${post.name}” off the Tavern?`,
+      post.tavernOnly ? 'Its photo and likes go too. You can’t undo this.' : 'The meal stays in your food log.',
+      [
+        { text: 'Keep it', style: 'cancel' },
+        {
+          text: post.tavernOnly ? 'Delete' : 'Take it off',
+          style: 'destructive',
+          onPress: () =>
+            remove.mutate(undefined, { onError: (e) => showAlert('That didn’t work', describeError(e)) }),
+        },
+      ],
+    );
+  return (
+    <Pressable
+      onPress={confirm}
+      disabled={remove.isPending}
+      hitSlop={12}
+      accessibilityRole="button"
+      accessibilityLabel={post.tavernOnly ? `Delete ${post.name}` : `Take ${post.name} off the Tavern`}
+      style={({ pressed }) => (pressed || remove.isPending) && styles.pressed}>
+      <Icon name="trash" size={18} color="textSecondary" />
+    </Pressable>
   );
 }
 

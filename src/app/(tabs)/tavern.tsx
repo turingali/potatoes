@@ -1,68 +1,77 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText } from '@/components/app-text';
-import { PixelFrame, PixelText, Sprite } from '@/components/pixel';
+import { Button } from '@/components/button';
+import { SegmentedControl } from '@/components/segmented-control';
+import { SwipePages } from '@/components/swipe-pages';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { TavernFeed } from '@/components/tavern-feed';
 import { colors, spacing } from '@/constants/theme';
-import { mealTypeForTime, toDayParam } from '@/lib/meals';
 
+type TavernTab = 'cooks' | 'you';
+const TABS: { key: TavernTab; label: string }[] = [
+  { key: 'cooks', label: 'Other cooks' },
+  { key: 'you', label: 'You' },
+];
+
+/** Everyone else's dishes and your own, side by side. The tab lives in the URL (?tab=you). */
 export default function TavernScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const selected: TavernTab = tab === 'you' ? 'you' : 'cooks';
 
-  const logMeal = () =>
-    router.push({
-      pathname: '/log-meal',
-      params: { date: toDayParam(new Date()), mealType: mealTypeForTime(new Date()) },
-    });
-
-  const header = (
-    <View style={styles.header}>
-      <PixelFrame contentStyle={styles.sign}>
-        <Sprite name="mug" scale={4} />
-        <View style={styles.signText}>
-          <PixelText size={16} bold accessibilityRole="header">
-            THE TAVERN
-          </PixelText>
-          <AppText variant="caption" color="textSecondary">
-            Welcome, traveler. See what everyone’s cooking.
-          </AppText>
-        </View>
-      </PixelFrame>
-    </View>
-  );
+  const select = (key: TavernTab) => router.setParams({ tab: key === 'you' ? 'you' : undefined });
+  const post = () => router.push('/post-dish');
 
   return (
-    <TavernFeed
-      header={header}
-      paddingTop={insets.top + spacing.lg}
-      paddingBottom={tabBarSpace}
-      empty={{
-        title: 'The board is empty',
-        description: 'Be the first to pin a dish: log a meal and turn on “Pin to the Tavern”.',
-        action: { label: 'Log a meal', onPress: logMeal },
-      }}
-    />
+    <View style={[styles.screen, { paddingTop: insets.top + spacing.sm }]}>
+      <View style={styles.bar}>
+        <View style={styles.tabs}>
+          <SegmentedControl<TavernTab> segments={TABS} selected={selected} onSelect={select} />
+        </View>
+        <Button label="Post" icon="add" compact onPress={post} />
+      </View>
+      <SwipePages index={TABS.findIndex((t) => t.key === selected)} onIndexChange={(i) => select(TABS[i].key)}>
+        <TavernFeed
+          source={{ who: 'others' }}
+          paddingTop={spacing.lg}
+          paddingBottom={tabBarSpace}
+          empty={{
+            title: 'No dishes from others yet',
+            description: 'When other cooks post, their dishes show up here.',
+          }}
+        />
+        <TavernFeed
+          source={{ who: 'mine' }}
+          paddingTop={spacing.lg}
+          paddingBottom={tabBarSpace}
+          empty={{
+            title: 'You haven’t posted yet',
+            description: 'Made something good? Show it off.',
+            action: { label: 'Post a dish', onPress: post },
+          }}
+        />
+      </SwipePages>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    gap: spacing.md,
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
   },
-  sign: {
+  bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.md,
-    backgroundColor: colors.surface,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
   },
-  signText: {
+  tabs: {
     flex: 1,
-    gap: spacing.xs,
   },
 });

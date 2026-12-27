@@ -53,7 +53,7 @@ export default function CookScreen() {
     <>
       <Stack.Screen options={{ title: `@${username}` }} />
       <TavernFeed
-        username={username}
+        source={{ username }}
         header={header}
         paddingTop={spacing.lg}
         paddingBottom={insets.bottom + spacing.xl}

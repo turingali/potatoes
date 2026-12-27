@@ -130,6 +130,95 @@
         ],
         "type": "object"
       },
+      "CreatePostInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreatePostInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "carbsG": {
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "description": {
+            "description": "Shown to everyone in the Tavern",
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fatG": {
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiberG": {
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "kcal": {
+            "format": "int32",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "mealType": {
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "examples": [
+              "Paneer bowl"
+            ],
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "proteinG": {
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "mealType"
+        ],
+        "type": "object"
+      },
       "DevSignInInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -1772,8 +1861,24 @@
       "TavernPost": {
         "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/TavernPost.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "cook": {
             "$ref": "#/components/schemas/Cook"
+          },
+          "description": {
+            "description": "What the cook wrote about it",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "eatenAt": {
             "format": "date-time",
@@ -1821,6 +1926,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "tavernOnly": {
+            "description": "Posted straight to the Tavern, so it isn't in the cook's food log",
+            "type": "boolean"
+          },
           "totals": {
             "$ref": "#/components/schemas/Totals"
           }
@@ -1836,7 +1945,9 @@
           "totals",
           "mine",
           "likeCount",
-          "liked"
+          "liked",
+          "description",
+          "tavernOnly"
         ],
         "type": "object"
       },
@@ -3886,6 +3997,22 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "description": "Whose dishes: everyone's, everyone's but yours, or only yours",
+            "explode": false,
+            "in": "query",
+            "name": "who",
+            "schema": {
+              "default": "everyone",
+              "description": "Whose dishes: everyone's, everyone's but yours, or only yours",
+              "enum": [
+                "everyone",
+                "others",
+                "mine"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3910,7 +4037,46 @@
             "description": "Error"
           }
         },
-        "summary": "Everyone's pinned meals, newest first",
+        "summary": "Dishes on the board, newest first",
+        "tags": [
+          "Tavern"
+        ]
+      },
+      "post": {
+        "operationId": "createPost",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePostInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TavernPost"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Post a dish to the Tavern without logging it",
         "tags": [
           "Tavern"
         ]

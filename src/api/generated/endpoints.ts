@@ -28,6 +28,7 @@ import type {
   CatalogOutputBody,
   CookProfile,
   CreateIntakeInputBody,
+  CreatePostInputBody,
   DevSignInInputBody,
   ErrorModel,
   GoogleSignInInputBody,
@@ -65,6 +66,7 @@ import type {
   SupplementInput,
   SupplementIntake,
   TavernPage,
+  TavernPost,
   UploadRecipeBody,
   User
 } from './model';
@@ -3918,7 +3920,7 @@ export const getListTavernUrl = (params?: ListTavernParams,) => {
 }
 
 /**
- * @summary Everyone's pinned meals, newest first
+ * @summary Dishes on the board, newest first
  */
 export const listTavern = async (params?: ListTavernParams, options?: Parameters<typeof customFetch>[1]): Promise<TavernPage> => {
 
@@ -3964,7 +3966,7 @@ export type ListTavernQueryResult = NonNullable<Awaited<ReturnType<typeof listTa
 export type ListTavernQueryError = ErrorModel
 
 
-/** @summary Everyone's pinned meals, newest first */
+/** @summary Dishes on the board, newest first */
 export function useListTavern<TData = Awaited<ReturnType<typeof listTavern>>, TError = ErrorModel>(
  params: undefined |  ListTavernParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTavern>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -3975,7 +3977,7 @@ export function useListTavern<TData = Awaited<ReturnType<typeof listTavern>>, TE
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Everyone's pinned meals, newest first */
+/** @summary Dishes on the board, newest first */
 export function useListTavern<TData = Awaited<ReturnType<typeof listTavern>>, TError = ErrorModel>(
  params?: ListTavernParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTavern>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -3986,12 +3988,12 @@ export function useListTavern<TData = Awaited<ReturnType<typeof listTavern>>, TE
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Everyone's pinned meals, newest first */
+/** @summary Dishes on the board, newest first */
 export function useListTavern<TData = Awaited<ReturnType<typeof listTavern>>, TError = ErrorModel>(
  params?: ListTavernParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTavern>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Everyone's pinned meals, newest first */
+/** @summary Dishes on the board, newest first */
 export function useListTavern<TData = Awaited<ReturnType<typeof listTavern>>, TError = ErrorModel>(
  params?: ListTavernParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTavern>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -4009,6 +4011,78 @@ export function useListTavern<TData = Awaited<ReturnType<typeof listTavern>>, TE
 
 
 
+
+export const getCreatePostUrl = () => {
+
+
+
+
+  return `/tavern`
+}
+
+/**
+ * @summary Post a dish to the Tavern without logging it
+ */
+export const createPost = async (createPostInputBody: NonReadonly<CreatePostInputBody>, options?: Parameters<typeof customFetch>[1]): Promise<TavernPost> => {
+
+  return customFetch<TavernPost>(getCreatePostUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createPostInputBody)
+  }
+);}
+
+
+
+
+
+export const getCreatePostMutationKey = () => ['createPost'] as const;
+
+export const getCreatePostMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPost>>, TError,CreatePostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPost>>, TError,CreatePostMutationVariables, TContext> => {
+
+const mutationKey = getCreatePostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPost>>, CreatePostMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPost(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePostMutationResult = NonNullable<Awaited<ReturnType<typeof createPost>>>
+    export type CreatePostMutationBody = NonReadonly<CreatePostInputBody>
+    export type CreatePostMutationError = ErrorModel
+    export type CreatePostMutationVariables = {data: NonReadonly<CreatePostInputBody>}
+
+    /** @summary Post a dish to the Tavern without logging it */
+export const useCreatePost = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPost>>, TError,CreatePostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createPost>>,
+        TError,
+        CreatePostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePostMutationOptions(options), queryClient);
+    }
 
 export const getLikePostUrl = (id: string,) => {
 

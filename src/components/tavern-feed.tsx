@@ -3,24 +3,23 @@ import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'r
 
 import { describeError } from '@/api/client';
 import { colors, spacing } from '@/constants/theme';
-import { useTavernFeed } from '@/lib/tavern';
+import { useTavernFeed, type TavernSource } from '@/lib/tavern';
 
 import { Skeleton } from './skeleton';
 import { StateMessage } from './state-message';
 import { TavernCard } from './tavern-card';
 
 type Props = {
-  /** One cook's pins; the whole board when absent. */
-  username?: string;
+  source: TavernSource;
   header?: ReactElement;
   empty: { title: string; description: string; action?: { label: string; onPress: () => void } };
   paddingTop?: number;
   paddingBottom?: number;
 };
 
-/** Pinned dishes, loading more as you scroll. */
-export function TavernFeed({ username, header, empty, paddingTop = 0, paddingBottom = 0 }: Props) {
-  const feed = useTavernFeed(username);
+/** Dishes on the board, loading more as you scroll. */
+export function TavernFeed({ source, header, empty, paddingTop = 0, paddingBottom = 0 }: Props) {
+  const feed = useTavernFeed(source);
   const posts = feed.data?.pages.flatMap((p) => p.posts) ?? [];
 
   return (
@@ -28,9 +27,9 @@ export function TavernFeed({ username, header, empty, paddingTop = 0, paddingBot
       style={styles.board}
       data={posts}
       keyExtractor={(p) => p.id}
-      renderItem={({ item, index }) => <TavernCard post={item} index={index} showCook={!username} />}
+      renderItem={({ item, index }) => <TavernCard post={item} index={index} showCook={'who' in source && source.who === 'others'} />}
       ListHeaderComponent={header}
-      ListHeaderComponentStyle={styles.header}
+      ListHeaderComponentStyle={header ? styles.header : undefined}
       ItemSeparatorComponent={() => <View style={styles.gap} />}
       contentContainerStyle={[styles.content, { paddingTop, paddingBottom }]}
       onEndReached={() => {

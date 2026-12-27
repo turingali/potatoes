@@ -11,6 +11,7 @@ import { colors, FONT_FILES, fonts, radius } from '@/constants/theme';
 import { useAnalytics } from '@/lib/analytics';
 import { queryClient } from '@/lib/query-client';
 import { SessionProvider, useSession } from '@/lib/session';
+import { useWelcomed } from '@/lib/welcome';
 
 // Keep the splash up until the fonts and the saved session are ready, so the app never
 // flashes the system font or the sign-in screen for someone who's already signed in.
@@ -67,13 +68,14 @@ export default function RootLayout() {
   );
 }
 
-/** Signed out: only the sign-in screen. Signed in: the app. */
+/** Signed out: the welcome stories once, then sign-in. Signed in: the app. */
 function RootNavigator() {
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   const fontsReady = fontsLoaded || !!fontError; // On error, fall back to the system font rather than hang.
   const { state } = useSession();
   useAnalytics();
-  const ready = fontsReady && state.status !== 'loading';
+  const welcomed = useWelcomed();
+  const ready = fontsReady && state.status !== 'loading' && welcomed !== undefined;
   const signedIn = state.status === 'signedIn';
 
   useEffect(() => {
@@ -89,6 +91,7 @@ function RootNavigator() {
         <Stack.Screen name="log-meal" options={sheetOptions} />
         <Stack.Screen name="saved-meal" options={sheetOptions} />
         <Stack.Screen name="supplement" options={sheetOptions} />
+        <Stack.Screen name="post-dish" options={sheetOptions} />
         <Stack.Screen name="account" options={sheetOptions} />
         <Stack.Screen name="cook-name" options={sheetOptions} />
         <Stack.Screen name="cook/[username]" options={{ headerBackTitle: 'Back' }} />
@@ -96,7 +99,10 @@ function RootNavigator() {
         <Stack.Screen name="recipe-edit" options={sheetOptions} />
         <Stack.Screen name="recipe/[id]" options={{ headerBackTitle: 'Back' }} />
       </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
+      <Stack.Protected guard={!signedIn && !welcomed}>
+        <Stack.Screen name="welcome" options={{ headerShown: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!signedIn && !!welcomed}>
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
       </Stack.Protected>
       {/* Browser sign-in lands here and it closes itself; signed in or not. */}
