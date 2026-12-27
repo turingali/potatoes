@@ -11,7 +11,6 @@ import Animated, {
 
 import { FOOD_SPRITES } from '@/lib/food-sprites';
 import { ingredientSprite } from '@/lib/ingredient-sprite';
-import { useColors } from '@/lib/theme';
 
 const SIZE = 36;
 /** Width every icon takes up in a row. */
@@ -19,7 +18,6 @@ export const FOOD_ICON_WIDTH = 38;
 
 /** Hand-drawn picture of an ingredient. Hops when it's ticked or unticked (not under Reduce Motion). */
 export function FoodIcon({ name, checked = false }: { name: string; checked?: boolean }) {
-  const colors = useColors();
   const reduceMotion = useReducedMotion();
   const hop = useSharedValue(0);
   const was = useRef(checked);
@@ -47,7 +45,6 @@ export function FoodIcon({ name, checked = false }: { name: string; checked?: bo
         <Image
           source={{ uri: FOOD_SPRITES[ingredientSprite(name)] }}
           style={styles.image}
-          tintColor={colors.accent}
           fadeDuration={0}
         />
       </Animated.View>

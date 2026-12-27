@@ -201,7 +201,7 @@ const useStyles = themedStyles((colors) => ({
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.accent,
+    backgroundColor: colors.accentFill,
   },
   dayCountText: {
     fontSize: 11,
@@ -216,7 +216,7 @@ const useStyles = themedStyles((colors) => ({
     gap: spacing.md,
     minHeight: 44,
     paddingHorizontal: spacing.md,
-    backgroundColor: colors.text,
+    backgroundColor: colors.accentFill,
     borderRadius: radius.md,
   },
 }));

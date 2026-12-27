@@ -8,7 +8,6 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import * as art from '@/lib/food-sprites';
-import { useColors } from '@/lib/theme';
 
 // The world is measured in points and seconds; y points down.
 /** Wider than the panel on a phone, which trims it, so food flies in from the panel's edges. */
@@ -49,7 +48,6 @@ const STRIPS = Object.values(art.TUMBLE_STRIPS);
  */
 export function CookingScene() {
   const reduceMotion = useReducedMotion();
-  const colors = useColors();
   const clock = useSharedValue(0);
   useFrameCallback((frame) => {
     clock.value = frame.timeSinceFirstFrame / 1000;
@@ -69,12 +67,11 @@ export function CookingScene() {
     <View style={[styles.clip, { width: WIDTH, height: HEIGHT }]}>
       <View style={[styles.layer, styles.clip, { left: FIRE.x, top: FIRE.y, width: FIRE.w, height: FIRE.h }]}>
         <Animated.View style={fire}>
-          <Image source={{ uri: art.FIRE_STRIP }} style={styles.fire} tintColor={colors.accent} fadeDuration={0} />
+          <Image source={{ uri: art.FIRE_STRIP }} style={styles.fire} fadeDuration={0} />
         </Animated.View>
       </View>
       <Animated.View style={[styles.layer, styles.pot, { left: POT.x, top: POT.y }, pot]}>
-        <Image source={{ uri: art.POT_SHAPE }} style={[styles.layer, styles.potSize]} tintColor={colors.background} fadeDuration={0} />
-        <Image source={{ uri: art.POT }} style={styles.potSize} tintColor={colors.accent} fadeDuration={0} />
+        <Image source={{ uri: art.POT }} style={styles.potSize} fadeDuration={0} />
       </Animated.View>
       {!reduceMotion && (
         <View style={[styles.layer, styles.clip, { left: 0, top: 0, width: WIDTH, height: SOUP_Y }]}>
@@ -92,7 +89,6 @@ export function CookingScene() {
 
 /** One food. They take turns, thrown from the left and the right alternately. */
 function Tossed({ uri, turn, clock }: { uri: string; turn: number; clock: SharedValue<number> }) {
-  const colors = useColors();
   const side = turn % 2 === 0 ? 1 : -1;
   const body = useAnimatedStyle(() => {
     const t = clock.value % EVERY;
@@ -116,14 +112,13 @@ function Tossed({ uri, turn, clock }: { uri: string; turn: number; clock: Shared
   return (
     <Animated.View style={[styles.layer, styles.clip, { width: FOOD, height: FOOD }, body]}>
       <Animated.View style={spin}>
-        <Image source={{ uri }} style={styles.strip} tintColor={colors.accent} fadeDuration={0} />
+        <Image source={{ uri }} style={styles.strip} fadeDuration={0} />
       </Animated.View>
     </Animated.View>
   );
 }
 
 function Drop({ vx, vy, clock }: { vx: number; vy: number; clock: SharedValue<number> }) {
-  const colors = useColors();
   const style = useAnimatedStyle(() => {
     const t = (clock.value % EVERY) - SPLASH_AT;
     const y = SOUP_Y - 2 + vy * t + (GRAVITY * t * t) / 2;
@@ -135,7 +130,7 @@ function Drop({ vx, vy, clock }: { vx: number; vy: number; clock: SharedValue<nu
       ],
     };
   });
-  return <Animated.View style={[styles.layer, styles.drop, { backgroundColor: colors.accent }, style]} />;
+  return <Animated.View style={[styles.layer, styles.drop, style]} />;
 }
 
 const styles = StyleSheet.create({
@@ -164,5 +159,7 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 3,
+    // The soup in the pot.
+    backgroundColor: '#F58A1F',
   },
 });
