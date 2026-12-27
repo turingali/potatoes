@@ -23,6 +23,8 @@ export * from './item';
 export * from './itemInput';
 export * from './itemInputUnit';
 export * from './itemUnit';
+export * from './likePostInputBody';
+export * from './likeState';
 export * from './listCookPostsParams';
 export * from './listIntakesOutputBody';
 export * from './listMealsOutputBody';

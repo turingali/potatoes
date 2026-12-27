@@ -37,6 +37,12 @@ type MealItem struct {
 	FiberG   *float64  `json:"fiber_g"`
 }
 
+type MealLike struct {
+	MealID    uuid.UUID `json:"meal_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type MealPhoto struct {
 	ID         uuid.UUID `json:"id"`
 	MealID     uuid.UUID `json:"meal_id"`

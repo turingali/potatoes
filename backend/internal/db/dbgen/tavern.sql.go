@@ -13,6 +13,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countMealLikes = `-- name: CountMealLikes :one
+SELECT count(*) FROM meal_likes WHERE meal_id = $1
+`
+
+func (q *Queries) CountMealLikes(ctx context.Context, mealID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countMealLikes, mealID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countSharedMeals = `-- name: CountSharedMeals :one
 SELECT count(*) FROM meals WHERE user_id = $1 AND shared_at IS NOT NULL
 `
@@ -24,19 +35,51 @@ func (q *Queries) CountSharedMeals(ctx context.Context, userID uuid.UUID) (int64
 	return count, err
 }
 
+const getTavernPostOwner = `-- name: GetTavernPostOwner :one
+SELECT m.user_id
+FROM meals m
+JOIN users u ON u.id = m.user_id
+WHERE m.id = $1 AND m.shared_at IS NOT NULL AND u.username IS NOT NULL
+`
+
+// The cook of a meal that's on the board; no rows when it isn't pinned or its cook has no name.
+func (q *Queries) GetTavernPostOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getTavernPostOwner, id)
+	var user_id uuid.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
+const likeMeal = `-- name: LikeMeal :exec
+INSERT INTO meal_likes (meal_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type LikeMealParams struct {
+	MealID uuid.UUID `json:"meal_id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) LikeMeal(ctx context.Context, arg LikeMealParams) error {
+	_, err := q.db.Exec(ctx, likeMeal, arg.MealID, arg.UserID)
+	return err
+}
+
 const listTavern = `-- name: ListTavern :many
-SELECT m.id, m.user_id, m.eaten_at, m.meal_type, m.name, m.note, m.created_at, m.updated_at, m.shared_at, u.username AS cook_username, u.picture_url AS cook_picture_url
+SELECT m.id, m.user_id, m.eaten_at, m.meal_type, m.name, m.note, m.created_at, m.updated_at, m.shared_at, u.username AS cook_username, u.picture_url AS cook_picture_url,
+  (SELECT count(*) FROM meal_likes l WHERE l.meal_id = m.id) AS like_count,
+  EXISTS (SELECT 1 FROM meal_likes l WHERE l.meal_id = m.id AND l.user_id = $1::uuid) AS liked
 FROM meals m
 JOIN users u ON u.id = m.user_id
 WHERE m.shared_at IS NOT NULL
   AND u.username IS NOT NULL
-  AND (m.shared_at, m.id) < ($1::timestamptz, $2::uuid)
-  AND ($3::uuid IS NULL OR m.user_id = $3::uuid)
+  AND (m.shared_at, m.id) < ($2::timestamptz, $3::uuid)
+  AND ($4::uuid IS NULL OR m.user_id = $4::uuid)
 ORDER BY m.shared_at DESC, m.id DESC
-LIMIT $4
+LIMIT $5
 `
 
 type ListTavernParams struct {
+	ViewerID uuid.UUID   `json:"viewer_id"`
 	BeforeAt time.Time   `json:"before_at"`
 	BeforeID uuid.UUID   `json:"before_id"`
 	CookID   pgtype.UUID `json:"cook_id"`
@@ -47,11 +90,14 @@ type ListTavernRow struct {
 	Meal           Meal    `json:"meal"`
 	CookUsername   *string `json:"cook_username"`
 	CookPictureUrl *string `json:"cook_picture_url"`
+	LikeCount      int64   `json:"like_count"`
+	Liked          bool    `json:"liked"`
 }
 
 // Newest pins first, keyset-paginated on (shared_at, id). Only cooks with a name appear.
 func (q *Queries) ListTavern(ctx context.Context, arg ListTavernParams) ([]ListTavernRow, error) {
 	rows, err := q.db.Query(ctx, listTavern,
+		arg.ViewerID,
 		arg.BeforeAt,
 		arg.BeforeID,
 		arg.CookID,
@@ -76,6 +122,8 @@ func (q *Queries) ListTavern(ctx context.Context, arg ListTavernParams) ([]ListT
 			&i.Meal.SharedAt,
 			&i.CookUsername,
 			&i.CookPictureUrl,
+			&i.LikeCount,
+			&i.Liked,
 		); err != nil {
 			return nil, err
 		}
@@ -115,4 +163,18 @@ func (q *Queries) SetMealShared(ctx context.Context, arg SetMealSharedParams) (M
 		&i.SharedAt,
 	)
 	return i, err
+}
+
+const unlikeMeal = `-- name: UnlikeMeal :exec
+DELETE FROM meal_likes WHERE meal_id = $1 AND user_id = $2
+`
+
+type UnlikeMealParams struct {
+	MealID uuid.UUID `json:"meal_id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) UnlikeMeal(ctx context.Context, arg UnlikeMealParams) error {
+	_, err := q.db.Exec(ctx, unlikeMeal, arg.MealID, arg.UserID)
+	return err
 }

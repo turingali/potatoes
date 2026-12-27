@@ -34,6 +34,8 @@ import type {
   HealthOutputBody,
   IdentitiesOutputBody,
   ImportRecipeInputBody,
+  LikePostInputBody,
+  LikeState,
   ListCookPostsParams,
   ListIntakesOutputBody,
   ListMealsOutputBody,
@@ -4001,3 +4003,82 @@ export function useListTavern<TData = Awaited<ReturnType<typeof listTavern>>, TE
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+
+export const getLikePostUrl = (id: string,) => {
+
+
+
+
+  return `/tavern/${id}/like`
+}
+
+/**
+ * @summary Like someone's pinned meal, or take the like back
+ */
+export const likePost = async (id: string,
+    likePostInputBody: NonReadonly<LikePostInputBody>, options?: Parameters<typeof customFetch>[1]): Promise<LikeState> => {
+
+  return customFetch<LikeState>(getLikePostUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(likePostInputBody)
+  }
+);}
+
+
+
+
+
+export const getLikePostMutationKey = () => ['likePost'] as const;
+
+export const getLikePostMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof likePost>>, TError,LikePostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof likePost>>, TError,LikePostMutationVariables, TContext> => {
+
+const mutationKey = getLikePostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof likePost>>, LikePostMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  likePost(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LikePostMutationResult = NonNullable<Awaited<ReturnType<typeof likePost>>>
+    export type LikePostMutationBody = NonReadonly<LikePostInputBody>
+    export type LikePostMutationError = ErrorModel
+    export type LikePostMutationVariables = {id: string;data: NonReadonly<LikePostInputBody>}
+
+    /** @summary Like someone's pinned meal, or take the like back */
+export const useLikePost = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof likePost>>, TError,LikePostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof likePost>>,
+        TError,
+        LikePostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLikePostMutationOptions(options), queryClient);
+    }

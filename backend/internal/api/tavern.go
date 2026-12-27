@@ -104,6 +104,55 @@ func (s *Server) shareMeal(ctx context.Context, in *ShareMealInput) (*MealOutput
 	return s.mealOutput(ctx, row)
 }
 
+// ---- Likes ----
+
+type LikePostInput struct {
+	MealIDParam
+	Body struct {
+		Liked bool `json:"liked" doc:"true likes the post; false takes the like back"`
+	}
+}
+
+type LikeState struct {
+	Liked     bool  `json:"liked"`
+	LikeCount int64 `json:"likeCount"`
+}
+
+type LikePostOutput struct{ Body LikeState }
+
+// likePost likes or unlikes someone else's pinned meal. Liking twice, or unliking a post
+// you never liked, changes nothing.
+func (s *Server) likePost(ctx context.Context, in *LikePostInput) (*LikePostOutput, error) {
+	id, err := uuid.Parse(in.ID)
+	if err != nil {
+		return nil, mealNotFound()
+	}
+	owner, err := s.q.GetTavernPostOwner(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, mealNotFound()
+	}
+	if err != nil {
+		return nil, err
+	}
+	me := s.userID(ctx)
+	if owner == me {
+		return nil, huma.Error409Conflict("You can't like your own dish.")
+	}
+	if in.Body.Liked {
+		err = s.q.LikeMeal(ctx, dbgen.LikeMealParams{MealID: id, UserID: me})
+	} else {
+		err = s.q.UnlikeMeal(ctx, dbgen.UnlikeMealParams{MealID: id, UserID: me})
+	}
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.q.CountMealLikes(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &LikePostOutput{Body: LikeState{Liked: in.Body.Liked, LikeCount: n}}, nil
+}
+
 // ---- Board ----
 
 // Cook is how a person appears in the Tavern: their cook name and account photo (if any).
@@ -121,16 +170,18 @@ type TavernItem struct {
 
 // TavernPost is a pinned meal as others see it: no note, no exact nutrition per food.
 type TavernPost struct {
-	ID       uuid.UUID    `json:"id" doc:"The meal's ID"`
-	Cook     Cook         `json:"cook"`
-	Name     string       `json:"name"`
-	MealType string       `json:"mealType" enum:"breakfast,lunch,dinner,snack"`
-	EatenAt  time.Time    `json:"eatenAt"`
-	SharedAt time.Time    `json:"sharedAt"`
-	Items    []TavernItem `json:"items"`
-	Totals   Totals       `json:"totals"`
-	Photo    *Photo       `json:"photo,omitempty"`
-	Mine     bool         `json:"mine" doc:"Pinned by the signed-in user"`
+	ID        uuid.UUID    `json:"id" doc:"The meal's ID"`
+	Cook      Cook         `json:"cook"`
+	Name      string       `json:"name"`
+	MealType  string       `json:"mealType" enum:"breakfast,lunch,dinner,snack"`
+	EatenAt   time.Time    `json:"eatenAt"`
+	SharedAt  time.Time    `json:"sharedAt"`
+	Items     []TavernItem `json:"items"`
+	Totals    Totals       `json:"totals"`
+	Photo     *Photo       `json:"photo,omitempty"`
+	Mine      bool         `json:"mine" doc:"Pinned by the signed-in user"`
+	LikeCount int64        `json:"likeCount" doc:"How many people liked this post"`
+	Liked     bool         `json:"liked" doc:"The signed-in user liked this post"`
 }
 
 type TavernPage struct {
@@ -198,8 +249,9 @@ func (s *Server) tavernPage(ctx context.Context, in TavernInput, cookID *uuid.UU
 	if limit == 0 {
 		limit = 20
 	}
+	me := s.userID(ctx)
 	rows, err := s.q.ListTavern(ctx, dbgen.ListTavernParams{
-		BeforeAt: beforeAt, BeforeID: beforeID, CookID: pgUUID(cookID), PageSize: int32(limit + 1),
+		ViewerID: me, BeforeAt: beforeAt, BeforeID: beforeID, CookID: pgUUID(cookID), PageSize: int32(limit + 1),
 	})
 	if err != nil {
 		return nil, err
@@ -216,7 +268,6 @@ func (s *Server) tavernPage(ctx context.Context, in TavernInput, cookID *uuid.UU
 	if err != nil {
 		return nil, err
 	}
-	me := s.userID(ctx)
 	page := &TavernPage{Posts: make([]TavernPost, len(rows))}
 	for i, r := range rows {
 		m := full[i]
@@ -227,7 +278,7 @@ func (s *Server) tavernPage(ctx context.Context, in TavernInput, cookID *uuid.UU
 		page.Posts[i] = TavernPost{
 			ID: m.ID, Cook: Cook{Username: *r.CookUsername, PictureURL: r.CookPictureUrl}, Name: m.Name, MealType: m.MealType,
 			EatenAt: m.EatenAt, SharedAt: r.Meal.SharedAt.Time.UTC(), Items: items, Totals: m.Totals,
-			Photo: m.Photo, Mine: r.Meal.UserID == me,
+			Photo: m.Photo, Mine: r.Meal.UserID == me, LikeCount: r.LikeCount, Liked: r.Liked,
 		}
 	}
 	if hasMore {
@@ -250,6 +301,11 @@ func (s *Server) registerTavern(api huma.API) {
 		OperationID: "shareMeal", Method: http.MethodPut, Path: "/meals/{id}/share",
 		Summary: "Pin a meal to the Tavern, or make it private again", Tags: tags,
 	}, s.shareMeal)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "likePost", Method: http.MethodPut, Path: "/tavern/{id}/like",
+		Summary: "Like someone's pinned meal, or take the like back", Tags: tags,
+	}, s.likePost)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "listTavern", Method: http.MethodGet, Path: "/tavern",
