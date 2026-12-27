@@ -2,7 +2,7 @@ import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import type { TabTriggerSlotProps } from 'expo-router/ui';
 import { useEffect, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { radius, spacing } from '@/constants/theme';
@@ -10,14 +10,12 @@ import { showTabBar, tabBarHidden, useKeepTabBarForScreenReaders } from '@/lib/h
 import { mealTypeForTime, toDayParam } from '@/lib/meals';
 import { themedStyles } from '@/lib/theme';
 
-import { AppText } from './app-text';
 import { Icon, type IconName } from './icon';
 
-/** Height of the floating bar itself (track padding + 44pt targets). */
-const BAR_HEIGHT = 52;
-const ITEM_SIZE = 44;
-/** One spring for every moving part, so the pill, the track and the labels settle together. */
-const spring = LinearTransition.springify().damping(22).stiffness(260).mass(0.8);
+const BAR_HEIGHT = 60;
+/** Space between the bar's edge and the pill or ＋ inside it. */
+const PAD = 5;
+const ITEM_HEIGHT = BAR_HEIGHT - PAD * 2;
 
 function useBarBottom() {
   const insets = useSafeAreaInsets();
@@ -30,9 +28,9 @@ export function useTabBarSpace() {
 }
 
 /**
- * Floating bar: a segmented track of tabs (shadcn's tabs list) ending in a round ＋ for the
- * current tab's main action. Scrolling down hides it; scrolling up, or going to another screen, tab
- * or day, brings it back. Receives TabList's props via `asChild`; children are the triggers.
+ * Wide floating bar: evenly spaced tab icons, ending in a round ＋ for the current tab's main
+ * action. Scrolling down hides it; scrolling up, or going to another screen, tab or day, brings it
+ * back. Receives TabList's props via `asChild`; children are the triggers.
  */
 export function TabBar({ children }: { children?: ReactNode }) {
   const styles = useStyles();
@@ -48,23 +46,19 @@ export function TabBar({ children }: { children?: ReactNode }) {
 
   return (
     <Animated.View pointerEvents="box-none" style={[styles.bar, { bottom }, slide]}>
-      <Animated.View layout={spring} style={[styles.track, styles.raised]}>
+      <View style={styles.track}>
         <View style={styles.tabs} accessibilityRole="tablist">
           {children}
         </View>
-        <View style={styles.separator} />
         <AddButton />
-      </Animated.View>
+      </View>
     </Animated.View>
   );
 }
 
 type TabButtonProps = TabTriggerSlotProps & { icon: IconName; label: string };
 
-/**
- * Active tab: an ink pill with icon and label. Inactive: icon only, and it gives up width first
- * so the bar keeps its side margins on narrow phones.
- */
+/** An icon, on a soft pill while its tab is open. The label is only read out. */
 export function TabButton({
   icon,
   label,
@@ -76,27 +70,17 @@ export function TabButton({
 }: TabButtonProps) {
   const styles = useStyles();
   return (
-    // The animated wrapper owns size and fill, so the pill springs between tabs.
-    <Animated.View layout={spring} style={[styles.item, isFocused ? styles.itemActive : styles.itemInactive]}>
-      <Pressable
-        {...props}
-        accessibilityRole="tab"
-        accessibilityLabel={accessibilityLabel}
-        accessibilityState={{ selected: !!isFocused }}
-        style={({ pressed }) => [
-          styles.itemInner,
-          isFocused ? styles.itemInnerActive : pressed && styles.itemPressed,
-        ]}>
-        <Icon name={icon} size={20} color={isFocused ? 'onAccent' : 'textSecondary'} />
-        {isFocused ? (
-          <Animated.View entering={FadeIn.duration(180).delay(60)} exiting={FadeOut.duration(80)}>
-            <AppText variant="label" color="onAccent" numberOfLines={1} maxFontSizeMultiplier={1.2}>
-              {label}
-            </AppText>
-          </Animated.View>
-        ) : null}
-      </Pressable>
-    </Animated.View>
+    <Pressable
+      {...props}
+      accessibilityRole="tab"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ selected: !!isFocused }}
+      style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
+      {isFocused ? (
+        <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={styles.pill} />
+      ) : null}
+      <Icon name={icon} size={26} color={isFocused ? 'text' : 'textSecondary'} />
+    </Pressable>
   );
 }
 
@@ -139,7 +123,7 @@ function AddButton() {
       accessibilityRole="button"
       accessibilityLabel={action.label}
       style={({ pressed }) => [styles.add, pressed && styles.addPressed]}>
-      <Icon name="add" size={22} color="onAccent" />
+      <Icon name="add" size={26} color="onAccent" />
     </Pressable>
   );
 }
@@ -149,75 +133,51 @@ const useStyles = themedStyles((colors) => ({
     position: 'absolute',
     left: 0,
     right: 0,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     flexDirection: 'row',
     justifyContent: 'center',
-    alignItems: 'center',
-    gap: spacing.sm,
   },
   track: {
-    flexShrink: 1,
+    flex: 1,
+    maxWidth: 480,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: PAD,
     height: BAR_HEIGHT,
-    padding: (BAR_HEIGHT - ITEM_SIZE) / 2,
+    padding: PAD,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-  },
-  tabs: {
-    flexShrink: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  separator: {
-    width: StyleSheet.hairlineWidth,
-    height: 24,
-    marginHorizontal: spacing.xs,
-    backgroundColor: colors.border,
-  },
-  // shadcn's shadow-md: soft and low, just enough to lift the bar off the content.
-  raised: {
+    // Soft and low, just enough to lift the bar off the content.
     shadowColor: colors.shadow,
     shadowOpacity: 0.1,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
   },
-  item: {
-    height: ITEM_SIZE,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-  },
-  itemActive: {
-    flexShrink: 0,
-    backgroundColor: colors.text,
-  },
-  itemInactive: {
-    flexShrink: 1,
-    width: ITEM_SIZE,
-  },
-  itemInner: {
+  tabs: {
+    flex: 1,
     flexDirection: 'row',
+  },
+  item: {
+    flex: 1,
+    height: ITEM_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    height: ITEM_SIZE,
   },
-  itemInnerActive: {
-    paddingLeft: 14,
-    paddingRight: spacing.lg,
+  pill: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accentSoft,
   },
-  itemPressed: {
-    backgroundColor: colors.surfaceMuted,
+  pressed: {
+    opacity: 0.6,
   },
   add: {
-    width: ITEM_SIZE,
-    height: ITEM_SIZE,
-    borderRadius: ITEM_SIZE / 2,
+    width: ITEM_HEIGHT,
+    height: ITEM_HEIGHT,
+    borderRadius: ITEM_HEIGHT / 2,
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
