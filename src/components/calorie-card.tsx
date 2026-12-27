@@ -63,7 +63,7 @@ export function CalorieCard({
       </View>
 
       <View style={styles.macros}>
-        <Macro sketch="drumstick" label="Protein" grams={t.proteinG} goal={DAILY_PROTEIN_GOAL} />
+        <Macro sketch="paneer" label="Protein" grams={t.proteinG} goal={DAILY_PROTEIN_GOAL} />
         <Macro sketch="bread" label="Carbs" grams={t.carbsG} goal={DAILY_CARBS_GOAL} />
         <Macro sketch="avocado" label="Fat" grams={t.fatG} goal={DAILY_FAT_GOAL} />
         <Macro sketch="leaf" label="Fiber" grams={t.fiberG} goal={DAILY_FIBER_GOAL} />
