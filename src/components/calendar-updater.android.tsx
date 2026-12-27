@@ -1,4 +1,4 @@
-import { startOfToday } from 'date-fns';
+import { startOfToday, startOfTomorrow } from 'date-fns';
 import { widgetsDirectory } from 'expo-widgets';
 import { use, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
@@ -6,7 +6,7 @@ import { captureRef } from 'react-native-view-shot';
 
 import { useListMeals } from '@/api/generated/endpoints';
 import { monthRange, photoByDay } from '@/lib/calendar';
-import { deleteCalendarPictures, deleteThumbnails, saveCalendarPicture, thumbnailOf } from '@/lib/calendar-files';
+import { deleteCalendarPictures, deleteFile, deleteThumbnails, saveCalendarPicture, thumbnailOf } from '@/lib/calendar-files';
 import { ThemeContext, useColors } from '@/lib/theme';
 import CalendarWidget from '@/widgets/calendar-widget';
 
@@ -51,6 +51,14 @@ function CalendarDrawer() {
   const { data } = useListMeals(monthRange(today));
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const page = useRef<ComponentRef<typeof View>>(null);
+  // Taking the picture is slow. This says which one may still reach the widget: none after signing out.
+  const wanted = useRef<string | null>(null);
+  useEffect(() => {
+    wanted.current = drawing?.key ?? null;
+    return () => {
+      wanted.current = null;
+    };
+  }, [drawing]);
 
   useEffect(() => {
     if (!data) return;
@@ -74,7 +82,7 @@ function CalendarDrawer() {
     };
   }, [data, today, theme]);
 
-  const send = async () => {
+  const send = async (key: string) => {
     // One more frame, so the last photo is on the page and not only loaded.
     await new Promise(requestAnimationFrame);
     try {
@@ -85,7 +93,11 @@ function CalendarDrawer() {
         width: EXPORT_WIDTH,
         height: EXPORT_HEIGHT,
       });
-      const picture = await saveCalendarPicture(shot, widgetsDirectory!);
+      if (wanted.current !== key) {
+        deleteFile(shot);
+        return;
+      }
+      const picture = saveCalendarPicture(shot, widgetsDirectory!);
       CalendarWidget.updateSnapshot({ picture, color: colors.surface, textColor: colors.text });
       deleteCalendarPictures(widgetsDirectory!, 2);
     } catch (e) {
@@ -106,22 +118,26 @@ function CalendarDrawer() {
         ref={page}
         today={drawing.today}
         photos={drawing.photos}
-        onReady={send}
+        onReady={() => void send(drawing.key)}
       />
     </View>
   );
 }
 
-/** Today's date, checked again each time the app comes back to the front. */
+/** Today's date, checked again at midnight and each time the app comes back to the front. */
 function useToday() {
   const [today, setToday] = useState(startOfToday);
   useEffect(() => {
+    const check = () => setToday((current) => (current.getTime() === startOfToday().getTime() ? current : startOfToday()));
+    const midnight = setTimeout(check, startOfTomorrow().getTime() - Date.now() + 1000);
     const subscription = AppState.addEventListener('change', (status) => {
-      if (status !== 'active') return;
-      setToday((current) => (current.getTime() === startOfToday().getTime() ? current : startOfToday()));
+      if (status === 'active') check();
     });
-    return () => subscription.remove();
-  }, []);
+    return () => {
+      clearTimeout(midnight);
+      subscription.remove();
+    };
+  }, [today]);
   return today;
 }
 

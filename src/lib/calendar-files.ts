@@ -45,12 +45,16 @@ export function deleteThumbnails() {
   if (thumbs.exists) thumbs.delete();
 }
 
+export function deleteFile(uri: string) {
+  new File(uri).delete();
+}
+
 const PICTURE_PREFIX = 'calendar-';
 
 /** Puts the drawn month where the widget can read it, under a new name so the old one is never reused. */
-export async function saveCalendarPicture(uri: string, folder: string): Promise<string> {
+export function saveCalendarPicture(uri: string, folder: string): string {
   const file = new File(folderFrom(folder), `${PICTURE_PREFIX}${Date.now()}.jpg`);
-  await new File(uri).move(file);
+  new File(uri).moveSync(file);
   return file.uri;
 }
 
