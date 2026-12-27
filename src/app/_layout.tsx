@@ -21,18 +21,20 @@ void SplashScreen.preventAutoHideAsync();
 // A share from Instagram opens the import sheet straight away; keep the tabs underneath it.
 export const unstable_settings = { anchor: '(tabs)' };
 
-/**
- * Every sheet opens part way up, with the screen behind it still in view.
- * Android lays a sheet out at its tallest height, so a second, taller stop would push the
- * footer buttons off screen until the sheet is dragged up.
- */
 const sheetOptions = {
   presentation: 'formSheet',
   headerShown: false,
-  sheetAllowedDetents: Platform.OS === 'android' ? [0.62] : [0.62, 1],
+  sheetAllowedDetents: [1] as number[],
   sheetGrabberVisible: true,
   sheetCornerRadius: radius.xl,
 } as const;
+
+// Android lays a sheet out at its tallest height, so a second, taller stop would push the
+// footer buttons off screen until the sheet is dragged up.
+const importSheetOptions = {
+  ...sheetOptions,
+  sheetAllowedDetents: Platform.OS === 'android' ? [0.62] : [0.62, 1],
+};
 
 const navFonts = {
   regular: { fontFamily: fonts.sans, fontWeight: '400' },
@@ -106,7 +108,7 @@ function RootNavigator() {
         <Stack.Screen name="account" options={sheetOptions} />
         <Stack.Screen name="cook-name" options={sheetOptions} />
         <Stack.Screen name="cook/[username]" options={{ headerBackTitle: 'Back' }} />
-        <Stack.Screen name="import-recipe" options={sheetOptions} />
+        <Stack.Screen name="import-recipe" options={importSheetOptions} />
         <Stack.Screen name="recipe-edit" options={sheetOptions} />
         <Stack.Screen name="recipe/[id]" options={{ headerBackTitle: 'Back' }} />
       </Stack.Protected>
