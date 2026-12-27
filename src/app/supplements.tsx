@@ -10,19 +10,16 @@ import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
-import { useTabBarSpace } from '@/components/tab-bar';
 import { radius, spacing } from '@/constants/theme';
-import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { formatDose, hasSupplementNutrition, nutritionSummary } from '@/lib/supplements';
 import { themedStyles, useColors } from '@/lib/theme';
 
+/** Everything you take: add, edit or remove. Opened from Today, where it's ticked off. */
 export default function SupplementsScreen() {
   const colors = useColors();
   const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const tabBarSpace = useTabBarSpace();
-  const hideTabBar = useHideTabBarOnScroll();
   const query = useListSupplements();
   const supplements = query.data?.supplements ?? [];
 
@@ -31,13 +28,9 @@ export default function SupplementsScreen() {
 
   return (
     <ScrollView
-      {...hideTabBar}
       style={styles.screen}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + spacing.lg, paddingBottom: tabBarSpace },
-      ]}
+      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
       refreshControl={
         <RefreshControl
           refreshing={query.isRefetching}
@@ -46,14 +39,9 @@ export default function SupplementsScreen() {
         />
       }>
       <View style={styles.header}>
-        <View style={styles.flex}>
-          <AppText variant="title" accessibilityRole="header">
-            Supplements
-          </AppText>
-          <AppText variant="body" color="textSecondary">
-            Tick them off each day on Today
-          </AppText>
-        </View>
+        <AppText variant="body" color="textSecondary" style={styles.flex}>
+          Tick them off each day on Today
+        </AppText>
         {supplements.length > 0 ? (
           <Button label="Add" icon="add" variant="secondary" compact onPress={add} />
         ) : null}
@@ -126,6 +114,7 @@ const useStyles = themedStyles((colors) => ({
   },
   content: {
     paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
     gap: spacing.xl,
   },
   header: {

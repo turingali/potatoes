@@ -39,7 +39,7 @@ type Row = {
   inStack: boolean;
 };
 
-/** Daily check-off: one row per supplement in the stack; tap to mark taken or undo. */
+/** Daily check-off: one row per supplement in the stack; tap to mark taken or undo. Its last row opens the stack. */
 export function SupplementsCard({ day, intakes }: Props) {
   const colors = useColors();
   const styles = useStyles();
@@ -51,7 +51,19 @@ export function SupplementsCard({ day, intakes }: Props) {
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   if (stack.isPending) return <Skeleton height={120} rounded={radius.lg} />;
-  if (stack.isError) return null; // Today's main content still works; the Supplements tab shows the error.
+  if (stack.isError) {
+    return (
+      <View style={[styles.card, styles.prompt]}>
+        <View style={styles.promptText}>
+          <AppText variant="label">Couldn’t load your supplements</AppText>
+          <AppText variant="caption" color="textSecondary">
+            {describeError(stack.error)}
+          </AppText>
+        </View>
+        <Button label="Try again" variant="secondary" compact onPress={() => void stack.refetch()} />
+      </View>
+    );
+  }
 
   const supplements = stack.data.supplements;
   const latestIntake = (supplementId: string) =>
@@ -87,10 +99,11 @@ export function SupplementsCard({ day, intakes }: Props) {
           </AppText>
         </View>
         <Button
-          label="Set up"
+          label="Add"
+          icon="add"
           variant="secondary"
           compact
-          onPress={() => router.navigate('/supplements')}
+          onPress={() => router.push('/supplement')}
         />
       </View>
     );
@@ -167,6 +180,18 @@ export function SupplementsCard({ day, intakes }: Props) {
             </Pressable>
           );
         })}
+        <Pressable
+          onPress={() => router.push('/supplements')}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.row, styles.divider, pressed && styles.pressed]}>
+          <View style={styles.check}>
+            <Icon name="add" size={20} color="textSecondary" />
+          </View>
+          <AppText variant="label" color="textSecondary" style={styles.flex}>
+            Add or edit supplements
+          </AppText>
+          <Icon name="chevronRight" size={14} color="textTertiary" />
+        </Pressable>
       </View>
     </View>
   );
