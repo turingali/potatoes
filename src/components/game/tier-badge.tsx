@@ -13,7 +13,7 @@ export function TierBadge({ streak }: { streak: number }) {
     : 'No streak yet. Log a meal to start one.';
   return (
     <View style={styles.tier} accessible accessibilityLabel={label}>
-      <Sketch name="medal" size={24} color={tier ? 'accent' : 'border'} />
+      <Sketch name="medal" size={24} faded={!tier} />
       <HandText size={18} color={tier ? 'text' : 'textTertiary'}>
         {tier ? tier.name : 'No tier'}
       </HandText>

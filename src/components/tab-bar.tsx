@@ -173,11 +173,11 @@ const useStyles = themedStyles((colors) => ({
     width: ITEM_HEIGHT,
     height: ITEM_HEIGHT,
     borderRadius: ITEM_HEIGHT / 2,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.accentFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   addPressed: {
-    backgroundColor: colors.accentPressed,
+    backgroundColor: colors.accentFillPressed,
   },
 }));

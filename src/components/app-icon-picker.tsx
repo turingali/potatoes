@@ -102,7 +102,7 @@ const useStyles = themedStyles((colors) => ({
     width: 20,
     lineHeight: 20,
     textAlign: 'center',
-    backgroundColor: colors.accent,
+    backgroundColor: colors.accentFill,
     borderRadius: radius.pill,
     overflow: 'hidden',
   },

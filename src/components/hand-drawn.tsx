@@ -1,5 +1,5 @@
 /**
- * The hand-drawn look: marker-pen words, wobbly boxes and sketches, all in the theme's one ink.
+ * The hand-drawn look: marker-pen words, wobbly boxes and coloured-in sketches.
  */
 import type { ReactNode } from 'react';
 import { Image, Text, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
@@ -78,7 +78,6 @@ export function HandFrame({ children, style, contentStyle, muted }: HandFramePro
 
 // ---- Sketches ----
 
-/** Black ink on nothing, so they can be tinted any colour. */
 const SKETCHES = {
   banana: require('@/assets/sketches/banana.png'),
   bolt: require('@/assets/sketches/bolt.png'),
@@ -101,13 +100,11 @@ const SKETCHES = {
 export type SketchName = keyof typeof SKETCHES;
 
 /** A small decorative drawing. Screen readers skip it. */
-export function Sketch({ name, size, color = 'accent' }: { name: SketchName; size: number; color?: ColorName }) {
-  const colors = useColors();
+export function Sketch({ name, size, faded }: { name: SketchName; size: number; faded?: boolean }) {
   return (
     <Image
       source={SKETCHES[name]}
-      style={{ width: size, height: size }}
-      tintColor={colors[color]}
+      style={{ width: size, height: size, opacity: faded ? 0.35 : 1 }}
       fadeDuration={0}
       accessible={false}
       importantForAccessibility="no"

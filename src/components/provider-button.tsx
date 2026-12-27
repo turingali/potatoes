@@ -78,7 +78,7 @@ const useStyles = themedStyles((colors) => ({
     borderRadius: radius.md,
   },
   primary: {
-    backgroundColor: colors.text,
+    backgroundColor: colors.accentFill,
   },
   secondary: {
     backgroundColor: colors.surface,

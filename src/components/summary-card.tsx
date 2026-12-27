@@ -56,7 +56,7 @@ export function SummaryCard({
         max={DAILY_KCAL_GOAL}
         segments={20}
         height={compact ? 8 : 12}
-        color={colors.accent}
+        color={colors.accentFill}
       />
 
       <View style={styles.macros}>

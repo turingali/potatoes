@@ -120,7 +120,7 @@ const useStyles = themedStyles((colors) => ({
     gap: 2,
   },
   daySelected: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.accentFill,
   },
   dayFuture: {
     opacity: 0.35,

@@ -39,7 +39,7 @@ export function BossCard({ boss }: { boss: Boss }) {
           </HandText>
           <View style={styles.hpRow}>
             <View style={styles.flex}>
-              <SegmentBar value={boss.hp} max={boss.maxHp} segments={boss.maxHp} color={colors.accent} height={10} />
+              <SegmentBar value={boss.hp} max={boss.maxHp} segments={boss.maxHp} color={colors.accentFill} height={10} />
             </View>
             <AppText variant="caption" tabular color="textSecondary">
               HP {boss.hp}/{boss.maxHp}
@@ -135,7 +135,7 @@ const useStyles = themedStyles((colors) => ({
     borderRadius: 14,
   },
   pipHit: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.accentFill,
     borderColor: colors.text,
   },
   pipMiss: {
