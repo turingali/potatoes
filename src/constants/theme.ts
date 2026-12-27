@@ -3,40 +3,38 @@ import '@/global.css';
 import type { TextStyle } from 'react-native';
 
 /**
- * The "farmhouse" palettes, in the spirit of cozy farming games (original colours, no game art).
- * Day: parchment surfaces, wood ink and espresso actions. Dark: the same room by lamplight.
+ * Black and white. Day: white with black text and buttons. Dark: soft charcoal with off-white,
+ * easier on the eyes than pure black. Colour is kept for food, nutrition, badges and warnings.
  * Accent and text pass WCAG AA (4.5:1) on every surface in both.
  * Components read these with `useColors` or `themedStyles` from lib/theme.
  */
 const day = {
-  background: '#F2E8D0',
-  surface: '#FBF6E9',
-  surfaceMuted: '#E9DDC1',
+  background: '#FFFFFF',
+  surface: '#FFFFFF',
+  surfaceMuted: '#F0F0F0',
   /** The selected segment, lifted off a muted track. */
-  raised: '#FBF6E9',
-  border: '#D6C39C',
-  shadow: '#5A3A1D',
+  raised: '#FFFFFF',
+  border: '#DCDCDC',
+  shadow: '#000000',
 
-  text: '#3A2817',
-  textSecondary: '#6B553C',
-  textTertiary: '#8A7354',
+  text: '#0A0A0A',
+  textSecondary: '#525252',
+  textTertiary: '#6B6B6B',
 
-  accent: '#5A3A1D',
-  accentPressed: '#422912',
-  accentSoft: '#EBDCC3',
+  accent: '#0A0A0A',
+  accentPressed: '#333333',
+  accentSoft: '#EDEDED',
   /** Text on accent, danger or text-coloured fills. */
-  onAccent: '#FFFDF6',
+  onAccent: '#FFFFFF',
   /** Text on photos and cook badges, which look the same in both themes. */
-  onPhoto: '#FFFDF6',
+  onPhoto: '#FFFFFF',
 
-  danger: '#A8321F',
-  dangerPressed: '#86271A',
-  dangerSoft: '#F6E0D6',
+  danger: '#C62828',
+  dangerPressed: '#9B1C1C',
+  dangerSoft: '#FDE8E8',
 
-  /** Wooden frames, tabs and pixel ink. */
-  wood: '#8A5A2E',
-  woodDark: '#5A3A1D',
-  woodLight: '#C08F5A',
+  /** Pixel frames and the first food in a meal's colour bar. */
+  ink: '#0A0A0A',
   /** Highlights: stars, selected slots, progress. */
   gold: '#E3A932',
 
@@ -50,30 +48,28 @@ export type Colors = typeof day;
 export type ColorName = keyof Colors;
 
 const dark: Colors = {
-  background: '#1D1611',
-  surface: '#292018',
-  surfaceMuted: '#382B20',
-  raised: '#574431',
-  border: '#524030',
+  background: '#141414',
+  surface: '#1E1E1E',
+  surfaceMuted: '#2B2B2B',
+  raised: '#454545',
+  border: '#3A3A3A',
   shadow: '#000000',
 
-  text: '#F3E7D0',
-  textSecondary: '#CDB99B',
-  textTertiary: '#AE9876',
+  text: '#EAEAEA',
+  textSecondary: '#B4B4B4',
+  textTertiary: '#9A9A9A',
 
-  accent: '#E2B06A',
-  accentPressed: '#F0C88E',
-  accentSoft: '#45331F',
-  onAccent: '#24180E',
-  onPhoto: '#FFFDF6',
+  accent: '#E4E4E4',
+  accentPressed: '#C9C9C9',
+  accentSoft: '#333333',
+  onAccent: '#141414',
+  onPhoto: '#FFFFFF',
 
-  danger: '#F0907A',
-  dangerPressed: '#F6AE9C',
-  dangerSoft: '#4A2720',
+  danger: '#F28B82',
+  dangerPressed: '#F6AEA8',
+  dangerSoft: '#3D2220',
 
-  wood: '#B07C48',
-  woodDark: '#EBD9B8',
-  woodLight: '#D3A672',
+  ink: '#EAEAEA',
   gold: '#E3A932',
 
   protein: '#7FA8D4',

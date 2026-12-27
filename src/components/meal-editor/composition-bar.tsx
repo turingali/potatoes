@@ -10,7 +10,7 @@ import { useColors } from '@/lib/theme';
 const SWATCHES = ['#E3A932', '#A65A33', '#D9BC8C', '#8A6A45', '#E08A5A'];
 /** Each food's colour in the "Made of" bar. */
 export function swatchFor(index: number, colors: Colors) {
-  const swatches = [colors.woodDark, ...SWATCHES];
+  const swatches = [colors.ink, ...SWATCHES];
   return swatches[index % swatches.length];
 }
 
