@@ -30,19 +30,19 @@ const STORIES: Story[] = [
   {
     title: 'EAT GOOD THINGS',
     body: 'Log what you eat in a few taps, and watch good days add up.',
-    background: '#DFE5C3',
+    background: '#EEF3E6',
     art: <Plate />,
   },
   {
     title: 'COOK FROM REELS',
     body: 'Share a cooking reel from Instagram and we’ll turn it into a recipe.',
-    background: '#F3DDB8',
+    background: '#FBF0E1',
     art: <CookingScene />,
   },
   {
     title: 'MEET THE TAVERN',
     body: 'Show off your dishes and see what other cooks are making. Pull up a chair!',
-    background: '#EBCFB4',
+    background: '#F6EAE2',
     art: <Sprite name="mug" scale={12} />,
   },
 ];
@@ -168,7 +168,7 @@ const useStyles = themedStyles((colors) => ({
   segment: {
     flex: 1,
     height: 4,
-    backgroundColor: 'rgba(58,40,23,0.18)',
+    backgroundColor: 'rgba(0,0,0,0.15)',
   },
   segmentDone: {
     backgroundColor: colors.text,
