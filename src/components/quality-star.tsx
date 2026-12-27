@@ -2,10 +2,10 @@ import { View } from 'react-native';
 
 import type { Totals } from '@/api/generated/model';
 import { radius, spacing } from '@/constants/theme';
-import { qualityStar, STAR_PALETTES } from '@/lib/tavern';
+import { qualityStar } from '@/lib/tavern';
 import { themedStyles } from '@/lib/theme';
 
-import { PixelText, Sprite } from './pixel';
+import { HandText, Sketch } from './hand-drawn';
 
 /** The dish's quality star, or nothing if it didn't earn one. */
 export function QualityStar({ totals }: { totals: Totals }) {
@@ -14,10 +14,10 @@ export function QualityStar({ totals }: { totals: Totals }) {
   if (!star) return null;
   return (
     <View style={styles.star} accessible accessibilityLabel={`${star.label}: ${star.reason}`}>
-      <Sprite name="star" scale={2} palette={STAR_PALETTES[star.tier]} />
-      <PixelText size={7} bold>
-        {star.tier.toUpperCase()}
-      </PixelText>
+      <Sketch name="star" size={16} />
+      <HandText size={16}>
+        {star.tier.charAt(0).toUpperCase() + star.tier.slice(1)}
+      </HandText>
     </View>
   );
 }

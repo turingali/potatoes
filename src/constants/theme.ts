@@ -3,79 +3,69 @@ import '@/global.css';
 import type { TextStyle } from 'react-native';
 
 /**
- * Black and white. Day: white with black text and buttons. Dark: soft charcoal with off-white,
- * easier on the eyes than pure black. Colour is kept for food, nutrition, badges and warnings.
+ * One blue. Day: blue ink on white paper. Dark: white ink on deep navy. Everything is a shade of
+ * that blue, the four nutrients too; red is only for error messages.
  * Accent and text pass WCAG AA (4.5:1) on every surface in both.
  * Components read these with `useColors` or `themedStyles` from lib/theme.
  */
 const day = {
   background: '#FFFFFF',
   surface: '#FFFFFF',
-  surfaceMuted: '#F0F0F0',
+  surfaceMuted: '#EEF1FB',
   /** The selected segment, lifted off a muted track. */
   raised: '#FFFFFF',
-  border: '#DCDCDC',
-  shadow: '#000000',
+  border: '#B4C0EA',
+  shadow: '#2A42AA',
 
-  text: '#0A0A0A',
-  textSecondary: '#525252',
-  textTertiary: '#6B6B6B',
+  text: '#2A42AA',
+  textSecondary: '#4A5FBC',
+  textTertiary: '#5266BC',
 
-  accent: '#0A0A0A',
-  accentPressed: '#333333',
-  accentSoft: '#EDEDED',
-  /** Text on accent, danger or text-coloured fills. */
+  accent: '#2A42AA',
+  accentPressed: '#1F3388',
+  accentSoft: '#E3E8FA',
+  /** Text on accent, or on text-coloured fills. */
   onAccent: '#FFFFFF',
   /** Text on photos and cook badges, which look the same in both themes. */
   onPhoto: '#FFFFFF',
 
   danger: '#C62828',
-  dangerPressed: '#9B1C1C',
   dangerSoft: '#FDE8E8',
 
-  /** Pixel frames and the first food in a meal's colour bar. */
-  ink: '#0A0A0A',
-  /** Highlights: stars, selected slots, progress. */
-  gold: '#E3A932',
-
-  protein: '#4F7CAC',
-  carbs: '#D9A23B',
-  fat: '#8E6BB0',
-  fiber: '#5B8C5A',
+  protein: '#2A42AA',
+  carbs: '#6C82DC',
+  fat: '#9BABEC',
+  fiber: '#1B2A6E',
 };
 
 export type Colors = typeof day;
 export type ColorName = keyof Colors;
 
 const dark: Colors = {
-  background: '#141414',
-  surface: '#1E1E1E',
-  surfaceMuted: '#2B2B2B',
-  raised: '#454545',
-  border: '#3A3A3A',
+  background: '#101A42',
+  surface: '#18245A',
+  surfaceMuted: '#24316C',
+  raised: '#3A4A94',
+  border: '#3B4B93',
   shadow: '#000000',
 
-  text: '#EAEAEA',
-  textSecondary: '#B4B4B4',
-  textTertiary: '#9A9A9A',
+  text: '#EEF1FF',
+  textSecondary: '#BAC4EE',
+  textTertiary: '#A3AFE2',
 
-  accent: '#E4E4E4',
-  accentPressed: '#C9C9C9',
-  accentSoft: '#333333',
-  onAccent: '#141414',
+  accent: '#EEF1FF',
+  accentPressed: '#CDD5F8',
+  accentSoft: '#2E3D82',
+  onAccent: '#1F3388',
   onPhoto: '#FFFFFF',
 
-  danger: '#F28B82',
-  dangerPressed: '#F6AEA8',
-  dangerSoft: '#3D2220',
+  danger: '#F6A19A',
+  dangerSoft: '#4A2440',
 
-  ink: '#EAEAEA',
-  gold: '#E3A932',
-
-  protein: '#7FA8D4',
-  carbs: '#E0B04F',
-  fat: '#B394D3',
-  fiber: '#86B584',
+  protein: '#EEF1FF',
+  carbs: '#A9B7F2',
+  fat: '#7C90E8',
+  fiber: '#5468C8',
 };
 
 export const palettes = { day, dark };
@@ -100,7 +90,7 @@ export const radius = {
 } as const;
 
 /**
- * Zed's fonts: IBM Plex Sans for text, Lilex (monospace) for numbers.
+ * IBM Plex Sans for text, Lilex (monospace) for numbers, and a marker pen for titles.
  * Each weight is its own family — on Android, fontWeight doesn't select faces of a custom font.
  * Loaded in the root layout; keys must match `FONT_FILES`.
  */
@@ -109,9 +99,8 @@ export const fonts = {
   sansSemiBold: 'PlexSans-SemiBold',
   mono: 'Lilex',
   monoBold: 'Lilex-Bold',
-  /** Pixel accents only (game bits, big numbers) — never body text. */
-  pixel: 'Silkscreen',
-  pixelBold: 'Silkscreen-Bold',
+  /** Handwriting: titles, big numbers and short names. Too rough for body text. */
+  hand: 'CoveredByYourGrace',
 } as const;
 
 export const FONT_FILES = {
@@ -119,13 +108,12 @@ export const FONT_FILES = {
   [fonts.sansSemiBold]: require('@/assets/fonts/IBMPlexSans-SemiBold.ttf'),
   [fonts.mono]: require('@/assets/fonts/Lilex-Regular.ttf'),
   [fonts.monoBold]: require('@/assets/fonts/Lilex-Bold.ttf'),
-  [fonts.pixel]: require('@/assets/fonts/Silkscreen-Regular.ttf'),
-  [fonts.pixelBold]: require('@/assets/fonts/Silkscreen-Bold.ttf'),
+  [fonts.hand]: require('@/assets/fonts/CoveredByYourGrace.ttf'),
 };
 
-/** Five text styles — keep the hierarchy to these. Headings are slightly tightened. */
+/** Five text styles — keep the hierarchy to these. */
 export const typography = {
-  title: { fontFamily: fonts.sansSemiBold, fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
+  title: { fontFamily: fonts.hand, fontSize: 40, lineHeight: 50 },
   heading: { fontFamily: fonts.sansSemiBold, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
   body: { fontFamily: fonts.sans, fontSize: 16, lineHeight: 22 },
   label: { fontFamily: fonts.sansSemiBold, fontSize: 14, lineHeight: 20 },
@@ -134,7 +122,8 @@ export const typography = {
 
 export type TypographyVariant = keyof typeof typography;
 
-/** Monospace (Lilex) counterpart of a text style, for numbers. */
+/** Monospace (Lilex) counterpart of a text style, for numbers. Titles stay handwritten. */
 export function monoFamily(variant: TypographyVariant): string {
+  if (variant === 'title') return fonts.hand;
   return typography[variant].fontFamily === fonts.sansSemiBold ? fonts.monoBold : fonts.mono;
 }

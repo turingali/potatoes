@@ -22,7 +22,7 @@ import { GentleError } from './gentle-error';
 import { AddRow, ListGroup, ListRow } from './list-group';
 import { photoSource } from './meal-photo';
 import { Skeleton } from './skeleton';
-import { Sprite } from './pixel';
+import { Sketch } from './hand-drawn';
 
 type Props = {
   recipes: RecipeSummary[] | undefined;
@@ -65,7 +65,7 @@ export function RecipeList({ recipes, pending, error, retry, onImport }: Props) 
     return (
       <GentleError
         plain
-        sprite="potato"
+        sketch="potato"
         title="No recipes yet"
         body="Share a cooking reel from Instagram to potatoes, and it becomes a recipe you can save as a meal.">
         <Button label="Import a recipe" icon="recipe" compact onPress={onImport} />
@@ -112,7 +112,7 @@ function RecipeRow({ recipe, onPress }: { recipe: RecipeSummary; onPress: () => 
           <Image source={photoSource(recipe.cover)} style={styles.thumb} contentFit="cover" transition={120} accessible={false} />
         ) : (
           <View style={[styles.thumb, styles.thumbEmpty]}>
-            <Sprite name={cooking ? 'pot' : ready ? 'scroll' : 'potatoSad'} scale={2} />
+            <Sketch name={cooking ? 'pot' : ready ? 'scroll' : 'potatoSad'} size={36} />
           </View>
         )
       }
@@ -167,7 +167,7 @@ const useStyles = themedStyles((colors) => ({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.gold,
+    backgroundColor: colors.accent,
   },
   skeletonRow: {
     flexDirection: 'row',

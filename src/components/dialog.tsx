@@ -86,7 +86,7 @@ export function DialogHost() {
                 <Button
                   label={a.text}
                   variant={
-                    a.style === 'destructive' ? 'destructive' : a.style === 'cancel' ? 'secondary' : 'primary'
+                    a.style === 'cancel' ? 'secondary' : 'primary'
                   }
                   onPress={() => close(a)}
                 />

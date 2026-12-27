@@ -141,7 +141,7 @@ export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
           label="Edit recipe"
           onPress={() => router.push({ pathname: '/recipe-edit', params: { id: recipe.id } })}
         />
-        <IconButton icon="trash" label="Delete recipe" tone="danger" onPress={remove.confirm} disabled={remove.pending} />
+        <IconButton icon="trash" label="Delete recipe" onPress={remove.confirm} disabled={remove.pending} />
       </View>
     </View>
   );
@@ -211,13 +211,11 @@ function IconButton({
   icon,
   label,
   onPress,
-  tone,
   disabled,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
-  tone?: 'danger';
   disabled?: boolean;
 }) {
   const styles = useStyles();
@@ -229,7 +227,7 @@ function IconButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [styles.iconButton, pressed && styles.pressed, disabled && styles.disabled]}>
-      <Icon name={icon} size={20} color={tone === 'danger' ? 'danger' : 'text'} />
+      <Icon name={icon} size={20} color="text" />
     </Pressable>
   );
 }

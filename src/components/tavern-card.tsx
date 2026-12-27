@@ -19,7 +19,7 @@ import { Icon } from './icon';
 import { MacroLine } from './macro-line';
 import { photoSource } from './meal-photo';
 import { PhotoPeek } from './photo-peek';
-import { Sprite } from './pixel';
+import { Sketch } from './hand-drawn';
 import { QualityStar } from './quality-star';
 import { ShareCardSheet } from './share-card/share-card-sheet';
 
@@ -56,7 +56,7 @@ export function TavernCard({ post, index, showCook = true }: Props) {
   return (
     <View style={[styles.note, { transform: [{ rotate: TILTS[index % TILTS.length] }] }]}>
       <View style={styles.pin} importantForAccessibility="no-hide-descendants">
-        <Sprite name="pin" scale={3} />
+        <Sketch name="pin" size={30} />
       </View>
 
       {photo ? (
@@ -195,7 +195,7 @@ function LikeButton({ post }: { post: TavernPost }) {
   const styles = useStyles();
   const like = useLikePost(post.id);
   const count = (
-    <AppText variant="label" tabular color={post.liked ? 'danger' : 'textSecondary'}>
+    <AppText variant="label" tabular color={post.liked ? 'accent' : 'textSecondary'}>
       {formatNumber(post.likeCount)}
     </AppText>
   );
@@ -204,7 +204,7 @@ function LikeButton({ post }: { post: TavernPost }) {
     const hasLikes = post.likeCount > 0;
     return (
       <View style={styles.likes} accessibilityLabel={likesLabel(post.likeCount)}>
-        <Icon name={hasLikes ? 'heartFill' : 'heart'} size={16} color={hasLikes ? 'danger' : 'textSecondary'} />
+        <Icon name={hasLikes ? 'heartFill' : 'heart'} size={16} color={hasLikes ? 'accent' : 'textSecondary'} />
         {count}
       </View>
     );
@@ -222,7 +222,7 @@ function LikeButton({ post }: { post: TavernPost }) {
         post.liked && styles.likeButtonLiked,
         pressed && styles.shareButtonPressed,
       ]}>
-      <Icon name={post.liked ? 'heartFill' : 'heart'} size={18} color={post.liked ? 'danger' : 'textSecondary'} />
+      <Icon name={post.liked ? 'heartFill' : 'heart'} size={18} color={post.liked ? 'accent' : 'textSecondary'} />
       {count}
     </Pressable>
   );
@@ -244,7 +244,7 @@ const useStyles = themedStyles((colors) => ({
   },
   pin: {
     position: 'absolute',
-    top: -9,
+    top: -14,
     alignSelf: 'center',
     zIndex: 1,
   },
@@ -313,7 +313,7 @@ const useStyles = themedStyles((colors) => ({
     backgroundColor: colors.surfaceMuted,
   },
   likeButtonLiked: {
-    backgroundColor: colors.dangerSoft,
+    backgroundColor: colors.accentSoft,
   },
   shareButtonPressed: {
     backgroundColor: colors.border,

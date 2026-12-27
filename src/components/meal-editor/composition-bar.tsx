@@ -6,11 +6,9 @@ import type { ItemFormValues } from '@/lib/meal-form';
 import { parseNumber } from '@/lib/nutrition';
 import { useColors } from '@/lib/theme';
 
-// Wood and harvest shades that read on both themes; the first follows the theme.
-const SWATCHES = ['#E3A932', '#A65A33', '#D9BC8C', '#8A6A45', '#E08A5A'];
-/** Each food's colour in the "Made of" bar. */
+/** Each food's shade in the "Made of" bar. Neighbours always differ; they repeat after four foods. */
 export function swatchFor(index: number, colors: Colors) {
-  const swatches = [colors.ink, ...SWATCHES];
+  const swatches = [colors.protein, colors.fat, colors.fiber, colors.carbs];
   return swatches[index % swatches.length];
 }
 

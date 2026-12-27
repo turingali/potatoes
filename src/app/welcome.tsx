@@ -1,80 +1,71 @@
-import { useState, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
-import { CookingScene } from '@/components/cooking-scene';
-import { crispPixel } from '@/components/food-icon';
-import { PixelText, Sprite } from '@/components/pixel';
-import { palettes, spacing } from '@/constants/theme';
-import { FOOD_SPRITES, type FoodSprite } from '@/lib/food-sprites';
-import { ThemeContext, themedStyles } from '@/lib/theme';
+import { HandText } from '@/components/hand-drawn';
+import { Icon } from '@/components/icon';
+import { fonts, palettes, spacing } from '@/constants/theme';
 import { finishWelcome } from '@/lib/welcome';
 
-const PLATE: FoodSprite[][] = [
-  ['avocado', 'egg', 'tomato'],
-  ['strawberry', 'bowl', 'broccoli'],
-  ['mango', 'paneer', 'corn'],
-];
+const BLUE = palettes.day.accent;
+const WHITE = palettes.day.onAccent;
 
-type Story = { title: string; body: string; background: string; art: ReactNode };
+/** The headline steps to the right line by line and ends in handwriting. */
+type Story = { lines: [string, string]; hand: string; body: string; art: number };
 
 const STORIES: Story[] = [
   {
-    title: 'WELCOME IN',
+    lines: ['Welcome to', 'our little'],
+    hand: 'kitchen!',
     body: 'This is potatoes, a cozy place for people who like food. Have fun while you’re here.',
-    background: palettes.day.background,
-    art: <Sprite name="banana" scale={12} />,
+    art: require('@/assets/sketches/splash.png'),
   },
   {
-    title: 'EAT GOOD THINGS',
+    lines: ['Time to', 'eat good'],
+    hand: 'things!',
     body: 'Log what you eat in a few taps, and watch good days add up.',
-    background: '#EEF3E6',
-    art: <Plate />,
+    art: require('@/assets/sketches/feast.png'),
   },
   {
-    title: 'COOK FROM REELS',
+    lines: ['Cook', 'straight from'],
+    hand: 'reels!',
     body: 'Share a cooking reel from Instagram and we’ll turn it into a recipe.',
-    background: '#FBF0E1',
-    art: <CookingScene />,
+    art: require('@/assets/sketches/reel.png'),
   },
   {
-    title: 'MEET THE TAVERN',
-    body: 'Show off your dishes and see what other cooks are making. Pull up a chair!',
-    background: '#F6EAE2',
-    art: <Sprite name="mug" scale={12} />,
+    lines: ['Pull up a chair', 'at the'],
+    hand: 'Tavern!',
+    body: 'Show off your dishes and see what other cooks are making.',
+    art: require('@/assets/sketches/mug.png'),
   },
 ];
 
-/** The first thing a new person sees. The stories are painted for daylight, so they stay in the day theme. */
+/** The first thing a new person sees: four stories. Tap for the next one, or the left edge to go back. */
 export default function WelcomeScreen() {
-  return (
-    <ThemeContext value="day">
-      <Stories />
-    </ThemeContext>
-  );
-}
-
-/** Four stories. Tap for the next one, or the left edge to go back. */
-function Stories() {
-  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
+  // Drawn for a 390-point phone; the headline shrinks on narrower ones.
+  const scale = Math.min(1, useWindowDimensions().width / 390);
   const [index, setIndex] = useState(0);
   const story = STORIES[index];
   const last = index === STORIES.length - 1;
+  const plain = { fontSize: 38 * scale, lineHeight: 46 * scale };
 
   const next = () => (last ? finishWelcome({ skipped: false }) : setIndex(index + 1));
   const back = () => setIndex(Math.max(0, index - 1));
 
   return (
-    <View style={[styles.screen, { backgroundColor: story.background }]}>
+    <View style={styles.screen}>
+      <StatusBar style="light" />
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={next}
         accessibilityRole="button"
-        accessibilityLabel={`${story.title}. ${story.body}`}
+        accessibilityLabel={`${story.lines.join(' ')} ${story.hand} ${story.body}`}
         accessibilityHint={last ? 'Goes to sign in' : 'Shows the next story'}
       />
       <Pressable
@@ -85,12 +76,10 @@ function Stories() {
         accessibilityLabel="Previous story"
       />
 
-      <View
-        pointerEvents="none"
-        style={[styles.content, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.xl }]}>
+      <View pointerEvents="none" style={[styles.content, { paddingTop: insets.top + spacing.md }]}>
         <View style={styles.progress} accessibilityLabel={`Story ${index + 1} of ${STORIES.length}`}>
           {STORIES.map((s, i) => (
-            <View key={s.title} style={[styles.segment, i <= index && styles.segmentDone]} />
+            <View key={s.hand} style={[styles.segment, i <= index && styles.segmentDone]} />
           ))}
         </View>
 
@@ -99,18 +88,24 @@ function Stories() {
           entering={reduceMotion ? undefined : FadeInDown.duration(260)}
           style={styles.story}
           importantForAccessibility="no-hide-descendants">
-          <View style={styles.art}>{story.art}</View>
-          <PixelText size={24} bold style={styles.center}>
-            {story.title}
-          </PixelText>
-          <AppText variant="body" color="textSecondary" style={[styles.center, styles.body]}>
-            {story.body}
+          <AppText style={[styles.plain, plain]} maxFontSizeMultiplier={1.1}>
+            {story.lines[0]}
           </AppText>
+          <AppText style={[styles.plain, plain, { marginLeft: 84 * scale }]} maxFontSizeMultiplier={1.1}>
+            {story.lines[1]}
+          </AppText>
+          <HandText size={76 * scale} color="onAccent" style={{ marginLeft: 116 * scale }} maxFontSizeMultiplier={1.1}>
+            {story.hand}
+          </HandText>
+          <HandText size={24} color="onAccent" style={styles.body} maxFontSizeMultiplier={1.3}>
+            {story.body}
+          </HandText>
+          <Image source={story.art} tintColor={WHITE} contentFit="contain" contentPosition="bottom right" style={styles.art} />
         </Animated.View>
 
-        <AppText variant="label" color="textSecondary" style={styles.center}>
-          {last ? 'Tap to start' : 'Tap to continue'}
-        </AppText>
+        <View style={[styles.go, { bottom: insets.bottom + spacing.xl }]}>
+          <Icon name={last ? 'check' : 'chevronRight'} size={22} color="accent" />
+        </View>
       </View>
 
       {last ? null : (
@@ -120,7 +115,7 @@ function Stories() {
           accessibilityRole="button"
           accessibilityLabel="Skip the introduction"
           style={({ pressed }) => [styles.skip, { top: insets.top + spacing.xl }, pressed && styles.pressed]}>
-          <AppText variant="label" color="textSecondary">
+          <AppText variant="label" color="onAccent">
             Skip
           </AppText>
         </Pressable>
@@ -129,26 +124,11 @@ function Stories() {
   );
 }
 
-function Plate() {
-  const styles = useStyles();
-  const size = 24 * crispPixel(3);
-  return (
-    <View style={styles.plate}>
-      {PLATE.map((row) => (
-        <View key={row[0]} style={styles.plateRow}>
-          {row.map((food) => (
-            <Image key={food} source={{ uri: FOOD_SPRITES[food] }} style={{ width: size, height: size }} fadeDuration={0} />
-          ))}
-        </View>
-      ))}
-    </View>
-  );
-}
-
-const useStyles = themedStyles((colors) => ({
+const styles = StyleSheet.create({
   screen: {
     flex: 1,
     overflow: 'hidden',
+    backgroundColor: BLUE,
   },
   back: {
     position: 'absolute',
@@ -159,7 +139,7 @@ const useStyles = themedStyles((colors) => ({
   },
   content: {
     flex: 1,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xl,
   },
   progress: {
     flexDirection: 'row',
@@ -167,43 +147,49 @@ const useStyles = themedStyles((colors) => ({
   },
   segment: {
     flex: 1,
-    height: 4,
-    backgroundColor: 'rgba(0,0,0,0.15)',
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.3)',
   },
   segmentDone: {
-    backgroundColor: colors.text,
+    backgroundColor: WHITE,
   },
   story: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.lg,
+    paddingTop: 52,
   },
-  art: {
-    // Grows with the art, so it can't spill onto the text.
-    minHeight: 260,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  plate: {
-    gap: spacing.md,
-  },
-  plateRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-  center: {
-    textAlign: 'center',
+  plain: {
+    fontFamily: fonts.sans,
+    letterSpacing: -1,
+    color: WHITE,
   },
   body: {
-    maxWidth: 300,
+    maxWidth: 270,
+    marginTop: spacing.md,
+  },
+  // Takes the room that's left, running off the right edge.
+  art: {
+    flex: 1,
+    marginTop: spacing.md,
+    marginRight: -spacing.xl * 2,
+    marginBottom: -spacing.md,
+  },
+  go: {
+    position: 'absolute',
+    left: spacing.xl,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: WHITE,
   },
   skip: {
     position: 'absolute',
-    right: spacing.lg,
+    right: spacing.xl,
     paddingVertical: spacing.sm,
   },
   pressed: {
     opacity: 0.6,
   },
-}));
+});

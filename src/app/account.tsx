@@ -186,7 +186,7 @@ export default function AccountScreen() {
         </AppText>
       ) : null}
 
-      <Button label="Sign out" variant="danger" loading={busy === 'signOut'} onPress={confirmSignOut} />
+      <Button label="Sign out" variant="ghost" loading={busy === 'signOut'} onPress={confirmSignOut} />
     </SheetFrame>
   );
 }

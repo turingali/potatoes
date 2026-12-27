@@ -7,7 +7,7 @@ import type { Meal, SupplementIntake, TavernPost } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { toneFor } from '@/components/cook-badge';
 import { MacroLine } from '@/components/macro-line';
-import { PixelText, Sprite } from '@/components/pixel';
+import { HandText, Sketch } from '@/components/hand-drawn';
 import { QualityStar } from '@/components/quality-star';
 import { Skeleton } from '@/components/skeleton';
 import { SummaryCard } from '@/components/summary-card';
@@ -56,7 +56,7 @@ function DishPhoto({ post, style }: { post: TavernPost; style: StyleProp<ViewSty
     <Image source={{ uri }} style={[styles.photo, style as object]} resizeMode="cover" fadeDuration={0} />
   ) : (
     <View style={[styles.photo, styles.noPhoto, style]}>
-      <Sprite name="banana" scale={8} />
+      <Sketch name="bowl" size={140} />
     </View>
   );
 }
@@ -74,9 +74,9 @@ function CookTag({ post }: { post: TavernPost }) {
         )
       ) : (
         <View style={[styles.cookPhoto, styles.cookInitial, { backgroundColor: toneFor(post.cook.username) }]}>
-          <PixelText size={10} bold color="onPhoto">
+          <HandText size={16} color="onPhoto">
             {post.cook.username.charAt(0).toUpperCase()}
-          </PixelText>
+          </HandText>
         </View>
       )}
       <AppText variant="label" numberOfLines={1} style={styles.flexShrink}>
@@ -90,10 +90,10 @@ function Brand() {
   const styles = useStyles();
   return (
     <View style={styles.brand}>
-      <Sprite name="banana" scale={2} />
-      <PixelText size={10} bold color="accent">
-        POTATOES
-      </PixelText>
+      <Sketch name="banana" size={26} />
+      <HandText size={20} color="accent">
+        potatoes
+      </HandText>
     </View>
   );
 }

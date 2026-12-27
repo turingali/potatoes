@@ -4,10 +4,10 @@ import { View } from 'react-native';
 
 import { themedStyles } from '@/lib/theme';
 
-import { PixelText } from './pixel';
+import { HandText } from './hand-drawn';
 
-// Warm, readable-on-white tones; each cook always gets the same one.
-const TONES = ['#C4541C', '#4F7CAC', '#5B8C5A', '#8E6BB0', '#B9851A', '#A0442F', '#3E7C7C', '#7A5320'];
+// Blues dark enough for a white initial; each cook always gets the same one.
+const TONES = ['#2A42AA', '#4F68CC', '#5B74D6', '#3C54B8'];
 
 export function toneFor(username: string) {
   let h = 0;
@@ -16,7 +16,7 @@ export function toneFor(username: string) {
 }
 
 /**
- * A cook's badge in the Tavern: their account photo, or their initial on a colour of their own
+ * A cook's badge in the Tavern: their account photo, or their initial on a blue of their own
  * when there's no photo (or it fails to load). Real names are never shown, only cook names.
  */
 export function CookBadge({
@@ -46,9 +46,9 @@ export function CookBadge({
     <View
       style={[styles.badge, { width: size, height: size, backgroundColor: toneFor(username) }]}
       importantForAccessibility="no-hide-descendants">
-      <PixelText size={Math.round(size * 0.4)} bold color="onPhoto">
+      <HandText size={Math.round(size * 0.65)} color="onPhoto">
         {username.charAt(0).toUpperCase()}
-      </PixelText>
+      </HandText>
     </View>
   );
 }
@@ -57,7 +57,7 @@ const useStyles = themedStyles((colors) => ({
   badge: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 6,
+    borderRadius: 999,
   },
   photo: {
     backgroundColor: colors.surfaceMuted,

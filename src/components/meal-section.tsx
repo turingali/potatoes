@@ -16,10 +16,9 @@ import { usePendingPhoto } from '@/lib/photo-uploads';
 import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
-import { Icon } from './icon';
 import { photoSource } from './meal-photo';
 import { PhotoPeek } from './photo-peek';
-import { Sprite } from './pixel';
+import { Sketch } from './hand-drawn';
 
 type Props = {
   mealType: MealType;
@@ -110,7 +109,7 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
           {photo ? (
             <Image source={photo.source} style={styles.thumbImage} contentFit="cover" transition={150} />
           ) : (
-            <Icon name="meal" size={22} color="textTertiary" />
+            <Sketch name="bowl" size={42} />
           )}
           {pending ? (
             <View style={styles.uploading} accessibilityLabel="Photo uploading">
@@ -125,7 +124,7 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
             </AppText>
             {meal.sharedAt ? (
               <View accessible accessibilityLabel="Pinned to the Tavern">
-                <Sprite name="pin" scale={2} />
+                <Sketch name="pin" size={20} />
               </View>
             ) : null}
           </View>
