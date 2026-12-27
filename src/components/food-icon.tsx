@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Image, PixelRatio, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -11,21 +11,15 @@ import Animated, {
 
 import { FOOD_SPRITES } from '@/lib/food-sprites';
 import { ingredientSprite } from '@/lib/ingredient-sprite';
+import { useColors } from '@/lib/theme';
 
-/** Sprites are 24×24 pixels. */
-const GRID = 24;
-/** Width every icon takes up in a row. The art inside is a little smaller, depending on the screen. */
+const SIZE = 36;
+/** Width every icon takes up in a row. */
 export const FOOD_ICON_WIDTH = 38;
 
-/** The size closest to `points` for one sprite pixel that is a whole number of screen pixels, so edges stay sharp. */
-export function crispPixel(points: number): number {
-  const ratio = PixelRatio.get();
-  return Math.max(1, Math.round(points * ratio)) / ratio;
-}
-
-/** Pixel-art picture of an ingredient. Hops when it's ticked or unticked (not under Reduce Motion). */
+/** Hand-drawn picture of an ingredient. Hops when it's ticked or unticked (not under Reduce Motion). */
 export function FoodIcon({ name, checked = false }: { name: string; checked?: boolean }) {
-  const size = GRID * crispPixel(32 / GRID);
+  const colors = useColors();
   const reduceMotion = useReducedMotion();
   const hop = useSharedValue(0);
   const was = useRef(checked);
@@ -50,7 +44,12 @@ export function FoodIcon({ name, checked = false }: { name: string; checked?: bo
   return (
     <View style={styles.box} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Animated.View style={[styles.sprite, checked && styles.checked, style]}>
-        <Image source={{ uri: FOOD_SPRITES[ingredientSprite(name)] }} style={{ width: size, height: size }} fadeDuration={0} />
+        <Image
+          source={{ uri: FOOD_SPRITES[ingredientSprite(name)] }}
+          style={styles.image}
+          tintColor={colors.accent}
+          fadeDuration={0}
+        />
       </Animated.View>
     </View>
   );
@@ -63,6 +62,10 @@ const styles = StyleSheet.create({
   },
   sprite: {
     transformOrigin: 'bottom',
+  },
+  image: {
+    width: SIZE,
+    height: SIZE,
   },
   checked: {
     opacity: 0.45,
