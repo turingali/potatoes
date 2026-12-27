@@ -42,12 +42,13 @@ export function TabBar({ children }: { children?: ReactNode }) {
   useKeepTabBarForScreenReaders();
   useEffect(showTabBar, [pathname, date, tab]);
 
-  // Far enough down to clear the screen, shadow included.
+  // The bar and the fade above it; also how far down they slide to clear the screen.
   const away = bottom + BAR_HEIGHT + spacing.xl;
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: tabBarHidden.get() * away }] }));
 
   return (
     <Animated.View pointerEvents="box-none" style={[styles.bar, { bottom }, slide]}>
+      <View pointerEvents="none" style={[styles.fade, { bottom: -bottom, height: away }]} />
       <View style={styles.track} accessibilityRole="tablist">
         {tabs.slice(0, middle)}
         <AddButton />
@@ -134,6 +135,13 @@ const useStyles = themedStyles((colors) => ({
     flexDirection: 'row',
     justifyContent: 'center',
   },
+  // The page fades out before it reaches the bar, so nothing shows behind or below it.
+  fade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    backgroundImage: `linear-gradient(to bottom, ${colors.background}00 0px, ${colors.background} ${spacing.xl}px)`,
+  },
   track: {
     flex: 1,
     maxWidth: 480,
@@ -146,12 +154,6 @@ const useStyles = themedStyles((colors) => ({
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-    // Soft and low, just enough to lift the bar off the content.
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
   },
   item: {
     flex: 1,
