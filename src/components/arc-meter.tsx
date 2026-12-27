@@ -16,7 +16,7 @@ const HEIGHT = 166;
 const CENTER = WIDTH / 2;
 const RADIUS = 126;
 const THICKNESS = 24;
-const BANANA = 64;
+const BANANA = 56;
 
 /**
  * A hand-drawn half circle that fills from left to right, with a banana riding the end of it.
@@ -66,7 +66,7 @@ export function ArcMeter({ progress, width, children }: { progress: number; widt
           </Animated.View>
         </View>
         <Animated.View style={[styles.banana, banana]}>
-          <Sketch name="banana" size={BANANA} />
+          <Sketch name="bananaWhole" size={BANANA} />
         </Animated.View>
       </View>
       <View style={styles.middle}>{children}</View>
