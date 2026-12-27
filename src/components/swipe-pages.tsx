@@ -1,74 +1,84 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { useEffect, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 type Props = {
   children: ReactNode[];
   /** The page to show. Changing it slides there. */
   index: number;
-  /** Called as soon as a swipe crosses the middle of a page. */
+  /** Called when a swipe settles on another page. */
   onIndexChange: (index: number) => void;
 };
 
-/** Full-width pages side by side: swipe between them, or change `index`. */
+const SLIDE = { duration: 220 };
+/** Points a second. A flick this fast changes page even if it was short. */
+const FLICK = 500;
+
+/**
+ * Full-width pages side by side: swipe between them, or change `index`. A swipe has to start out
+ * sideways; once a touch moves up or down it belongs to the page's own scrolling, so a slanted
+ * scroll never changes page.
+ */
 export function SwipePages({ children, index, onIndexChange }: Props) {
   const reduceMotion = useReducedMotion();
-  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const [width, setWidth] = useState(0);
-  /** The page being shown, or slid to after `index` changed. */
-  const page = useRef(0);
-  const sliding = useRef(false);
+  const x = useSharedValue(0);
+  const grabbedAt = useSharedValue(0);
+  const last = children.length - 1;
 
   useEffect(() => {
-    if (!width || page.current === index) return;
-    page.current = index;
-    sliding.current = !reduceMotion;
-    scroller.current?.scrollTo({ x: index * width, animated: !reduceMotion });
-  }, [index, width, reduceMotion]);
+    const target = -index * width;
+    x.set(reduceMotion ? target : withTiming(target, SLIDE));
+  }, [index, width, reduceMotion, x]);
+
+  const swipe = usePanGesture({
+    activeOffsetX: [-24, 24],
+    failOffsetY: [-10, 10],
+    onActivate: (e) => {
+      grabbedAt.set(x.get() - e.translationX);
+    },
+    onUpdate: (e) => {
+      x.set(Math.min(0, Math.max(-last * width, grabbedAt.get() + e.translationX)));
+    },
+    onDeactivate: (e) => {
+      const flick = Math.abs(e.velocityX) > FLICK ? -Math.sign(e.velocityX) : 0;
+      const nearest = Math.round(-x.get() / width);
+      const next = Math.min(last, Math.max(0, flick ? index + flick : nearest));
+      x.set(reduceMotion ? -next * width : withTiming(-next * width, SLIDE));
+      if (next !== index) scheduleOnRN(onIndexChange, next);
+    },
+  });
+
+  const row = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
 
   return (
-    <View style={styles.flex} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <ScrollView
-        ref={scroller}
-        horizontal
-        pagingEnabled
-        bounces={false}
-        overScrollMode="never"
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        scrollEventThrottle={16}
-        onScrollBeginDrag={() => {
-          sliding.current = false;
-        }}
-        onScroll={(e) => {
-          if (!width) return;
-          const x = e.nativeEvent.contentOffset.x;
-          // A slide started by `index` passes the other page first; only its end counts.
-          if (sliding.current) {
-            if (Math.abs(x - page.current * width) < 1) sliding.current = false;
-            return;
-          }
-          const next = Math.round(x / width);
-          if (next === page.current) return;
-          page.current = next;
-          onIndexChange(next);
-        }}>
-        {children.map((child, i) => (
-          <View
-            key={i}
-            style={{ width }}
-            accessibilityElementsHidden={i !== index}
-            importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}>
-            {width ? child : null}
-          </View>
-        ))}
-      </ScrollView>
-    </View>
+    <GestureHandlerRootView style={styles.window} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <GestureDetector gesture={swipe}>
+        <Animated.View style={[styles.row, { width: width * children.length }, row]}>
+          {children.map((child, i) => (
+            <View
+              key={i}
+              style={{ width }}
+              accessibilityElementsHidden={i !== index}
+              importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}>
+              {width ? child : null}
+            </View>
+          ))}
+        </Animated.View>
+      </GestureDetector>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
+  window: {
     flex: 1,
+    overflow: 'hidden',
+  },
+  row: {
+    flex: 1,
+    flexDirection: 'row',
   },
 });
