@@ -11,7 +11,11 @@ import { colors, spacing } from '@/constants/theme';
 import { FOOD_SPRITES, type FoodSprite } from '@/lib/food-sprites';
 import { finishWelcome } from '@/lib/welcome';
 
-const PLATE: FoodSprite[] = ['avocado', 'egg', 'tomato', 'strawberry', 'bowl', 'broccoli', 'mango', 'paneer', 'corn'];
+const PLATE: FoodSprite[][] = [
+  ['avocado', 'egg', 'tomato'],
+  ['strawberry', 'bowl', 'broccoli'],
+  ['mango', 'paneer', 'corn'],
+];
 
 type Story = { title: string; body: string; background: string; art: ReactNode };
 
@@ -117,9 +121,13 @@ export default function WelcomeScreen() {
 function Plate() {
   const size = 24 * crispPixel(3);
   return (
-    <View style={[styles.plate, { width: size * 3 + spacing.md * 2 }]}>
-      {PLATE.map((food) => (
-        <Image key={food} source={{ uri: FOOD_SPRITES[food] }} style={{ width: size, height: size }} fadeDuration={0} />
+    <View style={styles.plate}>
+      {PLATE.map((row) => (
+        <View key={row[0]} style={styles.plateRow}>
+          {row.map((food) => (
+            <Image key={food} source={{ uri: FOOD_SPRITES[food] }} style={{ width: size, height: size }} fadeDuration={0} />
+          ))}
+        </View>
       ))}
     </View>
   );
@@ -160,13 +168,16 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   art: {
-    height: 260,
+    // Grows with the art, so it can't spill onto the text.
+    minHeight: 260,
     alignItems: 'center',
     justifyContent: 'center',
   },
   plate: {
+    gap: spacing.md,
+  },
+  plateRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: spacing.md,
   },
   center: {

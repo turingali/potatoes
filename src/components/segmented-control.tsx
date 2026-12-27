@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 2,
     shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
+    // No elevation: Android would draw the thumb over the labels.
   },
   segment: {
     flex: 1,
