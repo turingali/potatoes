@@ -35,6 +35,7 @@ import { formTotals } from '@/lib/nutrition';
 import type { PhotoDraft } from '@/lib/photos';
 import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
+import { useConfirmDiscard } from '@/lib/unsaved-changes';
 
 import { CompositionBar, swatchFor } from './composition-bar';
 import { SavedMealPicker } from './saved-meal-picker';
@@ -104,6 +105,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const deleting = loggedMeal.deleting || savedMeal.deleting;
   const saveError = loggedMeal.saveError ?? savedMeal.updateError ?? savedMeal.createError;
   const deleteError = loggedMeal.deleteError ?? savedMeal.deleteError;
+  const allowClosing = useConfirmDiscard({ values, photo, pinned }, saving || deleting);
 
   const { data: parsed, errors } = validateMealForm(values, { requireName: !isLog });
   const visible = (key: string) => (touched[key] || submitted ? errors[key] : undefined);
@@ -167,6 +169,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
         await savedMeal.create(parsed);
         track('saved_meal_created', { items: parsed.items.length });
       }
+      allowClosing();
       router.back();
     } catch {
       // The failed mutation's error is shown in the footer.
@@ -189,6 +192,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
           onPress: async () => {
             try {
               await (isSaved ? savedMeal : loggedMeal).remove(editing.id);
+              allowClosing();
               router.back();
             } catch {
               // Shown in the footer.

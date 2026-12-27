@@ -12,6 +12,7 @@ import { useAnalytics } from '@/lib/analytics';
 import { queryClient } from '@/lib/query-client';
 import { SessionProvider, useSession } from '@/lib/session';
 import { ThemeContext, useChosenTheme, useColors } from '@/lib/theme';
+import { isDrawnSheet } from '@/lib/typing-sheets';
 import { useWelcomed } from '@/lib/welcome';
 
 // Keep the splash up until the fonts and the saved session are ready, so the app never
@@ -28,6 +29,16 @@ const sheetOptions = {
   sheetGrabberVisible: true,
   sheetCornerRadius: radius.xl,
 } as const;
+
+const drawnSheetOptions = {
+  presentation: 'transparentModal',
+  animation: 'slide_from_bottom',
+  headerShown: false,
+  contentStyle: { backgroundColor: 'transparent' },
+} as const;
+
+const typingSheetOptions = ({ route }: { route: { name: string } }) =>
+  isDrawnSheet(route.name) ? drawnSheetOptions : sheetOptions;
 
 // Android lays a sheet out at its tallest height, so a second, taller stop would push the
 // footer buttons off screen until the sheet is dragged up.
@@ -101,16 +112,16 @@ function RootNavigator() {
     <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="log-meal" options={sheetOptions} />
-        <Stack.Screen name="saved-meal" options={sheetOptions} />
+        <Stack.Screen name="log-meal" options={typingSheetOptions} />
+        <Stack.Screen name="saved-meal" options={typingSheetOptions} />
         <Stack.Screen name="supplements" options={{ title: 'Supplements', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="supplement" options={sheetOptions} />
-        <Stack.Screen name="post-dish" options={sheetOptions} />
+        <Stack.Screen name="supplement" options={typingSheetOptions} />
+        <Stack.Screen name="post-dish" options={typingSheetOptions} />
         <Stack.Screen name="account" options={sheetOptions} />
         <Stack.Screen name="cook-name" options={sheetOptions} />
         <Stack.Screen name="cook/[username]" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="import-recipe" options={importSheetOptions} />
-        <Stack.Screen name="recipe-edit" options={sheetOptions} />
+        <Stack.Screen name="recipe-edit" options={typingSheetOptions} />
         <Stack.Screen name="recipe/[id]" options={{ headerBackTitle: 'Back' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn && !welcomed}>

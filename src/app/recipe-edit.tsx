@@ -31,6 +31,7 @@ import {
 } from '@/lib/meal-form';
 import { RECIPES_KEY } from '@/lib/query-client';
 import { themedStyles } from '@/lib/theme';
+import { useConfirmDiscard } from '@/lib/unsaved-changes';
 
 /** Edit an imported recipe: name, servings, ingredients, steps and cover picture. ?id= */
 export default function RecipeEditScreen() {
@@ -60,6 +61,8 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
   const [justAddedKey, setJustAddedKey] = useState<string | null>(null);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
+
+  const allowClosing = useConfirmDiscard({ values, coverId }, update.isPending);
 
   const { data: parsed, errors } = validateRecipeForm(values);
   const visible = (key: string) => (touched[key] || submitted ? errors[key] : undefined);
@@ -112,6 +115,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
           track('recipe_edited');
           queryClient.setQueryData(getGetRecipeQueryKey(saved.id), saved);
           void queryClient.invalidateQueries({ queryKey: RECIPES_KEY });
+          allowClosing();
           router.back();
         },
       },
