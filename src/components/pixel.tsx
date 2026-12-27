@@ -3,9 +3,10 @@
  * The drawings themselves are in pixel-sprites.ts.
  */
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
+import { Text, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
 
-import { colors, fonts, type ColorName } from '@/constants/theme';
+import { fonts, type ColorName } from '@/constants/theme';
+import { themedStyles, useColors } from '@/lib/theme';
 
 import { SPRITES, type SpriteName } from './pixel-sprites';
 
@@ -19,6 +20,7 @@ type PixelTextProps = TextProps & {
 };
 
 export function PixelText({ size = 8, color = 'text', bold, style, ...props }: PixelTextProps) {
+  const colors = useColors();
   return (
     <Text
       {...props}
@@ -49,6 +51,8 @@ type SegmentBarProps = {
 
 /** A bar made of blocks, like a health bar. Any progress above zero shows at least one block. */
 export function SegmentBar({ value, max, segments = 20, color, overColor, height = 8 }: SegmentBarProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const ratio = max > 0 ? value / max : 0;
   const filled = value > 0 ? Math.min(Math.max(Math.round(ratio * segments), 1), segments) : 0;
   const fill = overColor && value > max ? overColor : color;
@@ -80,6 +84,8 @@ type PixelFrameProps = {
 
 /** Square box with a 2px border and a hard drop shadow — the main pixel accent. */
 export function PixelFrame({ children, style, contentStyle, muted }: PixelFrameProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const ink = muted ? colors.border : colors.text;
   return (
     <View style={[styles.frameOuter, style]}>
@@ -103,6 +109,7 @@ type SpriteProps = {
 
 /** Renders a sprite as horizontal runs of Views — no images, stays sharp at any scale. */
 export function Sprite({ name, scale = 3, palette, silhouette }: SpriteProps) {
+  const colors = useColors();
   const { rows } = SPRITES[name];
   const colorsFor: Record<string, string> = { ...SPRITES[name].palette, ...palette };
   const width = Math.max(...rows.map((r) => r.length)) * scale;
@@ -138,7 +145,7 @@ export function Sprite({ name, scale = 3, palette, silhouette }: SpriteProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   segments: {
     flexDirection: 'row',
     gap: 2,
@@ -161,4 +168,4 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     backgroundColor: colors.surface,
   },
-});
+}));

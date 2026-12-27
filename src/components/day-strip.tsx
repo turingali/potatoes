@@ -1,7 +1,8 @@
 import { addDays, addWeeks, format, isAfter, isSameDay, startOfToday, startOfWeek } from 'date-fns';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
+import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Icon } from './icon';
@@ -13,6 +14,8 @@ type Props = {
 
 /** One week (Mon–Sun) around the selected day. Future days can't be picked. */
 export function DayStrip({ selected, onSelect }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const today = startOfToday();
   const weekStart = startOfWeek(selected, { weekStartsOn: 1 });
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -79,6 +82,7 @@ function ArrowButton({
   label: string;
   disabled?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -97,7 +101,7 @@ function ArrowButton({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -137,4 +141,4 @@ const styles = StyleSheet.create({
   arrowPressed: {
     backgroundColor: colors.surfaceMuted,
   },
-});
+}));

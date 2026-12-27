@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
+import { themedStyles } from '@/lib/theme';
 
 const icons = [
   { name: null, image: require('@/assets/images/icon.png') },
@@ -17,6 +18,7 @@ const launcher = requireOptionalNativeModule<
 >('ExpoAlternateAppIcons');
 
 export function AppIconPicker() {
+  const styles = useStyles();
   const [active, setActive] = useState(() => launcher?.supportsAlternateIcons ? launcher.getAppIconName() : null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -75,7 +77,7 @@ export function AppIconPicker() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   section: { gap: spacing.sm },
   row: {
     flexDirection: 'row',
@@ -104,4 +106,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     overflow: 'hidden',
   },
-});
+}));

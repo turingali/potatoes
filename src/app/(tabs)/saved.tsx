@@ -7,7 +7,8 @@ import { RecipeList } from '@/components/recipe-list';
 import { SavedMealList } from '@/components/saved-meal-list';
 import { SwipeTabs } from '@/components/swipe-tabs';
 import { useTabBarSpace } from '@/components/tab-bar';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
+import { useColors } from '@/lib/theme';
 
 type SavedTab = 'meals' | 'recipes';
 
@@ -72,6 +73,7 @@ export default function SavedScreen() {
 
 /** One tab's scrolling list, with pull to refresh. */
 function Page({ children, refreshing, onRefresh }: { children: ReactNode; refreshing: boolean; onRefresh: () => void }) {
+  const colors = useColors();
   const tabBarSpace = useTabBarSpace();
   return (
     <ScrollView

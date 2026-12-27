@@ -5,8 +5,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { mealTypeForTime, toDayParam } from '@/lib/meals';
+import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Icon, type IconName } from './icon';
@@ -32,6 +33,7 @@ export function useTabBarSpace() {
  * current tab's main action. Receives TabList's props via `asChild`; children are the triggers.
  */
 export function TabBar({ children }: { children?: ReactNode }) {
+  const styles = useStyles();
   const bottom = useBarBottom();
   return (
     <View pointerEvents="box-none" style={[styles.bar, { bottom }]}>
@@ -61,6 +63,7 @@ export function TabButton({
   ref: _ref,
   ...props
 }: TabButtonProps) {
+  const styles = useStyles();
   return (
     // The animated wrapper owns size and fill, so the pill springs between tabs.
     <Animated.View layout={spring} style={[styles.item, isFocused ? styles.itemActive : styles.itemInactive]}>
@@ -88,6 +91,7 @@ export function TabButton({
 
 /** ＋ does the obvious thing for the tab you're on. */
 function AddButton() {
+  const styles = useStyles();
   const router = useRouter();
   const pathname = usePathname();
   const { date, tab } = useGlobalSearchParams<{ date?: string; tab?: string }>();
@@ -129,7 +133,7 @@ function AddButton() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   bar: {
     position: 'absolute',
     left: 0,
@@ -166,7 +170,7 @@ const styles = StyleSheet.create({
   },
   // shadcn's shadow-md: soft and low, just enough to lift the bar off the content.
   raised: {
-    shadowColor: '#1D1C1A',
+    shadowColor: colors.shadow,
     shadowOpacity: 0.1,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
@@ -210,4 +214,4 @@ const styles = StyleSheet.create({
   addPressed: {
     backgroundColor: colors.accentPressed,
   },
-});
+}));

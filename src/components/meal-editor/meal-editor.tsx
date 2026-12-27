@@ -1,7 +1,7 @@
 import { format, isToday, isYesterday } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 
 import type { Meal, SavedMeal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
@@ -15,7 +15,7 @@ import { MacroLine } from '@/components/macro-line';
 import { MealPhotoField } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
 import { SwitchRow } from '@/components/switch-row';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import {
   defaultMealName,
@@ -34,6 +34,7 @@ import { defaultEatenAt, formatNumber, MEAL_TYPE_LABELS, MEAL_TYPES, type MealTy
 import { formTotals } from '@/lib/nutrition';
 import type { PhotoDraft } from '@/lib/photos';
 import { useSession } from '@/lib/session';
+import { themedStyles, useColors } from '@/lib/theme';
 
 import { CompositionBar, swatchFor } from './composition-bar';
 import { SavedMealPicker } from './saved-meal-picker';
@@ -53,6 +54,8 @@ type Props = {
 };
 
 export function MealEditor({ mode, initial, fromSaved }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
 
   const isLog = mode.kind === 'log';
@@ -301,7 +304,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
           <FoodRow
             key={item.key}
             item={item}
-            swatch={values.items.length > 1 ? swatchFor(index) : undefined}
+            swatch={values.items.length > 1 ? swatchFor(index, colors) : undefined}
             expanded={expandedKey === item.key}
             onExpand={() => setExpandedKey(item.key)}
             onCollapse={() => setExpandedKey(null)}
@@ -392,7 +395,7 @@ function whenText(mode: Extract<MealEditorMode, { kind: 'log' }>, mealType: Meal
   return `${day} · ${format(at, 'h:mm a')}`;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   flex: {
     flex: 1,
   },
@@ -454,4 +457,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.lg,
   },
-});
+}));

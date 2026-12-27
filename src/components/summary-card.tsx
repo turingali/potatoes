@@ -8,9 +8,10 @@ import {
   DAILY_KCAL_GOAL,
   DAILY_PROTEIN_GOAL,
 } from '@/constants/goals';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { dayTotals } from '@/lib/nutrition';
+import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { PixelText, SegmentBar } from './pixel';
@@ -28,6 +29,8 @@ export function SummaryCard({
   intakes: SupplementIntake[];
   compact?: boolean;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const t = dayTotals(meals, intakes);
   const over = t.kcal - DAILY_KCAL_GOAL;
 
@@ -82,6 +85,7 @@ export function SummaryCard({
 }
 
 function Macro({ label, grams, goal, color }: { label: string; grams: number; goal: number; color: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.macro}>
       <AppText variant="caption" color="textSecondary" numberOfLines={1}>
@@ -99,7 +103,7 @@ function Macro({ label, grams, goal, color }: { label: string; grams: number; go
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -126,4 +130,4 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.xs,
   },
-});
+}));

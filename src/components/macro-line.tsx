@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { spacing } from '@/constants/theme';
+import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { MACROS } from './nutrition-fields';
@@ -9,11 +10,12 @@ type Grams = { proteinG: number; carbsG: number; fatG: number; fiberG: number };
 
 /** ● P 12g  ● C 40g  ● F 4g  ● Fib 6g — a food's or meal's macros at a glance. */
 export function MacroLine({ grams }: { grams: Grams }) {
+  const colors = useColors();
   return (
     <View style={styles.row} importantForAccessibility="no-hide-descendants">
       {MACROS.map(({ field, short, color }) => (
         <View key={field} style={styles.macro}>
-          <View style={[styles.dot, { backgroundColor: color }]} />
+          <View style={[styles.dot, { backgroundColor: colors[color] }]} />
           <AppText variant="caption" color="textSecondary">
             {short}
           </AppText>

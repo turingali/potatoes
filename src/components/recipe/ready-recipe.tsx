@@ -13,8 +13,9 @@ import { Icon, type IconName } from '@/components/icon';
 import { ListGroup } from '@/components/list-group';
 import { photoSource } from '@/components/meal-photo';
 import { SegmentedControl } from '@/components/segmented-control';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { formatAmount } from '@/lib/meals';
+import { themedStyles } from '@/lib/theme';
 
 import { NutritionCard } from './nutrition-card';
 import { ServingsStepper } from './servings-stepper';
@@ -25,6 +26,7 @@ type RecipeTab = 'ingredients' | 'cooking';
 
 /** The finished recipe: nutrition, ingredients scaled to your servings, and the steps. */
 export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
+  const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const remove = useDeleteAndClose(recipe);
@@ -146,6 +148,7 @@ export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
 }
 
 function CookingSteps({ steps }: { steps: string[] }) {
+  const styles = useStyles();
   if (steps.length === 0) {
     return (
       <AppText variant="body" color="textSecondary" style={styles.center}>
@@ -180,6 +183,7 @@ function IngredientRow({
   checked: boolean;
   onToggle: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onToggle}
@@ -216,6 +220,7 @@ function IconButton({
   tone?: 'danger';
   disabled?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -235,7 +240,7 @@ function clampRatio(width: number, height: number) {
   return Math.min(Math.max(ratio, 0.8), 1.8);
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -327,4 +332,4 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.4,
   },
-});
+}));

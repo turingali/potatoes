@@ -6,10 +6,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { describeError } from '@/api/client';
 import type { TavernPost } from '@/api/generated/model';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { usePendingPhoto } from '@/lib/photo-uploads';
 import { aboutPost, hasMacros, useLikePost, useRemovePost } from '@/lib/tavern';
+import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { CookBadge } from './cook-badge';
@@ -34,6 +35,7 @@ type Props = {
 
 /** One pinned dish on the Tavern board. */
 export function TavernCard({ post, index, showCook = true }: Props) {
+  const styles = useStyles();
   const router = useRouter();
   const [peeking, setPeeking] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -152,6 +154,7 @@ export function TavernCard({ post, index, showCook = true }: Props) {
 
 /** Takes your dish off the board: deletes a posted dish, or unpins a logged meal. */
 function RemoveButton({ post }: { post: TavernPost }) {
+  const styles = useStyles();
   const remove = useRemovePost(post);
   const confirm = () =>
     showAlert(
@@ -189,6 +192,7 @@ function likesLabel(count: number) {
  * on your own dish it only shows how many likes it got.
  */
 function LikeButton({ post }: { post: TavernPost }) {
+  const styles = useStyles();
   const like = useLikePost(post.id);
   const count = (
     <AppText variant="label" tabular color={post.liked ? 'danger' : 'textSecondary'}>
@@ -224,7 +228,7 @@ function LikeButton({ post }: { post: TavernPost }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   note: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
@@ -232,7 +236,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     paddingTop: spacing.md,
     // Soft paper shadow
-    shadowColor: '#5A4320',
+    shadowColor: colors.shadow,
     shadowOpacity: 0.12,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 3 },
@@ -320,4 +324,4 @@ const styles = StyleSheet.create({
   flexShrink: {
     flexShrink: 1,
   },
-});
+}));

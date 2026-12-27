@@ -3,14 +3,15 @@ import { useFonts } from 'expo-font';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { use, useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { DialogHost } from '@/components/dialog';
-import { colors, FONT_FILES, fonts, radius } from '@/constants/theme';
+import { FONT_FILES, fonts, radius } from '@/constants/theme';
 import { useAnalytics } from '@/lib/analytics';
 import { queryClient } from '@/lib/query-client';
 import { SessionProvider, useSession } from '@/lib/session';
+import { ThemeContext, useChosenTheme, useColors } from '@/lib/theme';
 import { useWelcomed } from '@/lib/welcome';
 
 // Keep the splash up until the fonts and the saved session are ready, so the app never
@@ -26,7 +27,6 @@ const sheetOptions = {
   sheetAllowedDetents: [1] as number[],
   sheetGrabberVisible: true,
   sheetCornerRadius: radius.xl,
-  contentStyle: { backgroundColor: colors.background },
 } as const;
 
 // Android lays a sheet out at its tallest height, so a second, taller stop would push the
@@ -36,40 +36,53 @@ const importSheetOptions = {
   sheetAllowedDetents: Platform.OS === 'android' ? [0.62] : [0.62, 1],
 };
 
-const navTheme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    primary: colors.accent,
-    background: colors.background,
-    card: colors.surface,
-    text: colors.text,
-    border: colors.border,
-  },
-  fonts: {
-    regular: { fontFamily: fonts.sans, fontWeight: '400' },
-    medium: { fontFamily: fonts.sans, fontWeight: '400' },
-    bold: { fontFamily: fonts.sansSemiBold, fontWeight: '400' },
-    heavy: { fontFamily: fonts.sansSemiBold, fontWeight: '400' },
-  },
-} satisfies typeof DefaultTheme;
+const navFonts = {
+  regular: { fontFamily: fonts.sans, fontWeight: '400' },
+  medium: { fontFamily: fonts.sans, fontWeight: '400' },
+  bold: { fontFamily: fonts.sansSemiBold, fontWeight: '400' },
+  heavy: { fontFamily: fonts.sansSemiBold, fontWeight: '400' },
+} as const;
 
 export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
-        <ThemeProvider value={navTheme}>
-          <StatusBar style="dark" />
-          <RootNavigator />
-          <DialogHost />
-        </ThemeProvider>
+        <ThemeContext value={useChosenTheme()}>
+          <ThemedApp />
+        </ThemeContext>
       </SessionProvider>
     </QueryClientProvider>
   );
 }
 
+/** Colours the parts we don't draw ourselves: screen headers, transitions and the status bar. */
+function ThemedApp() {
+  const dark = use(ThemeContext) === 'dark';
+  const colors = useColors();
+  const navTheme = {
+    dark,
+    colors: {
+      ...DefaultTheme.colors,
+      primary: colors.accent,
+      background: colors.background,
+      card: colors.surface,
+      text: colors.text,
+      border: colors.border,
+    },
+    fonts: navFonts,
+  };
+  return (
+    <ThemeProvider value={navTheme}>
+      <StatusBar style={dark ? 'light' : 'dark'} />
+      <RootNavigator />
+      <DialogHost />
+    </ThemeProvider>
+  );
+}
+
 /** Signed out: the welcome stories once, then sign-in. Signed in: the app. */
 function RootNavigator() {
+  const colors = useColors();
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   const fontsReady = fontsLoaded || !!fontError; // On error, fall back to the system font rather than hang.
   const { state } = useSession();

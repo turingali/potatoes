@@ -1,6 +1,7 @@
 import { StyleSheet, Switch, View } from 'react-native';
 
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
+import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 
@@ -14,6 +15,7 @@ type Props = {
 
 /** A setting with a short explanation and an on/off switch. */
 export function SwitchRow({ label, description, value, onChange, accessibilityLabel = label }: Props) {
+  const colors = useColors();
   return (
     <View style={styles.row}>
       <View style={styles.text}>

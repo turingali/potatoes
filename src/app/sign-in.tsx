@@ -9,13 +9,15 @@ import { Button } from '@/components/button';
 import { PixelText, Sprite } from '@/components/pixel';
 import { ProviderButton } from '@/components/provider-button';
 import { TextField } from '@/components/text-field';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { PROVIDER_LABELS, type BrowserProvider } from '@/lib/oauth';
 import { GOOGLE_SIGN_IN_AVAILABLE, useSession } from '@/lib/session';
+import { themedStyles } from '@/lib/theme';
 
 type Busy = 'google' | BrowserProvider | 'email';
 
 export default function SignInScreen() {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { signInWithGoogle, signInWithProvider, signInWithEmail } = useSession();
   // Unknown (loading/offline) counts as available; the server explains if it isn't.
@@ -113,7 +115,7 @@ export default function SignInScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -148,4 +150,4 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderStyle: 'dashed',
   },
-});
+}));

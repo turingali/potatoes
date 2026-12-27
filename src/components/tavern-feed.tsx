@@ -1,9 +1,10 @@
 import type { ReactElement } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
 
 import { describeError } from '@/api/client';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { useTavernFeed, type TavernSource } from '@/lib/tavern';
+import { themedStyles, useColors } from '@/lib/theme';
 
 import { Skeleton } from './skeleton';
 import { StateMessage } from './state-message';
@@ -19,6 +20,8 @@ type Props = {
 
 /** Dishes on the board, loading more as you scroll. */
 export function TavernFeed({ source, header, empty, paddingTop = 0, paddingBottom = 0 }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const feed = useTavernFeed(source);
   const posts = feed.data?.pages.flatMap((p) => p.posts) ?? [];
 
@@ -70,7 +73,7 @@ export function TavernFeed({ source, header, empty, paddingTop = 0, paddingBotto
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   board: {
     flex: 1,
     backgroundColor: colors.background,
@@ -90,4 +93,4 @@ const styles = StyleSheet.create({
   more: {
     marginTop: spacing.lg,
   },
-});
+}));

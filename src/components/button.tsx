@@ -1,19 +1,20 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { colors, radius, spacing, type ColorName } from '@/constants/theme';
+import { radius, spacing, type ColorName } from '@/constants/theme';
+import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Icon, type IconName } from './icon';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'destructive';
 
-const VARIANTS: Record<Variant, { bg: string; pressedBg: string; fg: ColorName; border?: string }> = {
-  primary: { bg: colors.accent, pressedBg: colors.accentPressed, fg: 'onAccent' },
-  secondary: { bg: colors.surface, pressedBg: colors.surfaceMuted, fg: 'text', border: colors.border },
-  ghost: { bg: 'transparent', pressedBg: colors.surfaceMuted, fg: 'accent' },
-  danger: { bg: 'transparent', pressedBg: colors.dangerSoft, fg: 'danger' },
+const VARIANTS: Record<Variant, { bg?: ColorName; pressedBg: ColorName; fg: ColorName; border?: ColorName }> = {
+  primary: { bg: 'accent', pressedBg: 'accentPressed', fg: 'onAccent' },
+  secondary: { bg: 'surface', pressedBg: 'surfaceMuted', fg: 'text', border: 'border' },
+  ghost: { pressedBg: 'surfaceMuted', fg: 'accent' },
+  danger: { pressedBg: 'dangerSoft', fg: 'danger' },
   /** Filled red: the confirming button of a destructive dialog. */
-  destructive: { bg: colors.danger, pressedBg: '#86271A', fg: 'onAccent' },
+  destructive: { bg: 'danger', pressedBg: 'dangerPressed', fg: 'onAccent' },
 };
 
 type Props = {
@@ -35,8 +36,10 @@ export function Button({
   disabled,
   compact,
 }: Props) {
+  const colors = useColors();
   const v = VARIANTS[variant];
   const inactive = disabled || loading;
+  const fill = (name?: ColorName) => (name ? colors[name] : 'transparent');
 
   return (
     <Pressable
@@ -49,8 +52,8 @@ export function Button({
         styles.base,
         compact && styles.compact,
         {
-          backgroundColor: pressed ? v.pressedBg : v.bg,
-          borderColor: v.border ?? 'transparent',
+          backgroundColor: fill(pressed ? v.pressedBg : v.bg),
+          borderColor: fill(v.border),
           opacity: disabled ? 0.5 : 1,
         },
       ]}>

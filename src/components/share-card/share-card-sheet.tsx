@@ -10,9 +10,10 @@ import type { TavernPost } from '@/api/generated/model';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { showAlert } from '@/components/dialog';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import { dayRange } from '@/lib/meals';
+import { ThemeContext, themedStyles } from '@/lib/theme';
 
 import { BASE_WIDTH, FORMATS, type Format } from './formats';
 import { PostCard, StoryCard } from './share-cards';
@@ -30,6 +31,7 @@ type Props = {
  * sheet (Instagram, WhatsApp, …). Like an activity card: photo, dish, numbers, cook and app name.
  */
 export function ShareCardSheet({ post, visible, onClose }: Props) {
+  const styles = useStyles();
   const window = useWindowDimensions();
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   const [sharing, setSharing] = useState(false);
@@ -103,11 +105,14 @@ export function ShareCardSheet({ post, visible, onClose }: Props) {
                   top: (previewWidth * ratio - fullHeight) / 2,
                   transform: [{ scale }],
                 }}>
-                {format === 'post' ? (
-                  <PostCard ref={cardRef} post={post} />
-                ) : (
-                  <StoryCard ref={cardRef} post={post} day={day} dayFailed={dayFailed} />
-                )}
+                {/* Shared pictures always wear the day look, whatever theme the phone is on. */}
+                <ThemeContext value="day">
+                  {format === 'post' ? (
+                    <PostCard ref={cardRef} post={post} />
+                  ) : (
+                    <StoryCard ref={cardRef} post={post} day={day} dayFailed={dayFailed} />
+                  )}
+                </ThemeContext>
               </View>
             </View>
           </View>
@@ -131,7 +136,7 @@ export function ShareCardSheet({ post, visible, onClose }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   backdrop: {
     flex: 1,
     alignItems: 'center',
@@ -163,4 +168,4 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-});
+}));

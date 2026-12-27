@@ -1,9 +1,10 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import type { ItemField, ItemFormValues } from '@/lib/meal-form';
 import { AMOUNT_STEP, formatAmount, formatNumber, UNIT_LABELS, UNITS, type Unit } from '@/lib/meals';
 import { checkEnergy, parseNutrients, parseNumber } from '@/lib/nutrition';
+import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Button } from './button';
@@ -45,6 +46,7 @@ export function FoodRow({
   autoFocus,
   swatch,
 }: Props) {
+  const styles = useStyles();
   const name = item.name.trim();
   const hasError = FIELDS.some((f) => errorFor(f));
   const amount = parseAmount(item.amount);
@@ -213,6 +215,7 @@ function RoundButton({
   disabled?: boolean;
   style?: object;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -240,7 +243,7 @@ function parseAmount(s: string): number | null {
   return n != null && n > 0 ? n : null;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   flex: {
     flex: 1,
   },
@@ -323,4 +326,4 @@ const styles = StyleSheet.create({
   doneRow: {
     alignItems: 'flex-end',
   },
-});
+}));

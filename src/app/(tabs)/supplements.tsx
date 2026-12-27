@@ -11,10 +11,13 @@ import { Icon } from '@/components/icon';
 import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { formatDose, hasSupplementNutrition, nutritionSummary } from '@/lib/supplements';
+import { themedStyles, useColors } from '@/lib/theme';
 
 export default function SupplementsScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
@@ -110,7 +113,7 @@ export default function SupplementsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -160,4 +163,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

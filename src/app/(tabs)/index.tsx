@@ -1,6 +1,6 @@
 import { addDays, format, isToday, isYesterday, startOfToday } from 'date-fns';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
@@ -20,13 +20,16 @@ import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { SummaryCard } from '@/components/summary-card';
 import { SupplementsCard } from '@/components/supplements-card';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { buffsFor, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from '@/lib/game';
 import { dayTotals } from '@/lib/nutrition';
 import { dayRange, fromDayParam, MEAL_TYPES, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
 import { useSession } from '@/lib/session';
+import { themedStyles, useColors } from '@/lib/theme';
 
 export default function TodayScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
@@ -166,6 +169,7 @@ function dayTitle(day: Date) {
 }
 
 function LoadingState() {
+  const styles = useStyles();
   return (
     <View style={styles.loading}>
       <Skeleton height={148} rounded={radius.lg} />
@@ -177,7 +181,7 @@ function LoadingState() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -201,4 +205,4 @@ const styles = StyleSheet.create({
   loading: {
     gap: spacing.lg,
   },
-});
+}));

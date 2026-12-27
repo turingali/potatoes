@@ -5,9 +5,10 @@ import Animated, { FadeIn, FadeOut, FadeOutUp } from 'react-native-reanimated';
 import type { Meal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { PixelFrame, PixelText } from '@/components/pixel';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import type { HotbarEntry } from '@/lib/game';
 import { toDayParam } from '@/lib/meals';
+import { themedStyles } from '@/lib/theme';
 
 import { useHotbar } from './use-hotbar';
 
@@ -19,6 +20,7 @@ const SLOT_SIZE = 76;
  * tap logs one more, double-tap removes the latest one. Both can be undone.
  */
 export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day: Date; dayMeals: Meal[] }) {
+  const styles = useStyles();
   const router = useRouter();
   const { pendingKey, pop, toast, onDay, add, remove, onTap, undo } = useHotbar(day, dayMeals);
   const empty = Math.max(HOTBAR_SLOTS - entries.length, 0);
@@ -132,7 +134,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   flex: {
     flex: 1,
   },
@@ -209,4 +211,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.text,
     borderRadius: 4,
   },
-});
+}));

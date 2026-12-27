@@ -1,12 +1,7 @@
 import { Text, type TextProps } from 'react-native';
 
-import {
-  colors,
-  monoFamily,
-  typography,
-  type ColorName,
-  type TypographyVariant,
-} from '@/constants/theme';
+import { monoFamily, typography, type ColorName, type TypographyVariant } from '@/constants/theme';
+import { useColors } from '@/lib/theme';
 
 type Props = TextProps & {
   variant?: TypographyVariant;
@@ -16,6 +11,7 @@ type Props = TextProps & {
 };
 
 export function AppText({ variant = 'body', color = 'text', tabular, style, ...props }: Props) {
+  const colors = useColors();
   return (
     <Text
       {...props}

@@ -7,8 +7,9 @@ import { AppText } from '@/components/app-text';
 import { CookingScene } from '@/components/cooking-scene';
 import { crispPixel } from '@/components/food-icon';
 import { PixelText, Sprite } from '@/components/pixel';
-import { colors, spacing } from '@/constants/theme';
+import { palettes, spacing } from '@/constants/theme';
 import { FOOD_SPRITES, type FoodSprite } from '@/lib/food-sprites';
+import { ThemeContext, themedStyles } from '@/lib/theme';
 import { finishWelcome } from '@/lib/welcome';
 
 const PLATE: FoodSprite[][] = [
@@ -23,7 +24,7 @@ const STORIES: Story[] = [
   {
     title: 'WELCOME IN',
     body: 'This is potatoes, a cozy place for people who like food. Have fun while you’re here.',
-    background: colors.background,
+    background: palettes.day.background,
     art: <Sprite name="banana" scale={12} />,
   },
   {
@@ -46,8 +47,18 @@ const STORIES: Story[] = [
   },
 ];
 
-/** The first thing a new person sees: four stories. Tap for the next one, or the left edge to go back. */
+/** The first thing a new person sees. The stories are painted for daylight, so they stay in the day theme. */
 export default function WelcomeScreen() {
+  return (
+    <ThemeContext value="day">
+      <Stories />
+    </ThemeContext>
+  );
+}
+
+/** Four stories. Tap for the next one, or the left edge to go back. */
+function Stories() {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
@@ -119,6 +130,7 @@ export default function WelcomeScreen() {
 }
 
 function Plate() {
+  const styles = useStyles();
   const size = 24 * crispPixel(3);
   return (
     <View style={styles.plate}>
@@ -133,7 +145,7 @@ function Plate() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: {
     flex: 1,
     overflow: 'hidden',
@@ -194,4 +206,4 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.6,
   },
-});
+}));

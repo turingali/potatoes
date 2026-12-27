@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
+import { themedStyles } from '@/lib/theme';
 
 import { SegmentedControl, type Segment } from './segmented-control';
 import { SwipePages } from './swipe-pages';
@@ -23,6 +24,7 @@ type Props<K extends string> = {
  * the rest and does its own scrolling.
  */
 export function SwipeTabs<K extends string>({ tabs, selected, onSelect, action }: Props<K>) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, { paddingTop: insets.top + spacing.sm }]}>
@@ -39,7 +41,7 @@ export function SwipeTabs<K extends string>({ tabs, selected, onSelect, action }
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -54,4 +56,4 @@ const styles = StyleSheet.create({
   tabs: {
     flex: 1,
   },
-});
+}));

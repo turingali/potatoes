@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
 
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
+import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 
@@ -22,6 +23,7 @@ const SPRING = { damping: 26, stiffness: 320, mass: 0.7 };
  * Counts sit beside each label in tabular figures. Reduce Motion: the thumb moves instantly.
  */
 export function SegmentedControl<K extends string>({ segments, selected, onSelect }: Props<K>) {
+  const styles = useStyles();
   const reduceMotion = useReducedMotion();
   const [width, setWidth] = useState(0);
   const index = Math.max(
@@ -69,7 +71,7 @@ export function SegmentedControl<K extends string>({ segments, selected, onSelec
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   track: {
     flexDirection: 'row',
     padding: PAD,
@@ -82,10 +84,10 @@ const styles = StyleSheet.create({
     bottom: PAD,
     left: PAD,
     borderRadius: radius.md - PAD,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.raised,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-    shadowColor: colors.woodDark,
+    shadowColor: colors.shadow,
     shadowOpacity: 0.08,
     shadowRadius: 2,
     shadowOffset: { width: 0, height: 1 },
@@ -99,4 +101,4 @@ const styles = StyleSheet.create({
     gap: spacing.xs + 2,
     minHeight: 38,
   },
-});
+}));

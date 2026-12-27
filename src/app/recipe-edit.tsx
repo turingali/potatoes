@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { describeError } from '@/api/client';
 import { getGetRecipeQueryKey, useGetRecipe, useUpdateRecipe } from '@/api/generated/endpoints';
@@ -15,7 +15,7 @@ import { photoSource } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
 import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
 import { TextField } from '@/components/text-field';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import {
   firstInvalidItem,
@@ -30,6 +30,7 @@ import {
   type RecipeFormValues,
 } from '@/lib/meal-form';
 import { RECIPES_KEY } from '@/lib/query-client';
+import { themedStyles } from '@/lib/theme';
 
 /** Edit an imported recipe: name, servings, ingredients, steps and cover picture. ?id= */
 export default function RecipeEditScreen() {
@@ -43,6 +44,7 @@ export default function RecipeEditScreen() {
 }
 
 function RecipeEditor({ recipe }: { recipe: Recipe }) {
+  const styles = useStyles();
   const router = useRouter();
   const queryClient = useQueryClient();
   const update = useUpdateRecipe();
@@ -240,6 +242,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
 }
 
 function AddButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -256,7 +259,7 @@ function AddButton({ label, onPress, disabled }: { label: string; onPress: () =>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   flex: {
     flex: 1,
   },
@@ -306,4 +309,4 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.4,
   },
-});
+}));

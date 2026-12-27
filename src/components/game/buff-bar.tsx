@@ -2,11 +2,14 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Sprite } from '@/components/pixel';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { timeLeftToday, type Buff } from '@/lib/game';
+import { themedStyles, useColors } from '@/lib/theme';
 
 /** Status effects for the day. Goal buffs show faded until earned. */
 export function BuffBar({ buffs, isToday }: { buffs: Buff[]; isToday: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   const active = buffs.filter((b) => b.active).length;
   const timeLeft = timeLeftToday();
   return (
@@ -48,7 +51,7 @@ export function BuffBar({ buffs, isToday }: { buffs: Buff[]; isToday: boolean })
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   section: {
     gap: spacing.sm,
   },
@@ -92,4 +95,4 @@ const styles = StyleSheet.create({
   buffIconInactive: {
     opacity: 0.5,
   },
-});
+}));

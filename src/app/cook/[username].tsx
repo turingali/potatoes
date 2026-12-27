@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
@@ -11,10 +11,12 @@ import { CookBadge } from '@/components/cook-badge';
 import { PixelText } from '@/components/pixel';
 import { Skeleton } from '@/components/skeleton';
 import { TavernFeed } from '@/components/tavern-feed';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
+import { themedStyles } from '@/lib/theme';
 
 /** A cook's character card and the dishes they've pinned. */
 export default function CookScreen() {
+  const styles = useStyles();
   const { username } = useLocalSearchParams<{ username: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -63,7 +65,7 @@ export default function CookScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -82,4 +84,4 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     marginTop: spacing.xs,
   },
-});
+}));

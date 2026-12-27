@@ -1,8 +1,8 @@
 import { Image } from 'expo-image';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { User } from '@/api/generated/model';
-import { colors } from '@/constants/theme';
+import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 
@@ -12,6 +12,7 @@ function initial(user: User) {
 
 /** Google profile photo, or the first letter of the name when there isn't one. */
 export function Avatar({ user, size = 36 }: { user: User; size?: number }) {
+  const styles = useStyles();
   const shape = { width: size, height: size, borderRadius: size / 2 };
   if (user.pictureUrl) {
     return <Image source={{ uri: user.pictureUrl }} style={[styles.base, shape]} contentFit="cover" />;
@@ -25,7 +26,7 @@ export function Avatar({ user, size = 36 }: { user: User; size?: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   base: {
     backgroundColor: colors.surfaceMuted,
   },
@@ -34,4 +35,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.accentSoft,
   },
-});
+}));
