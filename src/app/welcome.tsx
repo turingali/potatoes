@@ -9,6 +9,7 @@ import { AppText } from '@/components/app-text';
 import { HandText } from '@/components/hand-drawn';
 import { Icon } from '@/components/icon';
 import { fonts, palettes, spacing } from '@/constants/theme';
+import { ThemeContext } from '@/lib/theme';
 import { finishWelcome } from '@/lib/welcome';
 
 const BLUE = palettes.day.accent;
@@ -44,8 +45,17 @@ const STORIES: Story[] = [
   },
 ];
 
-/** The first thing a new person sees: four stories. Tap for the next one, or the left edge to go back. */
+/** The first thing a new person sees. Always white on blue, so it stays in the day theme. */
 export default function WelcomeScreen() {
+  return (
+    <ThemeContext value="day">
+      <Stories />
+    </ThemeContext>
+  );
+}
+
+/** Four stories. Tap for the next one, or the left edge to go back. */
+function Stories() {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   // Drawn for a 390-point phone; the headline shrinks on narrower ones.
@@ -102,11 +112,15 @@ export default function WelcomeScreen() {
           </HandText>
           <Image source={story.art} tintColor={WHITE} contentFit="contain" contentPosition="bottom right" style={styles.art} />
         </Animated.View>
-
-        <View style={[styles.go, { bottom: insets.bottom + spacing.xl }]}>
-          <Icon name={last ? 'check' : 'chevronRight'} size={22} color="accent" />
-        </View>
       </View>
+
+      {/* Above the back area, which it overlaps. Screen readers already have the whole-screen button. */}
+      <Pressable
+        onPress={next}
+        accessible={false}
+        style={({ pressed }) => [styles.go, { bottom: insets.bottom + spacing.xl }, pressed && styles.pressed]}>
+        <Icon name={last ? 'check' : 'chevronRight'} size={22} color="accent" />
+      </Pressable>
 
       {last ? null : (
         <Pressable
