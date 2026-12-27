@@ -2,7 +2,7 @@
   "expo": {
     "name": "potatoes",
     "slug": "potatoes",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "potatoes",
@@ -38,7 +38,28 @@
         }
       ],
       "expo-status-bar",
+      ["expo-navigation-bar", { "enforceContrast": false }],
       "expo-secure-store",
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "CalendarWidget",
+              "displayName": "Food calendar",
+              "description": "Your month in food photos",
+              "ios": null,
+              "android": {
+                "minWidth": 150,
+                "minHeight": 170,
+                "targetCellWidth": 2,
+                "targetCellHeight": 2
+              }
+            }
+          ]
+        }
+      ],
       [
         "expo-sharing",
         {

@@ -1,11 +1,13 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
+import { NavigationBar } from 'expo-navigation-bar';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { use, useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { CalendarUpdater } from '@/components/calendar-updater';
 import { DialogHost } from '@/components/dialog';
 import { FONT_FILES, fonts, radius } from '@/constants/theme';
 import { useAnalytics } from '@/lib/analytics';
@@ -66,7 +68,7 @@ export default function RootLayout() {
   );
 }
 
-/** Colours the parts we don't draw ourselves: screen headers, transitions and the status bar. */
+/** Colours the parts we don't draw ourselves: screen headers, transitions, and the phone's own top and bottom bars. */
 function ThemedApp() {
   const dark = use(ThemeContext) === 'dark';
   const colors = useColors();
@@ -85,6 +87,7 @@ function ThemedApp() {
   return (
     <ThemeProvider value={navTheme}>
       <StatusBar style={dark ? 'light' : 'dark'} />
+      <NavigationBar style={dark ? 'light' : 'dark'} />
       <RootNavigator />
       <DialogHost />
     </ThemeProvider>
@@ -109,32 +112,35 @@ function RootNavigator() {
   if (!ready) return null;
 
   return (
-    <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="log-meal" options={typingSheetOptions} />
-        <Stack.Screen name="saved-meal" options={typingSheetOptions} />
-        <Stack.Screen name="supplements" options={{ title: 'Supplements', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="supplement" options={typingSheetOptions} />
-        <Stack.Screen name="post-dish" options={typingSheetOptions} />
-        <Stack.Screen name="account" options={sheetOptions} />
-        <Stack.Screen name="cook-name" options={sheetOptions} />
-        <Stack.Screen name="cook/[username]" options={{ headerBackTitle: 'Back' }} />
-        <Stack.Screen name="import-recipe" options={importSheetOptions} />
-        <Stack.Screen name="recipe-edit" options={typingSheetOptions} />
-        <Stack.Screen name="recipe/[id]" options={{ headerBackTitle: 'Back' }} />
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn && !welcomed}>
-        <Stack.Screen name="welcome" options={{ headerShown: false }} />
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn && !!welcomed}>
-        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
-      </Stack.Protected>
-      {/* Browser sign-in lands here and it closes itself; signed in or not. */}
-      <Stack.Screen
-        name="oauth-return"
-        options={{ headerShown: false, presentation: 'transparentModal', animation: 'none' }}
-      />
-    </Stack>
+    <>
+      <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="log-meal" options={typingSheetOptions} />
+          <Stack.Screen name="saved-meal" options={typingSheetOptions} />
+          <Stack.Screen name="supplements" options={{ title: 'Supplements', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="supplement" options={typingSheetOptions} />
+          <Stack.Screen name="post-dish" options={typingSheetOptions} />
+          <Stack.Screen name="account" options={sheetOptions} />
+          <Stack.Screen name="cook-name" options={sheetOptions} />
+          <Stack.Screen name="cook/[username]" options={{ headerBackTitle: 'Back' }} />
+          <Stack.Screen name="import-recipe" options={importSheetOptions} />
+          <Stack.Screen name="recipe-edit" options={typingSheetOptions} />
+          <Stack.Screen name="recipe/[id]" options={{ headerBackTitle: 'Back' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn && !welcomed}>
+          <Stack.Screen name="welcome" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn && !!welcomed}>
+          <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+        </Stack.Protected>
+        {/* Browser sign-in lands here and it closes itself; signed in or not. */}
+        <Stack.Screen
+          name="oauth-return"
+          options={{ headerShown: false, presentation: 'transparentModal', animation: 'none' }}
+        />
+      </Stack>
+      <CalendarUpdater signedIn={signedIn} />
+    </>
   );
 }

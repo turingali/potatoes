@@ -1,0 +1,64 @@
+import { Directory, File, Paths } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+
+import type { Photo } from '@/api/generated/model';
+
+/** Shortest side of a small copy; the widget shows them far smaller than the full photo. */
+const THUMB_EDGE = 160;
+
+/** The widget's folder comes as "file:/data/…"; the file tools want three slashes. */
+const folderFrom = (uri: string) => new Directory(uri.replace(/^file:\/+/, 'file:///'));
+
+const thumbs = new Directory(Paths.cache, 'calendar-thumbs');
+
+/** Copies being made right now, so asking twice doesn't download twice. */
+const making = new Map<string, Promise<string>>();
+
+/** A small copy of the photo on this phone, made the first time it's needed. */
+export async function thumbnailOf(photo: Photo): Promise<string> {
+  const thumb = new File(thumbs, `${photo.id}.jpg`);
+  if (thumb.exists) return thumb.uri;
+  const running = making.get(photo.id);
+  if (running) return running;
+  const made = makeThumbnail(photo, thumb).finally(() => making.delete(photo.id));
+  making.set(photo.id, made);
+  return made;
+}
+
+async function makeThumbnail(photo: Photo, thumb: File): Promise<string> {
+  if (!thumbs.exists) thumbs.create({ intermediates: true });
+
+  const full = await File.downloadFileAsync(photo.url, new File(thumbs, `${photo.id}-full.jpg`), { idempotent: true });
+  try {
+    const context = ImageManipulator.manipulate(full.uri);
+    context.resize(photo.width >= photo.height ? { height: THUMB_EDGE } : { width: THUMB_EDGE });
+    const image = await context.renderAsync();
+    const small = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.85 });
+    await new File(small.uri).move(thumb);
+    return thumb.uri;
+  } finally {
+    full.delete();
+  }
+}
+
+export function deleteThumbnails() {
+  if (thumbs.exists) thumbs.delete();
+}
+
+const PICTURE_PREFIX = 'calendar-';
+
+/** Puts the drawn month where the widget can read it, under a new name so the old one is never reused. */
+export async function saveCalendarPicture(uri: string, folder: string): Promise<string> {
+  const file = new File(folderFrom(folder), `${PICTURE_PREFIX}${Date.now()}.jpg`);
+  await new File(uri).move(file);
+  return file.uri;
+}
+
+/** Removes drawn months, keeping the newest `keep` in case the widget is still reading one. */
+export function deleteCalendarPictures(folder: string, keep: number) {
+  const pictures = folderFrom(folder)
+    .list()
+    .filter((f): f is File => f instanceof File && f.name.startsWith(PICTURE_PREFIX))
+    .sort((a, b) => b.name.localeCompare(a.name));
+  for (const old of pictures.slice(keep)) old.delete();
+}
