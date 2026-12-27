@@ -18,14 +18,17 @@ import { CookBadge } from '@/components/cook-badge';
 import { showAlert } from '@/components/dialog';
 import { SheetFrame } from '@/components/sheet-frame';
 import { Skeleton } from '@/components/skeleton';
-import { colors, radius, spacing } from '@/constants/theme';
+import { ThemePicker } from '@/components/theme-picker';
+import { radius, spacing } from '@/constants/theme';
 import { PROVIDER_LABELS, type BrowserProvider } from '@/lib/oauth';
 import { useSession } from '@/lib/session';
+import { themedStyles } from '@/lib/theme';
 
 type Provider = 'google' | BrowserProvider;
 const PROVIDERS: Provider[] = ['google', 'strava', 'chesscom'];
 
 export default function AccountScreen() {
+  const styles = useStyles();
   const { state, signOut, connectProvider } = useSession();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -93,6 +96,8 @@ export default function AccountScreen() {
           ) : null}
         </View>
       </View>
+
+      <ThemePicker />
 
       <AppIconPicker />
 
@@ -186,7 +191,7 @@ export default function AccountScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -222,4 +227,4 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-});
+}));

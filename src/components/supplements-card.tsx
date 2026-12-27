@@ -11,10 +11,11 @@ import {
   useListSupplements,
 } from '@/api/generated/endpoints';
 import type { SupplementIntake } from '@/api/generated/model';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import { SUPPLEMENT_INTAKES_KEY } from '@/lib/query-client';
 import { formatDose, type DoseUnit } from '@/lib/supplements';
+import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Button } from './button';
@@ -40,6 +41,8 @@ type Row = {
 
 /** Daily check-off: one row per supplement in the stack; tap to mark taken or undo. */
 export function SupplementsCard({ day, intakes }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const queryClient = useQueryClient();
   const stack = useListSupplements();
@@ -169,7 +172,7 @@ export function SupplementsCard({ day, intakes }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   flex: {
     flex: 1,
   },
@@ -217,4 +220,4 @@ const styles = StyleSheet.create({
     width: 28,
     alignItems: 'center',
   },
-});
+}));

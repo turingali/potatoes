@@ -2,10 +2,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { formatServings } from '@/lib/recipes';
+import { themedStyles } from '@/lib/theme';
 
 export function ServingsStepper({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const styles = useStyles();
   const step = (d: number) => onChange(Math.min(100, Math.max(1, Math.round(value) + d)));
   return (
     <View style={styles.stepper} accessibilityRole="adjustable" accessibilityLabel={`Ingredients for ${formatServings(value)}`}>
@@ -29,6 +31,7 @@ function StepButton({
   onPress: () => void;
   disabled: boolean;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -43,7 +46,7 @@ function StepButton({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -69,4 +72,4 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.4,
   },
-});
+}));

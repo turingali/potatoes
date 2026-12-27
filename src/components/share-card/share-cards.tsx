@@ -11,9 +11,10 @@ import { PixelText, Sprite } from '@/components/pixel';
 import { QualityStar } from '@/components/quality-star';
 import { Skeleton } from '@/components/skeleton';
 import { SummaryCard } from '@/components/summary-card';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { formatNumber, MEAL_TYPE_LABELS, type MealType } from '@/lib/meals';
 import { aboutPost, hasMacros, qualityStar } from '@/lib/tavern';
+import { themedStyles } from '@/lib/theme';
 
 import { BASE_WIDTH, FORMATS } from './formats';
 
@@ -48,6 +49,7 @@ function useCachedImageUri(url: string | null | undefined, cacheKey?: string) {
 }
 
 function DishPhoto({ post, style }: { post: TavernPost; style: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
   const uri = useCachedImageUri(post.photo?.url, post.photo?.id);
   if (post.photo && !uri) return <View style={[styles.photo, style]} />;
   return post.photo && uri ? (
@@ -60,6 +62,7 @@ function DishPhoto({ post, style }: { post: TavernPost; style: StyleProp<ViewSty
 }
 
 function CookTag({ post }: { post: TavernPost }) {
+  const styles = useStyles();
   const pictureUri = useCachedImageUri(post.cook.pictureUrl);
   return (
     <View style={styles.cook}>
@@ -71,7 +74,7 @@ function CookTag({ post }: { post: TavernPost }) {
         )
       ) : (
         <View style={[styles.cookPhoto, styles.cookInitial, { backgroundColor: toneFor(post.cook.username) }]}>
-          <PixelText size={10} bold color="onAccent">
+          <PixelText size={10} bold color="onPhoto">
             {post.cook.username.charAt(0).toUpperCase()}
           </PixelText>
         </View>
@@ -84,6 +87,7 @@ function CookTag({ post }: { post: TavernPost }) {
 }
 
 function Brand() {
+  const styles = useStyles();
   return (
     <View style={styles.brand}>
       <Sprite name="banana" scale={2} />
@@ -96,6 +100,7 @@ function Brand() {
 
 /** 4:5: photo on top, dish and numbers below. */
 export function PostCard({ post, ref }: CardProps) {
+  const styles = useStyles();
   const kcal = post.totals.kcal > 0 ? `${formatNumber(post.totals.kcal)} kcal` : null;
   const star = qualityStar(post.totals);
   return (
@@ -143,6 +148,7 @@ export function StoryCard({
   dayFailed,
   ref,
 }: CardProps & { day: { meals: Meal[]; intakes: SupplementIntake[] } | null; dayFailed: boolean }) {
+  const styles = useStyles();
   const star = qualityStar(post.totals);
   const eatenAt = new Date(post.eatenAt);
   const kcal = post.totals.kcal > 0 ? `${formatNumber(post.totals.kcal)} kcal` : null;
@@ -187,7 +193,7 @@ export function StoryCard({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   card: {
     width: BASE_WIDTH,
     backgroundColor: colors.background,
@@ -282,4 +288,4 @@ const styles = StyleSheet.create({
   flexShrink: {
     flexShrink: 1,
   },
-});
+}));

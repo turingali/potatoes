@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
+import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 
@@ -26,6 +27,8 @@ type Props = {
 };
 
 export function ProviderButton({ provider, label, onPress, primary, loading, disabled, note }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const badge = BADGES[provider];
   const inactive = disabled || loading || !!note;
   return (
@@ -64,7 +67,7 @@ export function ProviderButton({ provider, label, onPress, primary, loading, dis
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   base: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -104,4 +107,4 @@ const styles = StyleSheet.create({
   label: {
     flexShrink: 1,
   },
-});
+}));

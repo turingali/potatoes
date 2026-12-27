@@ -12,13 +12,16 @@ import { Icon } from '@/components/icon';
 import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
 import { dayTotals } from '@/lib/nutrition';
+import { themedStyles, useColors } from '@/lib/theme';
 
 const HISTORY_DAYS = 14;
 
 export default function HistoryScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
@@ -122,6 +125,7 @@ function DayCard({
   intakes: SupplementIntake[];
   onPress: () => void;
 }) {
+  const styles = useStyles();
   const { kcal, hasKcal } = dayTotals(meals, intakes);
   const title = isToday(day) ? 'Today' : isYesterday(day) ? 'Yesterday' : format(day, 'EEEE, d MMM');
   const counts = [
@@ -177,7 +181,7 @@ function groupByDay(meals: Meal[], intakes: SupplementIntake[]) {
     .map(([key, b]) => ({ day: new Date(key), ...b }));
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -212,4 +216,4 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-});
+}));

@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Meal } from '@/api/generated/model';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import {
   formatAmount,
   formatNumber,
@@ -13,6 +13,7 @@ import {
 } from '@/lib/meals';
 import { mealHasKcal, sumMeals } from '@/lib/nutrition';
 import { usePendingPhoto } from '@/lib/photo-uploads';
+import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Icon } from './icon';
@@ -28,6 +29,7 @@ type Props = {
 
 /** One meal slot (e.g. Lunch) with its entries and subtotal. Only rendered when it has meals. */
 export function MealSection({ mealType, meals, onPressMeal }: Props) {
+  const styles = useStyles();
   const label = MEAL_TYPE_LABELS[mealType];
   const { kcal } = sumMeals(meals);
   const hasKcal = meals.some(mealHasKcal);
@@ -55,6 +57,8 @@ export function MealSection({ mealType, meals, onPressMeal }: Props) {
 }
 
 function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; divider: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   const time = formatTime(meal.eatenAt);
   const single = meal.items.length === 1 ? meal.items[0] : null;
   // One item named like the meal: show its amount. Otherwise list what's in it.
@@ -110,7 +114,7 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
           )}
           {pending ? (
             <View style={styles.uploading} accessibilityLabel="Photo uploading">
-              <ActivityIndicator size="small" color={colors.onAccent} />
+              <ActivityIndicator size="small" color={colors.onPhoto} />
             </View>
           ) : null}
         </View>
@@ -148,7 +152,7 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   section: {
     gap: spacing.sm,
   },
@@ -212,4 +216,4 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-});
+}));

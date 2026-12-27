@@ -1,11 +1,12 @@
 import { TabList, Tabs, TabSlot, TabTrigger } from 'expo-router/ui';
-import { StyleSheet } from 'react-native';
+
 
 import { TabBar, TabButton } from '@/components/tab-bar';
-import { colors } from '@/constants/theme';
 import { useRecipeShares } from '@/lib/incoming-share';
+import { themedStyles } from '@/lib/theme';
 
 export default function TabsLayout() {
+  const styles = useStyles();
   useRecipeShares();
   return (
     <Tabs style={styles.root}>
@@ -33,9 +34,9 @@ export default function TabsLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   root: {
     flex: 1,
     backgroundColor: colors.background,
   },
-});
+}));

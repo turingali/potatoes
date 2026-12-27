@@ -1,8 +1,8 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import { themedStyles } from '@/lib/theme';
 
 import { PixelText } from './pixel';
 
@@ -28,6 +28,7 @@ export function CookBadge({
   pictureUrl?: string | null;
   size?: number;
 }) {
+  const styles = useStyles();
   const [failed, setFailed] = useState(false);
   if (pictureUrl && !failed) {
     return (
@@ -45,14 +46,14 @@ export function CookBadge({
     <View
       style={[styles.badge, { width: size, height: size, backgroundColor: toneFor(username) }]}
       importantForAccessibility="no-hide-descendants">
-      <PixelText size={Math.round(size * 0.4)} bold color="onAccent">
+      <PixelText size={Math.round(size * 0.4)} bold color="onPhoto">
         {username.charAt(0).toUpperCase()}
       </PixelText>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   badge: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -61,4 +62,4 @@ const styles = StyleSheet.create({
   photo: {
     backgroundColor: colors.surfaceMuted,
   },
-});
+}));

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { type DimensionValue, StyleSheet } from 'react-native';
+import { type DimensionValue } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -8,7 +8,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { colors, radius } from '@/constants/theme';
+import { radius } from '@/constants/theme';
+import { themedStyles } from '@/lib/theme';
 
 type Props = {
   width?: DimensionValue;
@@ -18,6 +19,7 @@ type Props = {
 
 /** Placeholder block that gently pulses (static when Reduce Motion is on). */
 export function Skeleton({ width = '100%', height, rounded = radius.sm }: Props) {
+  const styles = useStyles();
   const reduceMotion = useReducedMotion();
   const opacity = useSharedValue(1);
 
@@ -37,8 +39,8 @@ export function Skeleton({ width = '100%', height, rounded = radius.sm }: Props)
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   block: {
     backgroundColor: colors.surfaceMuted,
   },
-});
+}));

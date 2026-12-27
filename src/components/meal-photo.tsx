@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Photo } from '@/api/generated/model';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { pickPhoto, type PhotoDraft } from '@/lib/photos';
+import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Button } from './button';
@@ -19,6 +20,8 @@ type Props = {
 
 /** The photo section of the meal sheet. Changes are kept here until the meal is saved. */
 export function MealPhotoField({ value, onChange, disabled }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,7 +59,7 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
             />
             {busy ? (
               <View style={styles.busyOverlay}>
-                <ActivityIndicator color={colors.onAccent} />
+                <ActivityIndicator color={colors.onPhoto} />
               </View>
             ) : null}
           </View>
@@ -87,6 +90,7 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
 }
 
 function PickButton({ icon, label, onPress, disabled }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -113,7 +117,7 @@ function previewRatio(value: NonNullable<PhotoDraft>) {
   return Math.min(Math.max(ratio, 0.8), 1.8); // keep very tall or wide photos reasonable
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   section: {
     gap: spacing.sm,
   },
@@ -130,7 +134,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.35)',
   },
   busyLight: {
-    backgroundColor: 'rgba(255,255,255,0.7)',
+    backgroundColor: `${colors.surface}B3`,
   },
   actions: {
     flexDirection: 'row',
@@ -159,4 +163,4 @@ const styles = StyleSheet.create({
   pickPressed: {
     backgroundColor: colors.accentSoft,
   },
-});
+}));

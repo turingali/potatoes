@@ -1,13 +1,15 @@
 import { Children, Fragment, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
+import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Icon, type IconName } from './icon';
 
 /** One rounded card holding rows, with hairline dividers between them (inset past any thumbnail). */
 export function ListGroup({ children, inset = spacing.lg }: { children: ReactNode; inset?: number }) {
+  const styles = useStyles();
   const rows = Children.toArray(children).filter(Boolean);
   return (
     <View style={styles.group}>
@@ -37,6 +39,7 @@ type RowProps = {
 
 /** A list row: tap the row for the main action; an optional trailing button for a second one. */
 export function ListRow({ title, subtitle, leading, value, onPress, accessibilityLabel, accessibilityHint, action }: RowProps) {
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       <Pressable
@@ -84,6 +87,7 @@ export function ListRow({ title, subtitle, leading, value, onPress, accessibilit
 
 /** The last row of a group that adds another item. */
 export function AddRow({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -98,7 +102,7 @@ export function AddRow({ label, onPress }: { label: string; onPress: () => void 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   group: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -143,4 +147,4 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: spacing.lg,
   },
-});
+}));

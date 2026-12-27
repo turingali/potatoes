@@ -1,13 +1,15 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { Totals } from '@/api/generated/model';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { qualityStar, STAR_PALETTES } from '@/lib/tavern';
+import { themedStyles } from '@/lib/theme';
 
 import { PixelText, Sprite } from './pixel';
 
 /** The dish's quality star, or nothing if it didn't earn one. */
 export function QualityStar({ totals }: { totals: Totals }) {
+  const styles = useStyles();
   const star = qualityStar(totals);
   if (!star) return null;
   return (
@@ -20,7 +22,7 @@ export function QualityStar({ totals }: { totals: Totals }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   star: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -30,4 +32,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.surfaceMuted,
   },
-});
+}));

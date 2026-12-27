@@ -19,7 +19,7 @@ import { Icon } from '@/components/icon';
 import { NutritionFields } from '@/components/nutrition-fields';
 import { SheetFrame } from '@/components/sheet-frame';
 import { TextField } from '@/components/text-field';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { SUPPLEMENT_INTAKES_KEY, SUPPLEMENTS_LIST_KEY } from '@/lib/query-client';
 import {
@@ -28,6 +28,7 @@ import {
   type DoseUnit,
   type SupplementFormValues,
 } from '@/lib/supplements';
+import { themedStyles } from '@/lib/theme';
 
 import { useSupplementForm } from './use-supplement-form';
 
@@ -39,6 +40,7 @@ type Props = {
 };
 
 export function SupplementEditor({ categories, initial, supplement }: Props) {
+  const styles = useStyles();
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -281,6 +283,7 @@ function RoundButton({
   onPress: () => void;
   disabled?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -299,7 +302,7 @@ function RoundButton({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   flex: {
     flex: 1,
   },
@@ -353,4 +356,4 @@ const styles = StyleSheet.create({
   removeRow: {
     alignItems: 'flex-start',
   },
-});
+}));

@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
+import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Icon } from './icon';
@@ -20,6 +21,7 @@ type Props = {
 
 /** Chrome for form sheets: header with close button, scroll area, optional sticky footer. */
 export function SheetFrame({ title, header, footer, children }: Props) {
+  const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -62,7 +64,7 @@ export function SheetFrame({ title, header, footer, children }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   flex: {
     flex: 1,
   },
@@ -97,4 +99,4 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-});
+}));

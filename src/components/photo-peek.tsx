@@ -1,7 +1,8 @@
 import { Image, type ImageSource } from 'expo-image';
-import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
 
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
+import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 
@@ -17,6 +18,7 @@ type Props = {
 
 /** A large look at a meal photo while holding its row. Tap anywhere (or let go) to close. */
 export function PhotoPeek({ visible, onClose, source, width, height, title, subtitle }: Props) {
+  const styles = useStyles();
   const window = useWindowDimensions();
   const maxW = window.width - spacing.lg * 2;
   const maxH = window.height * 0.7;
@@ -44,7 +46,7 @@ export function PhotoPeek({ visible, onClose, source, width, height, title, subt
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   backdrop: {
     flex: 1,
     alignItems: 'center',
@@ -60,4 +62,4 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: 2,
   },
-});
+}));

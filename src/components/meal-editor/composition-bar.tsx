@@ -1,25 +1,31 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { radius, spacing } from '@/constants/theme';
+import { radius, spacing, type Colors } from '@/constants/theme';
 import type { ItemFormValues } from '@/lib/meal-form';
 import { parseNumber } from '@/lib/nutrition';
+import { useColors } from '@/lib/theme';
 
-/** Each food's colour in the "Made of" bar — wood and harvest shades. */
-const SWATCHES = ['#5A3A1D', '#E3A932', '#A65A33', '#D9BC8C', '#8A6A45', '#E08A5A'];
-export const swatchFor = (index: number) => SWATCHES[index % SWATCHES.length];
+// Wood and harvest shades that read on both themes; the first follows the theme.
+const SWATCHES = ['#E3A932', '#A65A33', '#D9BC8C', '#8A6A45', '#E08A5A'];
+/** Each food's colour in the "Made of" bar. */
+export function swatchFor(index: number, colors: Colors) {
+  const swatches = [colors.woodDark, ...SWATCHES];
+  return swatches[index % swatches.length];
+}
 
 /**
  * How the meal's calories split across its foods, e.g. Oats 52% · Milk 30% · Whey 18%.
  * Shown once two or more foods have calories.
  */
 export function CompositionBar({ items }: { items: ItemFormValues[] }) {
+  const colors = useColors();
   const kcal = items.map((it) => Math.max(parseNumber(it.kcal) ?? 0, 0));
   const total = kcal.reduce((a, b) => a + b, 0);
   if (total === 0 || kcal.filter((k) => k > 0).length < 2) return null;
 
   const parts = items
-    .map((it, i) => ({ name: it.name.trim() || 'Unnamed', kcal: kcal[i], color: swatchFor(i) }))
+    .map((it, i) => ({ name: it.name.trim() || 'Unnamed', kcal: kcal[i], color: swatchFor(i, colors) }))
     .filter((p) => p.kcal > 0);
 
   return (

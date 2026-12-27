@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -11,9 +11,10 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import type { RecipeSummary } from '@/api/generated/model';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { FAILURE_COPY, formatServings } from '@/lib/recipes';
+import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Button } from './button';
@@ -35,6 +36,7 @@ const THUMB = 44;
 
 /** The Saved tab's recipes: imported from reels, newest first, in one grouped list. */
 export function RecipeList({ recipes, pending, error, retry, onImport }: Props) {
+  const styles = useStyles();
   const router = useRouter();
 
   if (pending) {
@@ -87,6 +89,7 @@ export function RecipeList({ recipes, pending, error, retry, onImport }: Props) 
 }
 
 function RecipeRow({ recipe, onPress }: { recipe: RecipeSummary; onPress: () => void }) {
+  const styles = useStyles();
   const ready = recipe.status === 'ready';
   const cooking = recipe.status === 'processing';
   const perServing =
@@ -131,6 +134,7 @@ function RecipeRow({ recipe, onPress }: { recipe: RecipeSummary; onPress: () => 
 
 /** A small dot that breathes while a recipe is cooking. Still under Reduce Motion. */
 function PulseDot() {
+  const styles = useStyles();
   const reduceMotion = useReducedMotion();
   const t = useSharedValue(1);
   useEffect(() => {
@@ -140,7 +144,7 @@ function PulseDot() {
   return <Animated.View style={[styles.dot, style]} />;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   flex: {
     flex: 1,
   },
@@ -176,4 +180,4 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.sm,
   },
-});
+}));

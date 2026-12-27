@@ -1,7 +1,8 @@
-import { useId, type Ref } from 'react';
-import { StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
+import { use, useId, type Ref } from 'react';
+import { TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
+import { ThemeContext, themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 
@@ -18,6 +19,8 @@ type Props = Omit<TextInputProps, 'style'> & {
 };
 
 export function TextField({ label, suffix, error, compact, dotColor, ref, ...inputProps }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const id = useId();
 
   return (
@@ -34,6 +37,7 @@ export function TextField({ label, suffix, error, compact, dotColor, ref, ...inp
           {...inputProps}
           accessibilityLabel={label}
           accessibilityLabelledBy={id}
+          keyboardAppearance={use(ThemeContext) === 'dark' ? 'dark' : 'light'}
           placeholderTextColor={colors.textTertiary}
           style={[styles.input, compact && styles.inputCompact]}
         />
@@ -52,7 +56,7 @@ export function TextField({ label, suffix, error, compact, dotColor, ref, ...inp
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   wrapper: {
     gap: spacing.xs,
     flex: 1,
@@ -96,4 +100,4 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     minWidth: 0,
   },
-});
+}));

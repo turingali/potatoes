@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
+import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Button } from './button';
@@ -51,6 +52,7 @@ function close(action?: DialogAction) {
 
 /** Renders whichever dialog is showing. Mount once, near the root. */
 export function DialogHost() {
+  const styles = useStyles();
   const dialog = useCurrentDialog();
   if (!dialog) return null;
 
@@ -97,7 +99,7 @@ export function DialogHost() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   backdrop: {
     flex: 1,
     justifyContent: 'center',
@@ -109,6 +111,8 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     borderRadius: radius.xl,
     backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
     maxWidth: 420,
     width: '100%',
     alignSelf: 'center',
@@ -124,4 +128,4 @@ const styles = StyleSheet.create({
   actionCell: {
     flex: 1,
   },
-});
+}));

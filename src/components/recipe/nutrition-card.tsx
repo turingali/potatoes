@@ -3,11 +3,14 @@ import { StyleSheet, View } from 'react-native';
 import type { Recipe } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { macroA11y } from '@/components/macro-line';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
+import { themedStyles, useColors } from '@/lib/theme';
 
 /** Calories per serving up top, where they come from (a protein/carbs/fat bar), then each macro. */
 export function NutritionCard({ recipe }: { recipe: Recipe }) {
+  const colors = useColors();
+  const styles = useStyles();
   const per = recipe.servings;
   const g = {
     proteinG: recipe.totals.proteinG / per,
@@ -81,7 +84,7 @@ export function NutritionCard({ recipe }: { recipe: Recipe }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   flex: {
     flex: 1,
   },
@@ -122,4 +125,4 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
   },
-});
+}));

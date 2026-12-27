@@ -2,11 +2,13 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { PixelText, Sprite } from '@/components/pixel';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { tierFor } from '@/lib/game';
+import { useColors } from '@/lib/theme';
 
 /** Streak + tier, e.g. [ingot] IRON · 5-day streak · 2 to Silver. */
 export function TierBadge({ streak }: { streak: number }) {
+  const colors = useColors();
   const { tier, next } = tierFor(streak);
   const label = tier
     ? `${tier.name} tier, ${streak}-day streak${next ? `, ${next.min - streak} days to ${next.name}` : ''}`

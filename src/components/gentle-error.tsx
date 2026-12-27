@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
+import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { PixelFrame, Sprite } from './pixel';
@@ -20,6 +21,7 @@ type Props = {
 
 /** A calm, friendly card for failures and empty states: what happened, then what to do. */
 export function GentleError({ title, body, children, sprite = 'potatoSad', plain }: Props) {
+  const styles = useStyles();
   const content = (
     <>
       <View style={styles.top} accessible accessibilityRole="summary" accessibilityLabel={`${title}. ${body}`}>
@@ -38,7 +40,7 @@ export function GentleError({ title, body, children, sprite = 'potatoSad', plain
   return <PixelFrame contentStyle={styles.panel}>{content}</PixelFrame>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   panel: {
     gap: spacing.lg,
     padding: spacing.xl,
@@ -63,4 +65,4 @@ const styles = StyleSheet.create({
   actionsPlain: {
     alignSelf: 'center',
   },
-});
+}));

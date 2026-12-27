@@ -1,8 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 
-import { colors, spacing } from '@/constants/theme';
+import { spacing, type ColorName } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { checkEnergy, parseNutrients } from '@/lib/nutrition';
+import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Button } from './button';
@@ -20,15 +21,16 @@ type Props = {
   errorFor: (field: NutritionField) => string | undefined;
 };
 
-export const MACROS: { field: Exclude<NutritionField, 'kcal'>; label: string; short: string; color: string }[] = [
-  { field: 'proteinG', label: 'Protein', short: 'P', color: colors.protein },
-  { field: 'carbsG', label: 'Carbs', short: 'C', color: colors.carbs },
-  { field: 'fatG', label: 'Fat', short: 'F', color: colors.fat },
-  { field: 'fiberG', label: 'Fiber', short: 'Fib', color: colors.fiber },
+export const MACROS: { field: Exclude<NutritionField, 'kcal'>; label: string; short: string; color: ColorName }[] = [
+  { field: 'proteinG', label: 'Protein', short: 'P', color: 'protein' },
+  { field: 'carbsG', label: 'Carbs', short: 'C', color: 'carbs' },
+  { field: 'fatG', label: 'Fat', short: 'F', color: 'fat' },
+  { field: 'fiberG', label: 'Fiber', short: 'Fib', color: 'fiber' },
 ];
 
 /** Like a nutrition label: calories on top, then the four macros side by side. */
 export function NutritionFields({ values, onChange, onBlur, errorFor }: Props) {
+  const colors = useColors();
   return (
     <View style={styles.grid}>
       <TextField
@@ -46,7 +48,7 @@ export function NutritionFields({ values, onChange, onBlur, errorFor }: Props) {
           <TextField
             key={field}
             compact
-            dotColor={color}
+            dotColor={colors[color]}
             label={label}
             value={values[field]}
             onChangeText={(t) => onChange(field, t)}

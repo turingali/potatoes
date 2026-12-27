@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
+import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Icon } from './icon';
@@ -43,6 +44,7 @@ export function Dropdown<T extends string>({
   variant = 'pill',
   triggerLabel,
 }: Props<T>) {
+  const styles = useStyles();
   const triggerRef = useRef<ComponentRef<typeof View>>(null);
   const [anchor, setAnchor] = useState<{ x: number; y: number; height: number } | null>(null);
   const window = useWindowDimensions();
@@ -132,7 +134,7 @@ export function Dropdown<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   trigger: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -167,7 +169,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-    shadowColor: '#000',
+    shadowColor: colors.shadow,
     shadowOpacity: 0.12,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },
@@ -186,4 +188,4 @@ const styles = StyleSheet.create({
   optionLabel: {
     flex: 1,
   },
-});
+}));

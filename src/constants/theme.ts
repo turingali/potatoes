@@ -3,15 +3,19 @@ import '@/global.css';
 import type { TextStyle } from 'react-native';
 
 /**
- * Light-only "farmhouse" palette: parchment surfaces, wood ink, espresso actions and a
- * harvest-gold highlight, in the spirit of cozy farming games (original colours, no game art).
- * Accent and text pass WCAG AA (4.5:1) on every surface.
+ * The "farmhouse" palettes, in the spirit of cozy farming games (original colours, no game art).
+ * Day: parchment surfaces, wood ink and espresso actions. Dark: the same room by lamplight.
+ * Accent and text pass WCAG AA (4.5:1) on every surface in both.
+ * Components read these with `useColors` or `themedStyles` from lib/theme.
  */
-export const colors = {
+const day = {
   background: '#F2E8D0',
   surface: '#FBF6E9',
   surfaceMuted: '#E9DDC1',
+  /** The selected segment, lifted off a muted track. */
+  raised: '#FBF6E9',
   border: '#D6C39C',
+  shadow: '#5A3A1D',
 
   text: '#3A2817',
   textSecondary: '#6B553C',
@@ -20,9 +24,13 @@ export const colors = {
   accent: '#5A3A1D',
   accentPressed: '#422912',
   accentSoft: '#EBDCC3',
+  /** Text on accent, danger or text-coloured fills. */
   onAccent: '#FFFDF6',
+  /** Text on photos and cook badges, which look the same in both themes. */
+  onPhoto: '#FFFDF6',
 
   danger: '#A8321F',
+  dangerPressed: '#86271A',
   dangerSoft: '#F6E0D6',
 
   /** Wooden frames, tabs and pixel ink. */
@@ -36,9 +44,46 @@ export const colors = {
   carbs: '#D9A23B',
   fat: '#8E6BB0',
   fiber: '#5B8C5A',
-} as const;
+};
 
-export type ColorName = keyof typeof colors;
+export type Colors = typeof day;
+export type ColorName = keyof Colors;
+
+const dark: Colors = {
+  background: '#1D1611',
+  surface: '#292018',
+  surfaceMuted: '#382B20',
+  raised: '#574431',
+  border: '#524030',
+  shadow: '#000000',
+
+  text: '#F3E7D0',
+  textSecondary: '#CDB99B',
+  textTertiary: '#AE9876',
+
+  accent: '#E2B06A',
+  accentPressed: '#F0C88E',
+  accentSoft: '#45331F',
+  onAccent: '#24180E',
+  onPhoto: '#FFFDF6',
+
+  danger: '#F0907A',
+  dangerPressed: '#F6AE9C',
+  dangerSoft: '#4A2720',
+
+  wood: '#B07C48',
+  woodDark: '#EBD9B8',
+  woodLight: '#D3A672',
+  gold: '#E3A932',
+
+  protein: '#7FA8D4',
+  carbs: '#E0B04F',
+  fat: '#B394D3',
+  fiber: '#86B584',
+};
+
+export const palettes = { day, dark };
+export type ThemeName = keyof typeof palettes;
 
 /** 4/8pt spacing scale. */
 export const spacing = {

@@ -1,18 +1,21 @@
 import { format } from 'date-fns';
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { PixelFrame, PixelText, SegmentBar, Sprite } from '@/components/pixel';
 import { DAILY_PROTEIN_GOAL } from '@/constants/goals';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import type { BossDay, weeklyBoss } from '@/lib/game';
+import { themedStyles, useColors } from '@/lib/theme';
 
 type Boss = ReturnType<typeof weeklyBoss>;
 
 /** This week's boss. Each day you hit your protein goal is one hit. */
 export function BossCard({ boss }: { boss: Boss }) {
+  const colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   return (
     <PixelFrame contentStyle={styles.boss}>
@@ -65,6 +68,7 @@ export function BossCard({ boss }: { boss: Boss }) {
 }
 
 function DayPip({ day }: { day: BossDay }) {
+  const styles = useStyles();
   const style = {
     hit: styles.pipHit,
     miss: styles.pipMiss,
@@ -87,7 +91,7 @@ function DayPip({ day }: { day: BossDay }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   flex: {
     flex: 1,
   },
@@ -143,4 +147,4 @@ const styles = StyleSheet.create({
   pipFuture: {
     borderColor: colors.border,
   },
-});
+}));
