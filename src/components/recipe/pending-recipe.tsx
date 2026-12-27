@@ -100,7 +100,7 @@ function FailedRecipe({ recipe }: { recipe: Recipe }) {
           loading={retry.isPending}
           disabled={busy}
         />
-        <Button label="Remove this import" icon="trash" variant="danger" onPress={remove.confirm} disabled={busy} />
+        <Button label="Remove this import" icon="trash" variant="ghost" onPress={remove.confirm} disabled={busy} />
       </GentleError>
       <SourceLink recipe={recipe} />
     </SheetFrame>

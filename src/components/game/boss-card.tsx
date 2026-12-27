@@ -4,9 +4,9 @@ import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { PixelFrame, PixelText, SegmentBar, Sprite } from '@/components/pixel';
+import { HandFrame, HandText, SegmentBar, Sketch } from '@/components/hand-drawn';
 import { DAILY_PROTEIN_GOAL } from '@/constants/goals';
-import { spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import type { BossDay, weeklyBoss } from '@/lib/game';
 import { themedStyles, useColors } from '@/lib/theme';
 
@@ -18,7 +18,7 @@ export function BossCard({ boss }: { boss: Boss }) {
   const styles = useStyles();
   const router = useRouter();
   return (
-    <PixelFrame contentStyle={styles.boss}>
+    <HandFrame contentStyle={styles.boss}>
       <View
         style={styles.bossTop}
         accessible
@@ -28,22 +28,22 @@ export function BossCard({ boss }: { boss: Boss }) {
             : `Weekly boss ${boss.name}, ${boss.hp} of ${boss.maxHp} HP left. Hit ${DAILY_PROTEIN_GOAL} grams of protein on a day to deal one hit.`
         }>
         <View style={[styles.bossSprite, boss.defeated && styles.bossDefeated]}>
-          <Sprite name="boss" scale={4} palette={boss.palette} />
+          <Sketch name="boss" size={72} />
         </View>
         <View style={styles.flex}>
-          <PixelText size={8} color="textSecondary">
-            WEEKLY BOSS
-          </PixelText>
-          <PixelText size={16} bold numberOfLines={1}>
+          <AppText variant="caption" color="textSecondary">
+            Weekly boss
+          </AppText>
+          <HandText size={28} numberOfLines={1}>
             {boss.name}
-          </PixelText>
+          </HandText>
           <View style={styles.hpRow}>
             <View style={styles.flex}>
-              <SegmentBar value={boss.hp} max={boss.maxHp} segments={boss.maxHp} color={colors.danger} height={10} />
+              <SegmentBar value={boss.hp} max={boss.maxHp} segments={boss.maxHp} color={colors.accent} height={10} />
             </View>
-            <PixelText size={8} bold color="textSecondary">
+            <AppText variant="caption" tabular color="textSecondary">
               HP {boss.hp}/{boss.maxHp}
-            </PixelText>
+            </AppText>
           </View>
         </View>
       </View>
@@ -63,7 +63,7 @@ export function BossCard({ boss }: { boss: Boss }) {
       {!boss.defeated && boss.days.some((d) => d.state === 'today') ? (
         <Button label="Log a meal" variant="secondary" compact icon="add" onPress={() => router.push('/log-meal')} />
       ) : null}
-    </PixelFrame>
+    </HandFrame>
   );
 }
 
@@ -79,14 +79,14 @@ function DayPip({ day }: { day: BossDay }) {
     <View style={styles.pipCol}>
       <View style={[styles.pip, style]}>
         {day.state === 'hit' ? (
-          <PixelText size={8} bold color="onAccent">
+          <HandText size={20} color="onAccent">
             X
-          </PixelText>
+          </HandText>
         ) : null}
       </View>
-      <PixelText size={8} color={day.state === 'today' ? 'text' : 'textTertiary'}>
+      <AppText variant="caption" color={day.state === 'today' ? 'text' : 'textTertiary'}>
         {format(day.date, 'EEEEE')}
-      </PixelText>
+      </AppText>
     </View>
   );
 }
@@ -106,6 +106,7 @@ const useStyles = themedStyles((colors) => ({
   },
   bossSprite: {
     padding: spacing.sm,
+    borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
   },
   bossDefeated: {
@@ -130,7 +131,8 @@ const useStyles = themedStyles((colors) => ({
     height: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
+    borderWidth: 1.5,
+    borderRadius: 14,
   },
   pipHit: {
     backgroundColor: colors.accent,

@@ -65,7 +65,7 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
           </View>
           <View style={styles.actions}>
             <Button label="Change photo" variant="secondary" compact icon="camera" onPress={replace} disabled={busy || disabled} />
-            <Button label="Remove photo" variant="danger" compact onPress={() => onChange(null)} disabled={busy || disabled} />
+            <Button label="Remove photo" variant="ghost" compact onPress={() => onChange(null)} disabled={busy || disabled} />
           </View>
         </>
       ) : (

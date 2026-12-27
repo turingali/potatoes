@@ -15,7 +15,7 @@ import { MacroLine } from '@/components/macro-line';
 import { MealPhotoField } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
 import { SwitchRow } from '@/components/switch-row';
-import { radius, spacing, typography } from '@/constants/theme';
+import { fonts, radius, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import {
   defaultMealName,
@@ -374,7 +374,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
         <View style={styles.deleteRow}>
           <Button
             label={isLog ? 'Delete meal' : 'Delete saved meal'}
-            variant="danger"
+            variant="ghost"
             icon="trash"
             compact
             onPress={confirmDelete}
@@ -408,9 +408,9 @@ const useStyles = themedStyles((colors) => ({
   },
   titleInput: {
     // No lineHeight: on Android a TextInput with a tight line height clips the top of its text.
-    fontFamily: typography.title.fontFamily,
+    fontFamily: fonts.sansSemiBold,
     fontSize: 24,
-    letterSpacing: typography.title.letterSpacing,
+    letterSpacing: -0.6,
     color: colors.text,
     minHeight: 36,
     paddingVertical: 2,

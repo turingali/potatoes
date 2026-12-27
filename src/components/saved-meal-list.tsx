@@ -54,7 +54,7 @@ export function SavedMealList({ meals, pending, failed, retry }: Props) {
     return (
       <GentleError
         plain
-        sprite="potato"
+        sketch="potato"
         title="No saved meals yet"
         body="Save meals you eat often, or save a recipe as a meal. Then log them in one tap.">
         <Button label="New saved meal" icon="add" compact onPress={create} />

@@ -8,7 +8,7 @@ import { useGetCook } from '@/api/generated/endpoints';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { CookBadge } from '@/components/cook-badge';
-import { PixelText } from '@/components/pixel';
+import { HandText } from '@/components/hand-drawn';
 import { Skeleton } from '@/components/skeleton';
 import { TavernFeed } from '@/components/tavern-feed';
 import { spacing } from '@/constants/theme';
@@ -26,9 +26,9 @@ export default function CookScreen() {
     <View style={styles.card}>
       <CookBadge username={username} pictureUrl={cook.data?.cook.pictureUrl} size={64} />
       <View style={styles.text}>
-        <PixelText size={12} bold numberOfLines={1}>
-          @{username.toUpperCase()}
-        </PixelText>
+        <HandText size={26} numberOfLines={1}>
+          @{username}
+        </HandText>
         {cook.isPending ? (
           <Skeleton width={160} height={16} />
         ) : cook.isError ? (

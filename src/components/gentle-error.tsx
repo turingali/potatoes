@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { spacing } from '@/constants/theme';
-import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
-import { PixelFrame, Sprite } from './pixel';
-import type { SpriteName } from './pixel-sprites';
+import { HandFrame, Sketch, type SketchName } from './hand-drawn';
 
 type Props = {
   title: string;
@@ -14,18 +12,17 @@ type Props = {
   /** Buttons for the way forward. */
   children?: ReactNode;
   /** Defaults to the worried potato; the happy one suits empty states. */
-  sprite?: SpriteName;
-  /** No pixel frame: for quiet screens like Saved. */
+  sketch?: SketchName;
+  /** No outline: for quiet screens like Saved. */
   plain?: boolean;
 };
 
 /** A calm, friendly card for failures and empty states: what happened, then what to do. */
-export function GentleError({ title, body, children, sprite = 'potatoSad', plain }: Props) {
-  const styles = useStyles();
+export function GentleError({ title, body, children, sketch = 'potatoSad', plain }: Props) {
   const content = (
     <>
       <View style={styles.top} accessible accessibilityRole="summary" accessibilityLabel={`${title}. ${body}`}>
-        <Sprite name={sprite} scale={6} />
+        <Sketch name={sketch} size={110} />
         <AppText variant="heading" style={styles.center}>
           {title}
         </AppText>
@@ -37,15 +34,13 @@ export function GentleError({ title, body, children, sprite = 'potatoSad', plain
     </>
   );
   if (plain) return <View style={styles.plain}>{content}</View>;
-  return <PixelFrame contentStyle={styles.panel}>{content}</PixelFrame>;
+  return <HandFrame contentStyle={styles.panel}>{content}</HandFrame>;
 }
 
-const useStyles = themedStyles((colors) => ({
+const styles = StyleSheet.create({
   panel: {
     gap: spacing.lg,
     padding: spacing.xl,
-    backgroundColor: colors.surface,
-    borderColor: colors.ink,
   },
   top: {
     alignItems: 'center',
@@ -65,4 +60,4 @@ const useStyles = themedStyles((colors) => ({
   actionsPlain: {
     alignSelf: 'center',
   },
-}));
+});

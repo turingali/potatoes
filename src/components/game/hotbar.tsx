@@ -4,8 +4,8 @@ import Animated, { FadeIn, FadeOut, FadeOutUp } from 'react-native-reanimated';
 
 import type { Meal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
-import { PixelFrame, PixelText } from '@/components/pixel';
-import { spacing } from '@/constants/theme';
+import { HandFrame, HandText } from '@/components/hand-drawn';
+import { radius, spacing } from '@/constants/theme';
 import type { HotbarEntry } from '@/lib/game';
 import { toDayParam } from '@/lib/meals';
 import { themedStyles } from '@/lib/theme';
@@ -60,17 +60,17 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
               }}
               accessibilityState={{ busy: pendingKey === entry.key }}>
               {({ pressed }) => (
-                <PixelFrame
+                <HandFrame
                   style={pressed && styles.slotPressed}
                   contentStyle={[styles.slot, pressed && styles.slotInnerPressed]}>
-                  <PixelText size={8} color="textTertiary" style={styles.slotIndex}>
+                  <HandText size={16} color="textTertiary" style={styles.slotIndex}>
                     {i + 1}
-                  </PixelText>
+                  </HandText>
                   {count > 0 ? (
                     <View style={styles.dayCount}>
-                      <PixelText size={8} bold color="onAccent">
+                      <AppText variant="caption" tabular color="onAccent" style={styles.dayCountText}>
                         {count}
-                      </PixelText>
+                      </AppText>
                     </View>
                   ) : null}
                   <AppText variant="caption" numberOfLines={2} style={styles.slotName}>
@@ -83,12 +83,12 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
                       entering={FadeIn.duration(120)}
                       exiting={FadeOutUp.duration(500)}
                       style={styles.pop}>
-                      <PixelText size={16} bold color={pop.delta > 0 ? 'accent' : 'danger'}>
+                      <HandText size={26} color={pop.delta > 0 ? 'accent' : 'textSecondary'}>
                         {pop.delta > 0 ? '+1' : '−1'}
-                      </PixelText>
+                      </HandText>
                     </Animated.View>
                   ) : null}
-                </PixelFrame>
+                </HandFrame>
               )}
             </Pressable>
           );
@@ -99,11 +99,11 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
             onPress={() => router.push({ pathname: '/log-meal', params: { date: toDayParam(day) } })}
             accessibilityRole="button"
             accessibilityLabel="Empty slot. Log a meal">
-            <PixelFrame muted contentStyle={[styles.slot, styles.slotEmpty]}>
-              <PixelText size={8} color="textTertiary" style={styles.slotIndex}>
+            <HandFrame muted contentStyle={[styles.slot, styles.slotEmpty]}>
+              <HandText size={16} color="textTertiary" style={styles.slotIndex}>
                 {entries.length + i + 1}
-              </PixelText>
-            </PixelFrame>
+              </HandText>
+            </HandFrame>
           </Pressable>
         ))}
       </ScrollView>
@@ -123,9 +123,9 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
               accessibilityRole="button"
               accessibilityLabel={`Undo ${toast.kind === 'logged' ? 'logging' : 'removing'} ${toast.name}`}
               hitSlop={8}>
-              <PixelText size={8} bold color="onAccent">
-                UNDO
-              </PixelText>
+              <AppText variant="label" color="onAccent" style={styles.undo}>
+                Undo
+              </AppText>
             </Pressable>
           ) : null}
         </Animated.View>
@@ -172,8 +172,8 @@ const useStyles = themedStyles((colors) => ({
   },
   slotIndex: {
     position: 'absolute',
-    top: 3,
-    left: 5,
+    top: 2,
+    left: 8,
   },
   slotName: {
     textAlign: 'center',
@@ -197,10 +197,18 @@ const useStyles = themedStyles((colors) => ({
     right: 3,
     minWidth: 16,
     height: 16,
-    paddingHorizontal: 3,
+    paddingHorizontal: 4,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.accent,
+  },
+  dayCountText: {
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  undo: {
+    textDecorationLine: 'underline',
   },
   toast: {
     flexDirection: 'row',
@@ -209,6 +217,6 @@ const useStyles = themedStyles((colors) => ({
     minHeight: 44,
     paddingHorizontal: spacing.md,
     backgroundColor: colors.text,
-    borderRadius: 4,
+    borderRadius: radius.md,
   },
 }));

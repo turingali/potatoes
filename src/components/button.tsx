@@ -6,15 +6,12 @@ import { useColors } from '@/lib/theme';
 import { AppText } from './app-text';
 import { Icon, type IconName } from './icon';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'destructive';
+type Variant = 'primary' | 'secondary' | 'ghost';
 
 const VARIANTS: Record<Variant, { bg?: ColorName; pressedBg: ColorName; fg: ColorName; border?: ColorName }> = {
   primary: { bg: 'accent', pressedBg: 'accentPressed', fg: 'onAccent' },
   secondary: { bg: 'surface', pressedBg: 'surfaceMuted', fg: 'text', border: 'border' },
   ghost: { pressedBg: 'surfaceMuted', fg: 'accent' },
-  danger: { pressedBg: 'dangerSoft', fg: 'danger' },
-  /** Filled red: the confirming button of a destructive dialog. */
-  destructive: { bg: 'danger', pressedBg: 'dangerPressed', fg: 'onAccent' },
 };
 
 type Props = {

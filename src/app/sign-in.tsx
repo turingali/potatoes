@@ -6,7 +6,7 @@ import { describeError } from '@/api/client';
 import { useGetAuthProviders } from '@/api/generated/endpoints';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { PixelText, Sprite } from '@/components/pixel';
+import { HandText, Sketch } from '@/components/hand-drawn';
 import { ProviderButton } from '@/components/provider-button';
 import { TextField } from '@/components/text-field';
 import { radius, spacing } from '@/constants/theme';
@@ -44,10 +44,10 @@ export default function SignInScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xl }]}>
       <View style={styles.hero}>
-        <Sprite name="banana" scale={8} />
-        <PixelText size={24} bold style={styles.wordmark}>
-          POTATOES
-        </PixelText>
+        <Sketch name="banana" size={150} />
+        <HandText size={64}>
+          potatoes
+        </HandText>
         <AppText variant="body" color="textSecondary" style={styles.tagline}>
           Track what you eat. Earn buffs. Beat the weekly boss.
         </AppText>
@@ -127,10 +127,6 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.lg,
-  },
-  wordmark: {
-    marginTop: spacing.sm,
-    letterSpacing: 2,
   },
   tagline: {
     textAlign: 'center',

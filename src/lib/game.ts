@@ -57,16 +57,14 @@ export type Tier = {
   name: string;
   /** Streak days needed. */
   min: number;
-  /** Ingot sprite colours: highlight, base, shade. */
-  palette: { h: string; b: string; d: string };
 };
 
 export const TIERS: Tier[] = [
-  { name: 'Copper', min: 1, palette: { h: '#F0A877', b: '#C8743F', d: '#8C4A22' } },
-  { name: 'Iron', min: 3, palette: { h: '#D5D8DD', b: '#9DA3AC', d: '#646A73' } },
-  { name: 'Silver', min: 7, palette: { h: '#FFFFFF', b: '#C9D2DC', d: '#8D99A6' } },
-  { name: 'Gold', min: 14, palette: { h: '#FFE79A', b: '#E2B33C', d: '#A87A12' } },
-  { name: 'Platinum', min: 30, palette: { h: '#E6FBFF', b: '#9ED8E6', d: '#5A9BAD' } },
+  { name: 'Copper', min: 1 },
+  { name: 'Iron', min: 3 },
+  { name: 'Silver', min: 7 },
+  { name: 'Gold', min: 14 },
+  { name: 'Platinum', min: 30 },
 ];
 
 export function tierFor(streak: number) {
@@ -84,25 +82,25 @@ export function reached(value: number, goal: number): boolean {
   return Math.round(value) >= goal;
 }
 
-export type BuffSprite = 'drumstick' | 'leaf' | 'target' | 'bolt' | 'shield' | 'heart' | 'spark';
+export type BuffSketch = 'drumstick' | 'leaf' | 'target' | 'bolt' | 'shield' | 'heart' | 'spark';
 
 export type Buff = {
   id: string;
   name: string;
-  sprite: BuffSprite;
+  sketch: BuffSketch;
   active: boolean;
   /** Where you are vs. what earns it, e.g. "84 / 120 g protein". */
   progress: string;
 };
 
 /** Listed in this order, right after Protein Up. */
-const SUPPLEMENT_BUFFS: Record<string, { name: string; sprite: BuffSprite }> = {
-  creatine: { name: 'Charged', sprite: 'bolt' },
-  whey: { name: 'Recovery', sprite: 'heart' },
-  multivitamin: { name: 'Shielded', sprite: 'shield' },
-  omega3: { name: 'Sharp', sprite: 'spark' },
-  vitamin: { name: 'Vital', sprite: 'heart' },
-  other: { name: 'Boosted', sprite: 'spark' },
+const SUPPLEMENT_BUFFS: Record<string, { name: string; sketch: BuffSketch }> = {
+  creatine: { name: 'Charged', sketch: 'bolt' },
+  whey: { name: 'Recovery', sketch: 'heart' },
+  multivitamin: { name: 'Shielded', sketch: 'shield' },
+  omega3: { name: 'Sharp', sketch: 'spark' },
+  vitamin: { name: 'Vital', sketch: 'heart' },
+  other: { name: 'Boosted', sketch: 'spark' },
 };
 const SUPPLEMENT_ORDER = Object.keys(SUPPLEMENT_BUFFS);
 
@@ -125,7 +123,7 @@ export function buffsFor(totals: DayTotals, intakes: SupplementIntake[], stack: 
   const protein: Buff = {
     id: 'protein',
     name: 'Protein Up',
-    sprite: 'drumstick',
+    sketch: 'drumstick',
     active: reached(totals.proteinG, DAILY_PROTEIN_GOAL),
     progress: `${Math.round(totals.proteinG)} / ${DAILY_PROTEIN_GOAL} g protein`,
   };
@@ -150,7 +148,7 @@ export function buffsFor(totals: DayTotals, intakes: SupplementIntake[], stack: 
   const fiber: Buff = {
     id: 'fiber',
     name: 'Gut Guard',
-    sprite: 'leaf',
+    sketch: 'leaf',
     active: reached(totals.fiberG, DAILY_FIBER_GOAL),
     progress: `${Math.round(totals.fiberG)} / ${DAILY_FIBER_GOAL} g fiber`,
   };
@@ -158,7 +156,7 @@ export function buffsFor(totals: DayTotals, intakes: SupplementIntake[], stack: 
   const balanced: Buff = {
     id: 'balanced',
     name: 'Balanced',
-    sprite: 'target',
+    sketch: 'target',
     active: kcal >= low && kcal <= high,
     progress:
       kcal > high
@@ -214,10 +212,10 @@ export function hotbarEntries(meals: Meal[], limit = 6): HotbarEntry[] {
 // ---- Weekly boss ----
 
 const BOSSES = [
-  { name: 'Snack Goblin', palette: { m: '#7FA65A', d: '#3F5A2A' } },
-  { name: 'Sugar Wraith', palette: { m: '#C9A0DC', d: '#6B4A80' } },
-  { name: 'Midnight Muncher', palette: { m: '#5E6FA8', d: '#2C355C' } },
-  { name: 'Takeaway Titan', palette: { m: '#D98652', d: '#7A3E17' } },
+  { name: 'Snack Goblin' },
+  { name: 'Sugar Wraith' },
+  { name: 'Midnight Muncher' },
+  { name: 'Takeaway Titan' },
 ];
 
 /** Hit days needed to defeat the week's boss. */

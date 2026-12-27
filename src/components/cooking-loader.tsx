@@ -7,7 +7,7 @@ import { spacing } from '@/constants/theme';
 import { AppText } from './app-text';
 import { Button } from './button';
 import { CookingScene } from './cooking-scene';
-import { PixelText } from './pixel';
+import { HandText } from './hand-drawn';
 import { SheetFrame } from './sheet-frame';
 
 const MESSAGES = [
@@ -36,9 +36,9 @@ export function CookingLoader({ starting }: { starting?: string }) {
         <CookingScene />
       </View>
       <View style={styles.copy}>
-        <PixelText size={16} bold style={styles.center} accessibilityRole="header">
-          COOKING…
-        </PixelText>
+        <HandText size={34} style={styles.center} accessibilityRole="header">
+          Cooking…
+        </HandText>
         <AppText variant="label" style={styles.center} accessibilityLiveRegion="polite">
           {starting ? `${starting}…` : MESSAGES[index]}
         </AppText>

@@ -264,7 +264,7 @@ export function SupplementEditor({ categories, initial, supplement }: Props) {
         <View style={styles.removeRow}>
           <Button
             label="Remove supplement"
-            variant="danger"
+            variant="ghost"
             icon="trash"
             compact
             onPress={confirmRemove}

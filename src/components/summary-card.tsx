@@ -14,7 +14,7 @@ import { dayTotals } from '@/lib/nutrition';
 import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
-import { PixelText, SegmentBar } from './pixel';
+import { HandText, SegmentBar } from './hand-drawn';
 
 /**
  * Daily totals from meals and supplements taken: calories against the goal, plus macros.
@@ -43,9 +43,9 @@ export function SummaryCard({
         `Protein ${Math.round(t.proteinG)} grams, carbs ${Math.round(t.carbsG)} grams, fat ${Math.round(t.fatG)} grams, fiber ${Math.round(t.fiberG)} grams.`
       }>
       <View style={styles.kcalRow}>
-        <PixelText size={compact ? 24 : 32} bold>
+        <HandText size={compact ? 34 : 46}>
           {formatNumber(t.kcal)}
-        </PixelText>
+        </HandText>
         <AppText variant={compact ? 'caption' : 'body'} color="textSecondary" tabular>
           / {formatNumber(DAILY_KCAL_GOAL)} kcal
         </AppText>
@@ -57,7 +57,6 @@ export function SummaryCard({
         segments={20}
         height={compact ? 8 : 12}
         color={colors.accent}
-        overColor={colors.danger}
       />
 
       <View style={styles.macros}>
