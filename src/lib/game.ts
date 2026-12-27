@@ -82,7 +82,7 @@ export function reached(value: number, goal: number): boolean {
   return Math.round(value) >= goal;
 }
 
-export type BuffSketch = 'drumstick' | 'leaf' | 'target' | 'bolt' | 'shield' | 'heart' | 'spark';
+export type BuffSketch = 'paneer' | 'leaf' | 'target' | 'bolt' | 'shield' | 'heart' | 'spark';
 
 export type Buff = {
   id: string;
@@ -123,7 +123,7 @@ export function buffsFor(totals: DayTotals, intakes: SupplementIntake[], stack: 
   const protein: Buff = {
     id: 'protein',
     name: 'Protein Up',
-    sketch: 'drumstick',
+    sketch: 'paneer',
     active: reached(totals.proteinG, DAILY_PROTEIN_GOAL),
     progress: `${Math.round(totals.proteinG)} / ${DAILY_PROTEIN_GOAL} g protein`,
   };
