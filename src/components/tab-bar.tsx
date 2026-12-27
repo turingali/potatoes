@@ -1,6 +1,6 @@
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import type { TabTriggerSlotProps } from 'expo-router/ui';
-import { useEffect, type ReactNode } from 'react';
+import { Children, useEffect, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,13 +28,15 @@ export function useTabBarSpace() {
 }
 
 /**
- * Wide floating bar: evenly spaced tab icons, ending in a round ＋ for the current tab's main
- * action. Scrolling down hides it; scrolling up, or going to another screen, tab or day, brings it
- * back. Receives TabList's props via `asChild`; children are the triggers.
+ * Wide floating bar: evenly spaced tab icons with a round ＋ in the middle for the current tab's
+ * main action. Scrolling down hides it; scrolling up, or going to another screen, tab or day,
+ * brings it back. Receives TabList's props via `asChild`; children are the triggers.
  */
 export function TabBar({ children }: { children?: ReactNode }) {
   const styles = useStyles();
   const bottom = useBarBottom();
+  const tabs = Children.toArray(children);
+  const middle = Math.ceil(tabs.length / 2);
   const pathname = usePathname();
   const { date, tab } = useGlobalSearchParams<{ date?: string; tab?: string }>();
   useKeepTabBarForScreenReaders();
@@ -46,11 +48,10 @@ export function TabBar({ children }: { children?: ReactNode }) {
 
   return (
     <Animated.View pointerEvents="box-none" style={[styles.bar, { bottom }, slide]}>
-      <View style={styles.track}>
-        <View style={styles.tabs} accessibilityRole="tablist">
-          {children}
-        </View>
+      <View style={styles.track} accessibilityRole="tablist">
+        {tabs.slice(0, middle)}
         <AddButton />
+        {tabs.slice(middle)}
       </View>
     </Animated.View>
   );
@@ -62,7 +63,6 @@ type TabButtonProps = TabTriggerSlotProps & { icon: IconName; label: string };
 export function TabButton({
   icon,
   label,
-  accessibilityLabel = label,
   isFocused,
   style: _style,
   ref: _ref,
@@ -73,7 +73,7 @@ export function TabButton({
     <Pressable
       {...props}
       accessibilityRole="tab"
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={label}
       accessibilityState={{ selected: !!isFocused }}
       style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
       {isFocused ? (
@@ -99,9 +99,6 @@ function AddButton() {
     }
     if (pathname.startsWith('/tavern')) {
       return { label: 'Post a dish', run: () => router.push('/post-dish') };
-    }
-    if (pathname.startsWith('/supplements')) {
-      return { label: 'Add supplement', run: () => router.push('/supplement') };
     }
     return {
       label: 'Log a meal',
@@ -155,10 +152,6 @@ const useStyles = themedStyles((colors) => ({
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
-  },
-  tabs: {
-    flex: 1,
-    flexDirection: 'row',
   },
   item: {
     flex: 1,
