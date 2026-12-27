@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native'
 
 import { describeError } from '@/api/client';
 import { spacing } from '@/constants/theme';
+import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { useTavernFeed, type TavernSource } from '@/lib/tavern';
 import { themedStyles, useColors } from '@/lib/theme';
 
@@ -23,10 +24,12 @@ export function TavernFeed({ source, header, empty, paddingTop = 0, paddingBotto
   const colors = useColors();
   const styles = useStyles();
   const feed = useTavernFeed(source);
+  const hideTabBar = useHideTabBarOnScroll();
   const posts = feed.data?.pages.flatMap((p) => p.posts) ?? [];
 
   return (
     <FlatList
+      {...hideTabBar}
       style={styles.board}
       data={posts}
       keyExtractor={(p) => p.id}

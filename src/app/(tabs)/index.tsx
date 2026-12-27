@@ -22,6 +22,7 @@ import { SummaryCard } from '@/components/summary-card';
 import { SupplementsCard } from '@/components/supplements-card';
 import { radius, spacing } from '@/constants/theme';
 import { buffsFor, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from '@/lib/game';
+import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { dayTotals } from '@/lib/nutrition';
 import { dayRange, fromDayParam, MEAL_TYPES, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
 import { useSession } from '@/lib/session';
@@ -33,6 +34,7 @@ export default function TodayScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
+  const hideTabBar = useHideTabBarOnScroll();
   const { state: session } = useSession();
   const params = useLocalSearchParams<{ date?: string }>();
   const day = fromDayParam(params.date) ?? startOfToday();
@@ -62,6 +64,7 @@ export default function TodayScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView
+        {...hideTabBar}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[
           styles.content,

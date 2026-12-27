@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { radius, spacing } from '@/constants/theme';
+import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { formatDose, hasSupplementNutrition, nutritionSummary } from '@/lib/supplements';
 import { themedStyles, useColors } from '@/lib/theme';
 
@@ -21,6 +22,7 @@ export default function SupplementsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
+  const hideTabBar = useHideTabBarOnScroll();
   const query = useListSupplements();
   const supplements = query.data?.supplements ?? [];
 
@@ -29,6 +31,7 @@ export default function SupplementsScreen() {
 
   return (
     <ScrollView
+      {...hideTabBar}
       style={styles.screen}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[

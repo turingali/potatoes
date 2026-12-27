@@ -8,6 +8,7 @@ import { SavedMealList } from '@/components/saved-meal-list';
 import { SwipeTabs } from '@/components/swipe-tabs';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { spacing } from '@/constants/theme';
+import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { useColors } from '@/lib/theme';
 
 type SavedTab = 'meals' | 'recipes';
@@ -75,8 +76,10 @@ export default function SavedScreen() {
 function Page({ children, refreshing, onRefresh }: { children: ReactNode; refreshing: boolean; onRefresh: () => void }) {
   const colors = useColors();
   const tabBarSpace = useTabBarSpace();
+  const hideTabBar = useHideTabBarOnScroll();
   return (
     <ScrollView
+      {...hideTabBar}
       style={styles.page}
       contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}
       refreshControl={

@@ -1,11 +1,12 @@
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import type { TabTriggerSlotProps } from 'expo-router/ui';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { radius, spacing } from '@/constants/theme';
+import { showTabBar, tabBarHidden, useKeepTabBarForScreenReaders } from '@/lib/hide-on-scroll';
 import { mealTypeForTime, toDayParam } from '@/lib/meals';
 import { themedStyles } from '@/lib/theme';
 
@@ -30,13 +31,23 @@ export function useTabBarSpace() {
 
 /**
  * Floating bar: a segmented track of tabs (shadcn's tabs list) ending in a round ＋ for the
- * current tab's main action. Receives TabList's props via `asChild`; children are the triggers.
+ * current tab's main action. Scrolling down hides it; scrolling up, or going to another screen, tab
+ * or day, brings it back. Receives TabList's props via `asChild`; children are the triggers.
  */
 export function TabBar({ children }: { children?: ReactNode }) {
   const styles = useStyles();
   const bottom = useBarBottom();
+  const pathname = usePathname();
+  const { date, tab } = useGlobalSearchParams<{ date?: string; tab?: string }>();
+  useKeepTabBarForScreenReaders();
+  useEffect(showTabBar, [pathname, date, tab]);
+
+  // Far enough down to clear the screen, shadow included.
+  const away = bottom + BAR_HEIGHT + spacing.xl;
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: tabBarHidden.get() * away }] }));
+
   return (
-    <View pointerEvents="box-none" style={[styles.bar, { bottom }]}>
+    <Animated.View pointerEvents="box-none" style={[styles.bar, { bottom }, slide]}>
       <Animated.View layout={spring} style={[styles.track, styles.raised]}>
         <View style={styles.tabs} accessibilityRole="tablist">
           {children}
@@ -44,7 +55,7 @@ export function TabBar({ children }: { children?: ReactNode }) {
         <View style={styles.separator} />
         <AddButton />
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 }
 
