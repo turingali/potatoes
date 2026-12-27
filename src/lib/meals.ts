@@ -1,6 +1,6 @@
 import { addDays, format, isValid, parse, setHours, setMinutes, startOfDay } from 'date-fns';
 
-import { ItemInputUnit, MealInputMealType } from '@/api/generated/model';
+import { ItemInputUnit, MealInputMealType, type Meal } from '@/api/generated/model';
 
 export type MealType = MealInputMealType;
 export type Unit = ItemInputUnit;
@@ -27,8 +27,10 @@ const DEFAULT_TIME: Record<MealType, [hour: number, minute: number]> = {
 export const FOOD_PHOTO_NAME = 'Food photo';
 
 /** A photo added without filling in the meal. It counts as logging, but has no food or calories yet. */
-export function isFoodPhoto(meal: { name: string }): boolean {
-  return meal.name === FOOD_PHOTO_NAME;
+export function isFoodPhoto({ name, items }: Pick<Meal, 'name' | 'items'>): boolean {
+  if (name !== FOOD_PHOTO_NAME || items.length !== 1) return false;
+  const [{ name: food, kcal, proteinG, carbsG, fatG, fiberG }] = items;
+  return food === FOOD_PHOTO_NAME && [kcal, proteinG, carbsG, fatG, fiberG].every((n) => n == null);
 }
 
 /** How much the − / + buttons change the amount, per unit. */
