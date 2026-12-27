@@ -1,10 +1,11 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 
-import { useCreatePost } from '@/api/generated/endpoints';
+import { createPost } from '@/api/generated/endpoints';
+import type { CreatePostInputBody } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { ErrorBanner } from '@/components/error-banner';
@@ -42,11 +43,30 @@ const EMPTY: Record<Field, string> = {
 };
 const ALL_TOUCHED = Object.fromEntries(Object.keys(EMPTY).map((field) => [field, true]));
 
+type NewPost = { data: CreatePostInputBody; photo: PhotoDraft };
+
+/** Creates the post, then uploads its photo and refreshes the board, even if the sheet has closed by then. */
+function usePostDish() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ data }: NewPost) => createPost(data),
+    onSuccess: (post, { data, photo }) => {
+      track('dish_posted', {
+        has_photo: !!photo,
+        has_description: !!data.description,
+        has_nutrition: NUTRITION_FIELDS.some((f) => data[f] != null),
+      });
+      if (photo?.kind === 'picked') startPhotoUpload(post.id, post.name, photo.picked);
+      void queryClient.invalidateQueries({ queryKey: TAVERN_KEY });
+      void queryClient.invalidateQueries({ queryKey: COOKS_KEY });
+    },
+  });
+}
+
 /** Post a dish straight to the Tavern. Only the name is required, and it isn't added to the food log. */
 export default function PostDishScreen() {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const createPost = useCreatePost();
+  const postDish = usePostDish();
   const [values, setValues] = useState(EMPTY);
   const [photo, setPhoto] = useState<PhotoDraft>(null);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
@@ -64,21 +84,10 @@ export default function PostDishScreen() {
       return;
     }
     const { description, ...rest } = result.data;
-    createPost.mutate(
-      { data: { ...rest, description: description || null, mealType: mealTypeForTime(new Date()) } },
-      {
-        onSuccess: (post) => {
-          track('dish_posted', {
-            has_photo: !!photo,
-            has_description: !!description,
-            has_nutrition: NUTRITION_FIELDS.some((f) => rest[f] != null),
-          });
-          if (photo?.kind === 'picked') startPhotoUpload(post.id, post.name, photo.picked);
-          void queryClient.invalidateQueries({ queryKey: TAVERN_KEY });
-          void queryClient.invalidateQueries({ queryKey: COOKS_KEY });
-          router.dismissTo({ pathname: '/tavern', params: { tab: 'you' } });
-        },
-      },
+    postDish.mutate(
+      { data: { ...rest, description: description || null, mealType: mealTypeForTime(new Date()) }, photo },
+      // Skipped if the sheet was closed while posting, so nobody is pulled back here.
+      { onSuccess: () => router.dismissTo({ pathname: '/tavern', params: { tab: 'you' } }) },
     );
   };
 
@@ -87,11 +96,11 @@ export default function PostDishScreen() {
       title="Post a dish"
       footer={
         <>
-          {createPost.error ? <ErrorBanner title="Couldn’t post" error={createPost.error} /> : null}
-          <Button label="Post to the Tavern" onPress={submit} loading={createPost.isPending} />
+          {postDish.error ? <ErrorBanner title="Couldn’t post" error={postDish.error} /> : null}
+          <Button label="Post to the Tavern" onPress={submit} loading={postDish.isPending} />
         </>
       }>
-      <MealPhotoField value={photo} onChange={setPhoto} disabled={createPost.isPending} />
+      <MealPhotoField value={photo} onChange={setPhoto} disabled={postDish.isPending} />
       <TextField
         label="Name"
         value={values.name}

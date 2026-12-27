@@ -26,6 +26,7 @@ export function useWelcomed(): boolean | undefined {
       return () => listeners.delete(listener);
     },
     () => welcomed,
+    () => undefined,
   );
 }
 
