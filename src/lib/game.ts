@@ -10,7 +10,7 @@ import {
   DAILY_KCAL_GOAL,
   DAILY_PROTEIN_GOAL,
 } from '@/constants/goals';
-import { formatNumber, toDayParam } from '@/lib/meals';
+import { formatNumber, isFoodPhoto, toDayParam } from '@/lib/meals';
 import { dayTotals, type DayTotals } from '@/lib/nutrition';
 
 // ---- Totals ----
@@ -191,6 +191,7 @@ export type HotbarEntry = {
 export function hotbarEntries(meals: Meal[], limit = 6): HotbarEntry[] {
   const byName = new Map<string, HotbarEntry>();
   for (const m of meals) {
+    if (isFoodPhoto(m)) continue;
     const key = m.name.trim().toLowerCase();
     const entry = byName.get(key);
     if (!entry) {

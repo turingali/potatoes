@@ -21,6 +21,25 @@ export type PhotoDraft = { kind: 'saved'; photo: Photo } | { kind: 'picked'; pic
 export async function pickPhoto(source: 'camera' | 'library'): Promise<PickedPhoto | null> {
   // No `aspect`: the crop is free-form, so a tall plate or a wide table both fit.
   const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: true };
+  const [picked] = await openPicker(source, options);
+  return picked ?? null;
+}
+
+/** Most photos that can be chosen in one go. */
+const MAX_AT_ONCE = 10;
+
+/** Quick food photos: one from the camera or several from the gallery, with no crop step. Empty if they backed out. */
+export function pickFoodPhotos(source: 'camera' | 'library'): Promise<PickedPhoto[]> {
+  return openPicker(source, {
+    mediaTypes: ['images'],
+    quality: 1,
+    allowsMultipleSelection: source === 'library',
+    selectionLimit: MAX_AT_ONCE,
+    orderedSelection: true,
+  });
+}
+
+async function openPicker(source: 'camera' | 'library', options: ImagePicker.ImagePickerOptions): Promise<PickedPhoto[]> {
   let result: ImagePicker.ImagePickerResult;
   if (source === 'camera') {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -32,8 +51,11 @@ export async function pickPhoto(source: 'camera' | 'library'): Promise<PickedPho
     // Android's photo picker and iOS's picker need no permission for picking.
     result = await ImagePicker.launchImageLibraryAsync(options);
   }
-  if (result.canceled || !result.assets[0]) return null;
-  return shrink(result.assets[0]);
+  if (result.canceled) return [];
+  // One at a time: full-size photos are large, and several at once can run a phone out of memory.
+  const picked: PickedPhoto[] = [];
+  for (const asset of result.assets) picked.push(await shrink(asset));
+  return picked;
 }
 
 async function shrink(asset: ImagePicker.ImagePickerAsset): Promise<PickedPhoto> {

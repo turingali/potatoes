@@ -28,14 +28,22 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+/** Every photo still uploading, by meal ID. */
+export function usePendingPhotos(): ReadonlyMap<string, PendingPhoto> {
+  return useSyncExternalStore(subscribe, () => pending);
+}
+
 /** The photo still uploading for this meal, if any. */
 export function usePendingPhoto(mealId: string): PendingPhoto | undefined {
   return useSyncExternalStore(subscribe, () => pending.get(mealId));
 }
 
+// Uploads take turns, so adding ten photos doesn't send them all at once.
+let lastUpload: Promise<void> = Promise.resolve();
+
 export function startPhotoUpload(mealId: string, mealName: string, photo: PickedPhoto) {
   update((m) => m.set(mealId, { mealId, photo }));
-  void (async () => {
+  lastUpload = lastUpload.then(async () => {
     try {
       const meal = await uploadMealPhoto(mealId, photo);
       queryClient.setQueryData(getGetMealQueryKey(mealId), meal);
@@ -52,5 +60,5 @@ export function startPhotoUpload(mealId: string, mealName: string, photo: Picked
         { text: 'Try again', onPress: () => startPhotoUpload(mealId, mealName, photo) },
       ]);
     }
-  })();
+  });
 }

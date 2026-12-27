@@ -33,6 +33,7 @@ type Events = {
   dish_deleted: Record<string, never>;
   welcome_finished: { skipped: boolean };
   photo_uploaded: { ok: boolean };
+  food_photos_added: { count: number; source: 'camera' | 'library' };
   saved_meal_created: { items: number };
   supplement_taken: Record<string, never>;
   cook_name_changed: Record<string, never>;

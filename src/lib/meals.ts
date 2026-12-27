@@ -23,6 +23,14 @@ const DEFAULT_TIME: Record<MealType, [hour: number, minute: number]> = {
   snack: [16, 0],
 };
 
+/** What a food photo is called until the person says what it is. */
+export const FOOD_PHOTO_NAME = 'Food photo';
+
+/** A photo added without filling in the meal. It counts as logging, but has no food or calories yet. */
+export function isFoodPhoto(meal: { name: string }): boolean {
+  return meal.name === FOOD_PHOTO_NAME;
+}
+
 /** How much the − / + buttons change the amount, per unit. */
 export const AMOUNT_STEP: Record<Unit, number> = {
   g: 10,

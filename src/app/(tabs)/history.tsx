@@ -14,7 +14,7 @@ import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { radius, spacing } from '@/constants/theme';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
-import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
+import { formatNumber, isFoodPhoto, mealTypeForTime, toDayParam } from '@/lib/meals';
 import { dayTotals } from '@/lib/nutrition';
 import { themedStyles, useColors } from '@/lib/theme';
 
@@ -131,14 +131,17 @@ function DayCard({
   const styles = useStyles();
   const { kcal, hasKcal } = dayTotals(meals, intakes);
   const title = isToday(day) ? 'Today' : isYesterday(day) ? 'Yesterday' : format(day, 'EEEE, d MMM');
+  const named = meals.filter((m) => !isFoodPhoto(m));
+  const photos = meals.length - named.length;
   const counts = [
-    meals.length ? `${meals.length} ${meals.length === 1 ? 'meal' : 'meals'}` : null,
+    named.length ? `${named.length} ${named.length === 1 ? 'meal' : 'meals'}` : null,
+    photos ? `${photos} food ${photos === 1 ? 'photo' : 'photos'}` : null,
     intakes.length ? `${intakes.length} ${intakes.length === 1 ? 'supplement' : 'supplements'}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
   const kcalText = hasKcal ? `${formatNumber(kcal)} kcal` : null;
-  const names = meals.map((m) => m.name).join(', ');
+  const names = named.map((m) => m.name).join(', ');
 
   return (
     <Pressable

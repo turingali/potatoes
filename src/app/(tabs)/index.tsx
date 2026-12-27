@@ -11,6 +11,7 @@ import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { CalorieCard } from '@/components/calorie-card';
 import { DayStrip } from '@/components/day-strip';
+import { FoodPhotos } from '@/components/food-photos';
 import { BossCard } from '@/components/game/boss-card';
 import { BuffBar } from '@/components/game/buff-bar';
 import { Hotbar } from '@/components/game/hotbar';
@@ -24,7 +25,8 @@ import { radius, spacing } from '@/constants/theme';
 import { buffsFor, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from '@/lib/game';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { dayTotals } from '@/lib/nutrition';
-import { dayRange, fromDayParam, MEAL_TYPES, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
+import { dayRange, fromDayParam, isFoodPhoto, MEAL_TYPES, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
+import { usePendingPhotos } from '@/lib/photo-uploads';
 import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
 
@@ -42,6 +44,9 @@ export default function TodayScreen() {
 
   const query = useListMeals(dayRange(day));
   const meals = query.data?.meals ?? [];
+  // Food photos show in their own row. One whose photo never made it is listed, so it can be deleted.
+  const pendingPhotos = usePendingPhotos();
+  const listed = meals.filter((m) => !isFoodPhoto(m) || !(m.photo || pendingPhotos.has(m.id)));
   const intakesQuery = useListSupplementIntakes(dayRange(day));
   const intakes = intakesQuery.data?.intakes ?? [];
 
@@ -123,6 +128,7 @@ export default function TodayScreen() {
         ) : (
           <>
             <CalorieCard meals={meals} intakes={intakes} isToday={isToday(day)} />
+            <FoodPhotos day={day} meals={meals} onPressMeal={openMeal} />
             {game ? <Hotbar entries={game.hotbar} day={day} dayMeals={meals} /> : null}
             <BuffBar buffs={buffs} isToday={isToday(day)} />
             <SupplementsCard day={day} intakes={intakes} />
@@ -134,7 +140,7 @@ export default function TodayScreen() {
               />
             ) : (
               MEAL_TYPES.map((type) => {
-                const ofType = meals.filter((m) => m.mealType === type);
+                const ofType = listed.filter((m) => m.mealType === type);
                 return ofType.length > 0 ? (
                   <MealSection key={type} mealType={type} meals={ofType} onPressMeal={openMeal} />
                 ) : null;

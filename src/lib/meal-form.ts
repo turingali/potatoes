@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { Item, ItemInput, Meal, Recipe, SavedMeal } from '@/api/generated/model';
 
-import { MEAL_TYPES, UNITS, type MealType, type Unit } from './meals';
+import { isFoodPhoto, MEAL_TYPES, UNITS, type MealType, type Unit } from './meals';
 import { nutrientSchema, parseNumber, portionOf, rescale, type Portion } from './nutrition';
 
 /** One item while editing — numbers stay strings while typing. `key` is a stable React key. */
@@ -196,6 +196,10 @@ export function emptyMealForm(mealType: MealType): MealFormValues {
 }
 
 export function mealToForm(meal: Meal): MealFormValues {
+  // Nothing is filled in yet, so ask what it is instead of showing the stand-in name.
+  if (isFoodPhoto(meal)) {
+    return { name: '', mealType: meal.mealType, items: [newItem({ amount: '1', unit: 'serving' })] };
+  }
   // Single-item meals named after their item: leave the name blank so it keeps following the item.
   const autoNamed = meal.items.length === 1 && meal.items[0].name === meal.name;
   return {
