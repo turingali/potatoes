@@ -81,6 +81,7 @@ export function HandFrame({ children, style, contentStyle, muted }: HandFramePro
 const SKETCHES = {
   avocado: require('@/assets/sketches/avocado.png'),
   banana: require('@/assets/sketches/banana.png'),
+  bananaWhole: require('@/assets/sketches/banana-whole.png'),
   bolt: require('@/assets/sketches/bolt.png'),
   boss: require('@/assets/sketches/boss.png'),
   bowl: require('@/assets/sketches/bowl.png'),
