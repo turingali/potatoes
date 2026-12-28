@@ -15,7 +15,7 @@ const THEMES: Segment<ThemeName>[] = [
 export function ThemePicker() {
   return (
     <View style={styles.section}>
-      <AppText variant="label" color="textSecondary" accessibilityRole="header">
+      <AppText variant="heading" accessibilityRole="header">
         Theme
       </AppText>
       <SegmentedControl<ThemeName> segments={THEMES} selected={useChosenTheme()} onSelect={chooseTheme} />

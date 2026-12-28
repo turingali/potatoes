@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { border, faded, radius, size, spacing, type ColorName } from '@/constants/theme';
+import { border, faded, iconSize, radius, size, spacing, type ColorName } from '@/constants/theme';
 import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -58,7 +58,7 @@ export function Button({
         {loading ? (
           <ActivityIndicator size="small" color={colors[v.fg]} />
         ) : (
-          icon && <Icon name={icon} size={18} color={v.fg} />
+          icon && <Icon name={icon} size={iconSize.md} color={v.fg} />
         )}
         <AppText variant="label" color={v.fg}>
           {label}

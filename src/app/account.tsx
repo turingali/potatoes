@@ -104,12 +104,12 @@ export default function AccountScreen() {
       </View>
 
       <View style={styles.section}>
-        <AppText variant="label" color="textSecondary" accessibilityRole="header">
+        <AppText variant="heading" accessibilityRole="header">
           Daily goals
         </AppText>
         <View style={[styles.list, styles.row]}>
           <View style={styles.who}>
-            <AppText variant="body">{formatNumber(goals.kcal)} kcal</AppText>
+            <AppText variant="row">{formatNumber(goals.kcal)} kcal</AppText>
             <AppText variant="caption" color="textSecondary">
               Protein {goals.proteinG} g · Carbs {goals.carbsG} g{'\n'}Fat {goals.fatG} g · Fiber {goals.fiberG} g
             </AppText>
@@ -130,13 +130,13 @@ export default function AccountScreen() {
       <WidgetCard />
 
       <View style={styles.section}>
-        <AppText variant="label" color="textSecondary" accessibilityRole="header">
+        <AppText variant="heading" accessibilityRole="header">
           Tavern
         </AppText>
         <View style={[styles.list, styles.row]}>
           {user.username ? <CookBadge username={user.username} pictureUrl={user.pictureUrl} size={32} /> : null}
           <View style={styles.who}>
-            <AppText variant="body">{user.username ? `@${user.username}` : 'No cook name yet'}</AppText>
+            <AppText variant="row">{user.username ? `@${user.username}` : 'No cook name yet'}</AppText>
             <AppText variant="caption" color="textSecondary">
               Your public name in the Tavern
             </AppText>
@@ -151,7 +151,7 @@ export default function AccountScreen() {
       </View>
 
       <View style={styles.section}>
-        <AppText variant="label" color="textSecondary" accessibilityRole="header">
+        <AppText variant="heading" accessibilityRole="header">
           Sign-in methods
         </AppText>
         <ListGroup>
@@ -161,7 +161,7 @@ export default function AccountScreen() {
             return (
               <View key={p} style={styles.row}>
                 <View style={styles.who}>
-                  <AppText variant="body">{PROVIDER_LABELS[p]}</AppText>
+                  <AppText variant="row">{PROVIDER_LABELS[p]}</AppText>
                   <AppText variant="caption" color="textSecondary">
                     {identities.isPending
                       ? ' '

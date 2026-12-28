@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 
-import { border, card, size, spacing } from '@/constants/theme';
+import { border, card, iconSize, size, spacing } from '@/constants/theme';
 import { BLANK_AMOUNT, type ItemField, type ItemFormValues } from '@/lib/meal-form';
 import { AMOUNT_STEP, formatAmount, formatNumber, UNIT_LABELS, UNITS, type Unit } from '@/lib/meals';
 import { checkEnergy, parseNutrients, parseNumber } from '@/lib/nutrition';
@@ -88,13 +88,13 @@ export function FoodRow({
         style={({ pressed }) => [styles.card, hasError && styles.cardError, pressed && styles.pressed]}>
         <View style={styles.topLine}>
           {swatch ? <View style={[styles.swatch, { backgroundColor: swatch }]} /> : null}
-          <AppText variant="label" color={name ? 'text' : 'textTertiary'} numberOfLines={1} style={styles.flex}>
+          <AppText variant="row" color={name ? 'text' : 'textTertiary'} numberOfLines={1} style={styles.flex}>
             {name || 'Unnamed food'}
           </AppText>
-          <AppText variant="label" color="textSecondary" tabular>
+          <AppText variant="label" color="textSecondary">
             {amountText ?? 'Add amount'}
           </AppText>
-          <Icon name="edit" size={14} color="textTertiary" />
+          <Icon name="edit" size={iconSize.sm} color="textTertiary" />
         </View>
         {hasError ? (
           <AppText variant="caption" color="danger">
@@ -102,7 +102,7 @@ export function FoodRow({
           </AppText>
         ) : hasNutrition ? (
           <View style={styles.nutritionLine}>
-            <AppText variant="caption" tabular>
+            <AppText variant="caption">
               {item.kcal.trim() ? `${formatNumber(num(item.kcal))} kcal` : '— kcal'}
             </AppText>
             <MacroLine grams={grams} />

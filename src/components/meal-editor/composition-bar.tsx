@@ -43,7 +43,7 @@ export function CompositionBar({ items }: { items: ItemFormValues[] }) {
             <AppText variant="caption" color="textSecondary" numberOfLines={1}>
               {p.name}
             </AppText>
-            <AppText variant="caption" tabular>
+            <AppText variant="caption">
               {Math.round((p.kcal / total) * 100)}%
             </AppText>
           </View>

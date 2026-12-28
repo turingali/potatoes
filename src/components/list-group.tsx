@@ -1,7 +1,7 @@
 import { Children, Fragment, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { border, card, size, spacing } from '@/constants/theme';
+import { border, card, iconSize, size, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -51,7 +51,7 @@ export function ListRow({ title, subtitle, leading, value, onPress, accessibilit
         {leading}
         <View style={styles.text}>
           {typeof title === 'string' ? (
-            <AppText variant="label" numberOfLines={1}>
+            <AppText variant="row" numberOfLines={1}>
               {title}
             </AppText>
           ) : (
@@ -66,7 +66,7 @@ export function ListRow({ title, subtitle, leading, value, onPress, accessibilit
           )}
         </View>
         {value ? (
-          <AppText variant="caption" color="textSecondary" tabular>
+          <AppText variant="caption" color="textSecondary">
             {value}
           </AppText>
         ) : null}
@@ -78,7 +78,7 @@ export function ListRow({ title, subtitle, leading, value, onPress, accessibilit
           accessibilityRole="button"
           accessibilityLabel={action.label}
           style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-          <Icon name={action.icon} size={17} color="textTertiary" />
+          <Icon name={action.icon} size={iconSize.sm} color="textTertiary" />
         </Pressable>
       ) : null}
     </View>
@@ -94,7 +94,7 @@ export function AddRow({ label, onPress }: { label: string; onPress: () => void 
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
-      <Icon name="add" size={16} color="accent" />
+      <Icon name="add" size={iconSize.sm} color="accent" />
       <AppText variant="label" color="accent">
         {label}
       </AppText>

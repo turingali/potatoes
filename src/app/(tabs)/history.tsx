@@ -15,7 +15,7 @@ import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { ListGroup } from '@/components/list-group';
-import { radius, spacing } from '@/constants/theme';
+import { iconSize, radius, spacing } from '@/constants/theme';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
 import { dayTotals } from '@/lib/nutrition';
@@ -152,11 +152,11 @@ function DayRow({
       style={({ pressed }) => [styles.day, pressed && styles.dayPressed]}>
       <View style={styles.dayText}>
         <View style={styles.dayTitleRow}>
-          <AppText variant="heading" numberOfLines={1} style={styles.dayTitle}>
+          <AppText variant="row" numberOfLines={1} style={styles.dayTitle}>
             {title}
           </AppText>
           {kcalText ? (
-            <AppText variant="label" tabular style={styles.dayKcal}>
+            <AppText variant="label" style={styles.dayKcal}>
               {kcalText}
             </AppText>
           ) : null}
@@ -166,7 +166,7 @@ function DayRow({
           {names ? ` · ${names}` : ''}
         </AppText>
       </View>
-      <Icon name="chevronRight" size={14} color="textTertiary" />
+      <Icon name="chevronRight" size={iconSize.sm} color="textTertiary" />
     </Pressable>
   );
 }

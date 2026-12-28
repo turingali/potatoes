@@ -20,7 +20,7 @@ import { NutritionFields } from '@/components/nutrition-fields';
 import { SheetFrame } from '@/components/sheet-frame';
 import { TextField } from '@/components/text-field';
 import { RoundButton } from '@/components/round-button';
-import { card, size, spacing } from '@/constants/theme';
+import { card, iconSize, size, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { SUPPLEMENT_INTAKES_KEY, SUPPLEMENTS_LIST_KEY } from '@/lib/query-client';
 import {
@@ -246,7 +246,7 @@ export function SupplementEditor({ categories, initial, supplement }: Props) {
                 </AppText>
               </View>
               <View style={{ transform: [{ rotate: nutritionOpen ? '90deg' : '0deg' }] }}>
-                <Icon name="chevronRight" size={14} color="textSecondary" />
+                <Icon name="chevronRight" size={iconSize.sm} color="textSecondary" />
               </View>
             </Pressable>
             {nutritionOpen ? (

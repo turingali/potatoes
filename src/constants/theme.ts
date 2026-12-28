@@ -143,6 +143,12 @@ export const size = {
   row: 60,
 } as const;
 
+/** Icons: small beside text, medium in buttons, large on its own. */
+export const iconSize = { sm: 16, md: 20, lg: 24 } as const;
+
+/** Handwritten page titles in a bar beside a close or back button; the main tabs use `title`. */
+export const BAR_TITLE = 30;
+
 /** How see-through something is while pressed, and while it can't be used. */
 export const faded = {
   pressed: 0.7,
@@ -170,15 +176,14 @@ export const note = (colors: Colors) =>
   }) satisfies ViewStyle;
 
 /**
- * IBM Plex Sans for text, Lilex (monospace) for numbers, and a marker pen for titles.
+ * IBM Plex Sans for words and numbers (its digits are all one width, so they line up), and a marker
+ * pen for page titles.
  * Each weight is its own family — on Android, fontWeight doesn't select faces of a custom font.
  * Loaded in the root layout; keys must match `FONT_FILES`.
  */
 export const fonts = {
   sans: 'PlexSans',
   sansSemiBold: 'PlexSans-SemiBold',
-  mono: 'Lilex',
-  monoBold: 'Lilex-Bold',
   /** Handwriting: titles, big numbers and short names. Too rough for body text. */
   hand: 'CoveredByYourGrace',
   /** The same handwriting, thinner, for the home screen widget. Only digits and month names; see scripts/make-light-hand.py. */
@@ -188,25 +193,21 @@ export const fonts = {
 export const FONT_FILES = {
   [fonts.sans]: require('@/assets/fonts/IBMPlexSans-Regular.ttf'),
   [fonts.sansSemiBold]: require('@/assets/fonts/IBMPlexSans-SemiBold.ttf'),
-  [fonts.mono]: require('@/assets/fonts/Lilex-Regular.ttf'),
-  [fonts.monoBold]: require('@/assets/fonts/Lilex-Bold.ttf'),
   [fonts.hand]: require('@/assets/fonts/CoveredByYourGrace.ttf'),
   [fonts.handLight]: require('@/assets/fonts/CoveredByYourGrace-Light.ttf'),
 };
 
-/** Five text styles — keep the hierarchy to these. */
+/**
+ * Six text styles; keep the hierarchy to these. title names a page, heading a part of it, and row
+ * each thing in a list. body is for sentences, label for buttons and fields, caption for details.
+ */
 export const typography = {
   title: { fontFamily: fonts.hand, fontSize: 40, lineHeight: 50 },
   heading: { fontFamily: fonts.sansSemiBold, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
+  row: { fontFamily: fonts.sansSemiBold, fontSize: 16, lineHeight: 22 },
   body: { fontFamily: fonts.sans, fontSize: 16, lineHeight: 22 },
   label: { fontFamily: fonts.sansSemiBold, fontSize: 14, lineHeight: 20 },
   caption: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18 },
 } as const satisfies Record<string, TextStyle>;
 
 export type TypographyVariant = keyof typeof typography;
-
-/** Monospace (Lilex) counterpart of a text style, for numbers. Titles stay handwritten. */
-export function monoFamily(variant: TypographyVariant): string {
-  if (variant === 'title') return fonts.hand;
-  return typography[variant].fontFamily === fonts.sansSemiBold ? fonts.monoBold : fonts.mono;
-}

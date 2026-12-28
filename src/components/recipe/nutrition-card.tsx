@@ -40,7 +40,7 @@ export function NutritionCard({ recipe }: { recipe: Recipe }) {
       accessible
       accessibilityLabel={`Per serving: ${hasKcal ? `${Math.round(kcal)} calories, ` : 'calories unknown, '}${macroA11y(g)}`}>
       <View style={styles.kcalRow}>
-        <AppText variant="title" tabular>
+        <AppText variant="title">
           {hasKcal ? formatNumber(Math.round(kcal)) : '–'}
         </AppText>
         <AppText variant="label" color="textSecondary" style={styles.flex}>
@@ -68,7 +68,7 @@ export function NutritionCard({ recipe }: { recipe: Recipe }) {
                 {m.label}
               </AppText>
             </View>
-            <AppText variant="label" tabular>
+            <AppText variant="label">
               {formatNumber(Math.round(m.grams * 10) / 10)} g
             </AppText>
           </View>

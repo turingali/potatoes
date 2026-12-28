@@ -13,10 +13,13 @@ type HandTextProps = TextProps & { size: number; color?: ColorName };
 /** Handwriting, for a few words at a time. It runs small: 16 looks like 13 in the text font. */
 export function HandText({ size, color = 'ink', style, ...props }: HandTextProps) {
   const colors = useColors();
+  // Shortened text is cut off at its box, so the box reaches down past letters with tails, like g and y.
+  const tail = props.numberOfLines ? Math.ceil(size * 0.15) : 0;
   return (
     <Text
       {...props}
       style={[
+        { paddingBottom: tail, marginBottom: -tail },
         { fontFamily: fonts.hand, fontSize: size, lineHeight: Math.round(size * 1.25), color: colors[color] },
         style,
       ]}

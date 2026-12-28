@@ -1,7 +1,7 @@
 import { SymbolView } from 'expo-symbols';
 import type { ComponentProps } from 'react';
 
-import { type ColorName } from '@/constants/theme';
+import { iconSize, type ColorName } from '@/constants/theme';
 import { useColors } from '@/lib/theme';
 
 type SymbolName = ComponentProps<typeof SymbolView>['name'];
@@ -14,7 +14,7 @@ const ICONS = {
   chevronDown: { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' },
   minus: { ios: 'minus', android: 'remove', web: 'remove' },
   check: { ios: 'checkmark', android: 'check', web: 'check' },
-  pill: { ios: 'pills', android: 'pill', web: 'pill' },
+  supplement: { ios: 'pills', android: 'medication', web: 'medication' },
   checkCircle: { ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' },
   circle: { ios: 'circle', android: 'radio_button_unchecked', web: 'radio_button_unchecked' },
   close: { ios: 'xmark', android: 'close', web: 'close' },
@@ -24,7 +24,6 @@ const ICONS = {
   bookmark: { ios: 'bookmark', android: 'bookmark', web: 'bookmark' },
   calendar: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },
   edit: { ios: 'pencil', android: 'edit', web: 'edit' },
-  remove: { ios: 'minus.circle', android: 'do_not_disturb_on', web: 'do_not_disturb_on' },
   camera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },
   photo: { ios: 'photo', android: 'image', web: 'image' },
   tavern: { ios: 'mug.fill', android: 'sports_bar', web: 'sports_bar' },
@@ -40,11 +39,11 @@ export type IconName = keyof typeof ICONS;
 
 type Props = {
   name: IconName;
-  size?: number;
+  size?: (typeof iconSize)[keyof typeof iconSize];
   color?: ColorName;
 };
 
-export function Icon({ name, size = 20, color = 'ink' }: Props) {
+export function Icon({ name, size = iconSize.md, color = 'ink' }: Props) {
   const colors = useColors();
   return <SymbolView name={ICONS[name]} size={size} tintColor={colors[color]} />;
 }

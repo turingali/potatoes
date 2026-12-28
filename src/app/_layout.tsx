@@ -9,7 +9,7 @@ import { Platform } from 'react-native';
 
 import { CalendarUpdater } from '@/components/calendar-updater';
 import { DialogHost } from '@/components/dialog';
-import { FONT_FILES, fonts, radius } from '@/constants/theme';
+import { BAR_TITLE, FONT_FILES, fonts, radius } from '@/constants/theme';
 import { useAnalytics } from '@/lib/analytics';
 import { queryClient } from '@/lib/query-client';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -113,7 +113,11 @@ function RootNavigator() {
 
   return (
     <>
-      <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
+      <Stack
+        screenOptions={{
+          contentStyle: { backgroundColor: colors.background },
+          headerTitleStyle: { fontFamily: fonts.hand, fontSize: BAR_TITLE, color: colors.ink },
+        }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="whats-new" options={{ headerShown: false, animation: 'fade' }} />

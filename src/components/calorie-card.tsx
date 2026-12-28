@@ -42,7 +42,7 @@ export function CalorieCard({
       }>
       <View style={styles.top}>
         <AppText variant="label">Calories</AppText>
-        <AppText variant="caption" color="textSecondary" tabular>
+        <AppText variant="caption" color="textSecondary">
           {formatNumber(t.kcal)} / {formatNumber(goals.kcal)} kcal
         </AppText>
       </View>
@@ -95,9 +95,9 @@ function Macro({ sketch, label, grams, goal, color, isToday }: MacroProps) {
       <AppText variant="caption" color="textSecondary" numberOfLines={1}>
         {label}
       </AppText>
-      <AppText variant="label" tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+      <AppText variant="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
         {Math.round(grams)}
-        <AppText variant="caption" color="textTertiary" tabular>
+        <AppText variant="caption" color="textTertiary">
           /{goal}g
         </AppText>
       </AppText>

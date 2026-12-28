@@ -1,6 +1,6 @@
 import { Pressable } from 'react-native';
 
-import { border, faded, radius, size, spacing } from '@/constants/theme';
+import { border, faded, iconSize, radius, size, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -17,7 +17,7 @@ export function AddButton({ label, onPress, disabled }: { label: string; onPress
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [styles.add, pressed && styles.pressed, disabled && styles.disabled]}>
-      <Icon name="add" size={18} color="accent" />
+      <Icon name="add" size={iconSize.md} color="accent" />
       <AppText variant="label" color="accent">
         {label}
       </AppText>

@@ -17,7 +17,7 @@ export function TierBadge({ streak }: { streak: number }) {
       <HandText size={18} color={tier ? 'ink' : 'textTertiary'}>
         {tier ? tier.name : 'No tier'}
       </HandText>
-      <AppText variant="caption" color="textSecondary" tabular>
+      <AppText variant="caption" color="textSecondary">
         {tier
           ? `${streak}-day streak${next ? ` · ${next.min - streak} to ${next.name}` : ''}`
           : 'Log a meal to start a streak'}

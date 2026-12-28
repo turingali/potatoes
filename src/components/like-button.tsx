@@ -18,7 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import type { TavernPost } from '@/api/generated/model';
-import { spacing } from '@/constants/theme';
+import { iconSize, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { useLikePost } from '@/lib/tavern';
 import { themedStyles, useColors } from '@/lib/theme';
@@ -46,7 +46,7 @@ export function LikeButton({ post, compact }: { post: TavernPost; compact?: bool
   const heart = useSharedValue(1);
   const burst = useSharedValue(0);
   const beat = useAnimatedStyle(() => ({ transform: [{ scale: heart.get() }] }));
-  const size = compact ? 18 : 22;
+  const size = compact ? iconSize.md : iconSize.lg;
   const red = post.mine ? post.likeCount > 0 : post.liked;
 
   const press = () => {
@@ -81,7 +81,7 @@ export function LikeButton({ post, compact }: { post: TavernPost; compact?: bool
             key={post.likeCount}
             entering={(post.liked ? FadeInDown : FadeInUp).duration(180)}
             exiting={(post.liked ? FadeOutUp : FadeOutDown).duration(140)}>
-            <AppText variant="label" tabular color={red ? 'like' : 'textSecondary'}>
+            <AppText variant="label" color={red ? 'like' : 'textSecondary'}>
               {formatNumber(post.likeCount)}
             </AppText>
           </Animated.View>

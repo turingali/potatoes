@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import type { Meal, Photo } from '@/api/generated/model';
-import { radius, spacing } from '@/constants/theme';
+import { iconSize, radius, spacing } from '@/constants/theme';
 import { formatNumber, formatTime } from '@/lib/meals';
 import { themedStyles } from '@/lib/theme';
 
@@ -48,12 +48,12 @@ export function DayPhotos({ day, meals, first, onClose, onOpenDay }: Props) {
               {format(day, 'EEE, d MMMM')}
             </HandText>
             {shown.length > 1 ? (
-              <AppText variant="caption" color="textSecondary" tabular>
+              <AppText variant="caption" color="textSecondary">
                 {Math.min(index + 1, shown.length)} of {shown.length}
               </AppText>
             ) : null}
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close photos" style={styles.close}>
-              <Icon name="close" size={20} color="accent" />
+              <Icon name="close" size={iconSize.md} color="accent" />
             </Pressable>
           </View>
           <ScrollView

@@ -42,7 +42,7 @@ export function BossCard({ boss }: { boss: Boss }) {
             <View style={styles.flex}>
               <SegmentBar value={boss.hp} max={boss.maxHp} segments={boss.maxHp} color={colors.accentFill} height={10} />
             </View>
-            <AppText variant="caption" tabular color="textSecondary">
+            <AppText variant="caption" color="textSecondary">
               HP {boss.hp}/{boss.maxHp}
             </AppText>
           </View>

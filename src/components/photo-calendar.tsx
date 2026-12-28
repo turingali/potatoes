@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { describeError } from '@/api/client';
 import { useListMeals } from '@/api/generated/endpoints';
 import type { Photo } from '@/api/generated/model';
-import { border, faded, radius, spacing } from '@/constants/theme';
+import { border, faded, iconSize, radius, spacing } from '@/constants/theme';
 import { monthRange, monthWeeks, photoByDay } from '@/lib/calendar';
 import { themedStyles } from '@/lib/theme';
 
@@ -115,7 +115,7 @@ function Day({ day, photo, isToday, isLater, onPress }: DayProps) {
       {photo ? (
         <Image source={photoSource(photo)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
       ) : (
-        <AppText variant="body" color={isToday ? 'accent' : 'text'} tabular maxFontSizeMultiplier={1.2}>
+        <AppText variant="body" color={isToday ? 'accent' : 'text'} maxFontSizeMultiplier={1.2}>
           {day.getDate()}
         </AppText>
       )}
@@ -136,7 +136,7 @@ function MonthButton({ label, icon, onPress, disabled }: MonthButtonProps) {
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [styles.monthButton, disabled && styles.later, pressed && styles.pressed]}>
-      <Icon name={icon} size={20} color="accent" />
+      <Icon name={icon} size={iconSize.md} color="accent" />
     </Pressable>
   );
 }

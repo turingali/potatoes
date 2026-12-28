@@ -1,6 +1,6 @@
 import { Pressable } from 'react-native';
 
-import { faded, radius, size, spacing } from '@/constants/theme';
+import { faded, iconSize, radius, size, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 import { Icon, type IconName } from './icon';
@@ -24,7 +24,7 @@ export function RoundButton({ icon, label, onPress, disabled }: Props) {
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [styles.button, pressed && styles.pressed, disabled && styles.disabled]}>
-      <Icon name={icon} size={18} color="textSecondary" />
+      <Icon name={icon} size={iconSize.md} color="textSecondary" />
     </Pressable>
   );
 }

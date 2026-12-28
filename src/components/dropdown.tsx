@@ -2,7 +2,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { border, faded, radius, size, spacing } from '@/constants/theme';
+import { border, faded, iconSize, radius, size, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -87,7 +87,7 @@ export function Dropdown<T extends string>({
         </AppText>
         <Icon
           name="chevronDown"
-          size={12}
+          size={iconSize.sm}
           color={variant === 'pill' ? 'accentPressed' : 'textSecondary'}
         />
       </Pressable>
@@ -115,7 +115,7 @@ export function Dropdown<T extends string>({
                       style={styles.optionLabel}>
                       {o.label}
                     </AppText>
-                    {selected ? <Icon name="check" size={16} color="accentPressed" /> : null}
+                    {selected ? <Icon name="check" size={iconSize.sm} color="accentPressed" /> : null}
                   </Pressable>
                 );
               })}
