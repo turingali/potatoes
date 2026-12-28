@@ -20,6 +20,7 @@ import { showAlert } from '@/components/dialog';
 import { SheetFrame } from '@/components/sheet-frame';
 import { Skeleton } from '@/components/skeleton';
 import { ThemePicker } from '@/components/theme-picker';
+import { WidgetCard } from '@/components/widget-card';
 import { radius, spacing } from '@/constants/theme';
 import { useGoals } from '@/lib/goals';
 import { formatNumber } from '@/lib/meals';
@@ -124,6 +125,8 @@ export default function AccountScreen() {
       <ThemePicker />
 
       <AppIconPicker />
+
+      <WidgetCard />
 
       <View style={styles.section}>
         <AppText variant="label" color="textSecondary" accessibilityRole="header">
