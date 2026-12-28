@@ -16,6 +16,7 @@ import (
 )
 
 // The importer turns a reel into a recipe in two steps:
+// (A recipe someone wrote skips the first step.)
 //  1. MediaExtractor (the media service): download the reel, transcribe it, pick stills.
 //  2. RecipeDrafter (Claude): read the transcript, caption and stills; write the recipe.
 // Jobs live in the recipes table (status "processing"), so they survive restarts.
@@ -57,14 +58,22 @@ type RecipeDraft struct {
 	IsRecipe    bool
 	Title       string
 	Servings    float64
-	Ingredients []ItemInput
+	Ingredients []DraftIngredient
 	Steps       []string
 	// Index into ReelMedia.Frames of the best picture of the dish; -1 if none fits.
 	CoverFrame int
 }
 
+// DraftIngredient's amount was either given, or guessed because it wasn't.
+type DraftIngredient struct {
+	RecipeIngredientInput
+	Guessed bool
+}
+
 type RecipeDrafter interface {
 	Draft(ctx context.Context, m *ReelMedia) (*RecipeDraft, error)
+	// DraftText reads a recipe someone typed or pasted.
+	DraftText(ctx context.Context, text string) (*RecipeDraft, error)
 }
 
 const (
@@ -152,6 +161,9 @@ func (s *Server) ProcessNextRecipe(ctx context.Context) (bool, error) {
 
 // runImportJob runs one job. A non-empty failure is final (no retry); an error is retried.
 func (s *Server) runImportJob(ctx context.Context, job dbgen.Recipe) (failure string, err error) {
+	if job.SourceText != nil {
+		return s.runWrittenJob(ctx, job)
+	}
 	src, ok, err := s.importSource(ctx, job)
 	if err != nil {
 		return "", err
@@ -227,7 +239,7 @@ func (s *Server) saveImport(ctx context.Context, recipeID uuid.UUID, media *Reel
 		if oldKeys, err = q.DeleteRecipeImages(ctx, recipeID); err != nil {
 			return err
 		}
-		if _, err := q.InsertRecipeIngredients(ctx, ingredientRows(recipeID, draft.Ingredients)); err != nil {
+		if _, err := q.InsertRecipeIngredients(ctx, draftRows(recipeID, draft.Ingredients)); err != nil {
 			return err
 		}
 		imgs := make([]dbgen.InsertRecipeImagesParams, len(keys))
@@ -251,6 +263,18 @@ func (s *Server) saveImport(ctx context.Context, recipeID uuid.UUID, media *Reel
 		})
 	})
 	return oldKeys, err
+}
+
+func draftRows(recipeID uuid.UUID, drafted []DraftIngredient) []dbgen.InsertRecipeIngredientsParams {
+	items := make([]RecipeIngredientInput, len(drafted))
+	for i, d := range drafted {
+		items[i] = d.RecipeIngredientInput
+	}
+	rows := ingredientRows(recipeID, items)
+	for i, d := range drafted {
+		rows[i].Guessed = d.Guessed && !d.ToTaste
+	}
+	return rows
 }
 
 // storeFrames uploads the stills in parallel. On any failure, the ones already stored are removed.

@@ -75,6 +75,8 @@ func (r iteratorForInsertRecipeIngredients) Values() ([]interface{}, error) {
 		r.rows[0].CarbsG,
 		r.rows[0].FatG,
 		r.rows[0].FiberG,
+		r.rows[0].ToTaste,
+		r.rows[0].Guessed,
 	}, nil
 }
 
@@ -83,5 +85,5 @@ func (r iteratorForInsertRecipeIngredients) Err() error {
 }
 
 func (q *Queries) InsertRecipeIngredients(ctx context.Context, arg []InsertRecipeIngredientsParams) (int64, error) {
-	return q.db.CopyFrom(ctx, []string{"recipe_ingredients"}, []string{"recipe_id", "position", "name", "amount", "unit", "kcal", "protein_g", "carbs_g", "fat_g", "fiber_g"}, &iteratorForInsertRecipeIngredients{rows: arg})
+	return q.db.CopyFrom(ctx, []string{"recipe_ingredients"}, []string{"recipe_id", "position", "name", "amount", "unit", "kcal", "protein_g", "carbs_g", "fat_g", "fiber_g", "to_taste", "guessed"}, &iteratorForInsertRecipeIngredients{rows: arg})
 }

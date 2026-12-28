@@ -17,17 +17,20 @@ import (
 
 // ---- Types ----
 
-// Recipe is a recipe imported from a reel. While it's being made (status "processing") only
-// the source is known; a failed import says why in Failure.
+// Recipe is a recipe made from a reel, or one the person wrote. While it's being made (status
+// "processing") only the source is known; a failed one says why in Failure.
 type Recipe struct {
 	ID       uuid.UUID     `json:"id"`
 	Status   string        `json:"status" enum:"processing,ready,failed"`
 	Failure  *string       `json:"failure" nullable:"true" enum:"fetch_failed,too_long,no_speech,not_recipe,error" doc:"Why the import failed; null unless status is failed"`
 	Title    string        `json:"title"`
 	Servings float64       `json:"servings" doc:"How many servings the ingredients make"`
-	Source   *RecipeSource `json:"source,omitempty" doc:"The reel it came from; absent for uploaded videos"`
+	Source   *RecipeSource `json:"source,omitempty" doc:"The reel it came from; absent for uploaded videos and written recipes"`
+	Written  bool          `json:"written" doc:"The person wrote it themselves, so it can be shared as a web page"`
+	Text     *string       `json:"text" nullable:"true" doc:"What the person wrote, before it was made into a recipe"`
+	ShareURL *string       `json:"shareUrl" nullable:"true" doc:"Its web page, open to anyone with the link; null while sharing is off"`
 	// The whole recipe; divide by servings for one serving.
-	Ingredients []Item    `json:"ingredients"`
+	Ingredients []RecipeIngredient `json:"ingredients"`
 	Totals      Totals    `json:"totals" doc:"Sum over all ingredients (the whole recipe)"`
 	Steps       []string  `json:"steps"`
 	Cover       *Photo    `json:"cover,omitempty" doc:"Absent until it has images"`
@@ -44,6 +47,7 @@ type RecipeSummary struct {
 	Title     string        `json:"title"`
 	Servings  float64       `json:"servings"`
 	Source    *RecipeSource `json:"source,omitempty"`
+	Written   bool          `json:"written"`
 	Totals    Totals        `json:"totals" doc:"Whole recipe"`
 	Cover     *Photo        `json:"cover,omitempty"`
 	CreatedAt time.Time     `json:"createdAt"`
@@ -54,11 +58,23 @@ type RecipeSource struct {
 	Author *string `json:"author" nullable:"true" doc:"The reel's creator, when known"`
 }
 
+// RecipeIngredient is an Item that can also be "to taste".
+type RecipeIngredient struct {
+	Item
+	ToTaste bool `json:"toTaste" doc:"Shown as “to taste”; amount is the usual one, so nutrition still counts it"`
+	Guessed bool `json:"guessed" doc:"The amount wasn't given, so it's an estimate nobody has checked yet"`
+}
+
+type RecipeIngredientInput struct {
+	ItemInput
+	ToTaste bool `json:"toTaste,omitempty"`
+}
+
 // RecipeInput replaces a recipe's editable parts after review.
 type RecipeInput struct {
 	Title        string      `json:"title" minLength:"1" maxLength:"200"`
 	Servings     float64     `json:"servings" exclusiveMinimum:"0" maximum:"100"`
-	Ingredients  []ItemInput `json:"ingredients" minItems:"1" maxItems:"50"`
+	Ingredients  []RecipeIngredientInput `json:"ingredients" minItems:"1" maxItems:"50"`
 	Steps        []string    `json:"steps" maxItems:"40" doc:"In order; each up to 1,000 characters"`
 	CoverImageID *uuid.UUID  `json:"coverImageId,omitempty" nullable:"true" doc:"One of the recipe's images; omit to keep the cover"`
 }
@@ -110,6 +126,8 @@ func (s *Server) registerRecipes(api huma.API) {
 		Tags:        tags, DefaultStatus: http.StatusAccepted, MaxBodyBytes: maxRecipeVideo + 64<<10,
 	}, s.uploadRecipe)
 
+	s.registerWrittenRecipes(api)
+
 	huma.Register(api, huma.Operation{
 		OperationID: "getRecipe", Method: http.MethodGet, Path: "/recipes/{id}",
 		Summary: "Get a recipe", Tags: tags,
@@ -153,6 +171,7 @@ func (s *Server) listRecipes(ctx context.Context, _ *struct{}) (*ListRecipesOutp
 		sum := RecipeSummary{
 			ID: r.ID, Status: r.Status, Failure: r.Failure, Title: r.Title, Servings: r.Servings,
 			Source:    recipeSource(r.SourceUrl, r.SourceAuthor),
+			Written:   r.Written,
 			CreatedAt: r.CreatedAt,
 			Totals: Totals{
 				Kcal: r.Kcal, ProteinG: r.ProteinG, CarbsG: r.CarbsG, FatG: r.FatG, FiberG: r.FiberG,
@@ -262,14 +281,21 @@ func (s *Server) recipeOutput(ctx context.Context, r dbgen.Recipe) (*RecipeOutpu
 		return nil, err
 	}
 	items := make([]Item, len(ingRows))
+	ingredients := make([]RecipeIngredient, len(ingRows))
 	for i, it := range ingRows {
 		items[i] = Item{it.ID, it.Name, it.Amount, it.Unit, it.Kcal, it.ProteinG, it.CarbsG, it.FatG, it.FiberG}
+		ingredients[i] = RecipeIngredient{Item: items[i], ToTaste: it.ToTaste, Guessed: it.Guessed}
 	}
 	out := &RecipeOutput{Body: Recipe{
 		ID: r.ID, Status: r.Status, Failure: r.Failure, Title: r.Title, Servings: r.Servings,
-		Source: recipeSource(r.SourceUrl, r.SourceAuthor), Ingredients: items, Totals: totalsOf(items),
+		Source: recipeSource(r.SourceUrl, r.SourceAuthor), Ingredients: ingredients, Totals: totalsOf(items),
 		Steps: r.Steps, Images: make([]Photo, 0, len(imgRows)), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}}
+	out.Body.Written, out.Body.Text = r.SourceText != nil, r.SourceText
+	if r.SharedAt.Valid && r.ShareCode != nil {
+		link := s.shareURL + sharePath(r.Title, *r.ShareCode)
+		out.Body.ShareURL = &link
+	}
 	if out.Body.Steps == nil {
 		out.Body.Steps = []string{}
 	}
@@ -303,12 +329,14 @@ func deref32(v *int32) int32 {
 	return *v
 }
 
-func ingredientRows(recipeID uuid.UUID, items []ItemInput) []dbgen.InsertRecipeIngredientsParams {
+// ingredientRows saves ingredients as checked by a person, so none of their amounts are guesses.
+func ingredientRows(recipeID uuid.UUID, items []RecipeIngredientInput) []dbgen.InsertRecipeIngredientsParams {
 	rows := make([]dbgen.InsertRecipeIngredientsParams, len(items))
 	for i, it := range items {
 		rows[i] = dbgen.InsertRecipeIngredientsParams{
 			RecipeID: recipeID, Position: int32(i), Name: strings.TrimSpace(it.Name), Amount: it.Amount, Unit: it.Unit,
 			Kcal: it.Kcal, ProteinG: it.ProteinG, CarbsG: it.CarbsG, FatG: it.FatG, FiberG: it.FiberG,
+			ToTaste: it.ToTaste,
 		}
 	}
 	return rows

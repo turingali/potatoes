@@ -87,6 +87,9 @@ type Recipe struct {
 	CreatedAt       time.Time          `json:"created_at"`
 	UpdatedAt       time.Time          `json:"updated_at"`
 	CoverImageID    pgtype.UUID        `json:"cover_image_id"`
+	SourceText      *string            `json:"source_text"`
+	ShareCode       *string            `json:"share_code"`
+	SharedAt        pgtype.Timestamptz `json:"shared_at"`
 }
 
 type RecipeImage struct {
@@ -96,6 +99,7 @@ type RecipeImage struct {
 	StorageKey string    `json:"storage_key"`
 	Width      int32     `json:"width"`
 	Height     int32     `json:"height"`
+	PreviewKey *string   `json:"preview_key"`
 }
 
 type RecipeImportStart struct {
@@ -115,6 +119,8 @@ type RecipeIngredient struct {
 	CarbsG   *float64  `json:"carbs_g"`
 	FatG     *float64  `json:"fat_g"`
 	FiberG   *float64  `json:"fiber_g"`
+	ToTaste  bool      `json:"to_taste"`
+	Guessed  bool      `json:"guessed"`
 }
 
 type SavedMeal struct {

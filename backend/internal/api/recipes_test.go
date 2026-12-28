@@ -44,6 +44,7 @@ type fakeDrafter struct {
 	draft *api.RecipeDraft
 	err   error
 	calls int
+	text  string
 }
 
 func (f *fakeDrafter) Draft(context.Context, *api.ReelMedia) (*api.RecipeDraft, error) {
@@ -51,18 +52,33 @@ func (f *fakeDrafter) Draft(context.Context, *api.ReelMedia) (*api.RecipeDraft, 
 	return f.draft, f.err
 }
 
+func (f *fakeDrafter) DraftText(_ context.Context, text string) (*api.RecipeDraft, error) {
+	f.calls++
+	f.text = text
+	return f.draft, f.err
+}
+
 func ptr[T any](v T) *T { return &v }
+
+// drafted is ingredients whose amounts the source gave.
+func drafted(items ...api.ItemInput) []api.DraftIngredient {
+	out := make([]api.DraftIngredient, len(items))
+	for i, it := range items {
+		out[i].ItemInput = it
+	}
+	return out
+}
 
 func oatsDraft() *api.RecipeDraft {
 	return &api.RecipeDraft{
 		IsRecipe: true, Title: "  Protein Oats ", Servings: 2, CoverFrame: 1,
-		Ingredients: []api.ItemInput{
-			{Name: "Rolled oats", Amount: 100, Unit: "g", Kcal: ptr[int32](380), ProteinG: ptr(13.0), CarbsG: ptr(67.0), FatG: ptr(7.0), FiberG: ptr(10.0)},
-			{Name: "Milk", Amount: 400, Unit: "ml", Kcal: ptr[int32](250), ProteinG: ptr(13.0), CarbsG: ptr(19.0), FatG: ptr(13.0), FiberG: ptr(0.0)},
+		Ingredients: drafted(
+			api.ItemInput{Name: "Rolled oats", Amount: 100, Unit: "g", Kcal: ptr[int32](380), ProteinG: ptr(13.0), CarbsG: ptr(67.0), FatG: ptr(7.0), FiberG: ptr(10.0)},
+			api.ItemInput{Name: "Milk", Amount: 400, Unit: "ml", Kcal: ptr[int32](250), ProteinG: ptr(13.0), CarbsG: ptr(19.0), FatG: ptr(13.0), FiberG: ptr(0.0)},
 			// Bad model output the server must clean up:
-			{Name: "  ", Amount: 1, Unit: "g"}, // no name → dropped
-			{Name: "Whey", Amount: 30, Unit: "handful", Kcal: ptr[int32](99999), ProteinG: ptr(5000.0)}, // unit + numbers clamped
-		},
+			api.ItemInput{Name: "  ", Amount: 1, Unit: "g"}, // no name → dropped
+			api.ItemInput{Name: "Whey", Amount: 30, Unit: "handful", Kcal: ptr[int32](99999), ProteinG: ptr(5000.0)}, // unit + numbers clamped
+		),
 		Steps: []string{"Soak the oats.", "  ", "Stir in the whey."},
 	}
 }

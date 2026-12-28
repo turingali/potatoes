@@ -26,6 +26,7 @@ func optionsFromEnv(addr string) (api.Options, error) {
 	opts := api.Options{
 		DevAuth:   os.Getenv("DEV_AUTH") == "1",
 		PublicURL: publicURL(addr),
+		ShareURL:  os.Getenv("SHARE_URL"),
 		// The admin site (/admin): who can sign in, and the bcrypt hash of the password.
 		AdminEmails:       strings.Split(os.Getenv("ADMIN_EMAILS"), ","),
 		AdminPasswordHash: os.Getenv("ADMIN_PASSWORD_HASH"),
