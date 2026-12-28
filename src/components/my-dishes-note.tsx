@@ -49,9 +49,14 @@ export function MyDishesNote({ live, onOpen }: { live: boolean; onOpen: () => vo
                 source={photoSource(photo)}
                 style={[styles.photo, { transform: [{ translateX: x }, { rotate }] }]}
                 contentFit="cover"
+                transition={150}
               />
             );
           })
+        ) : feed.isPending ? (
+          FANS[2].map(({ rotate, x }) => (
+            <View key={x} style={[styles.photo, { transform: [{ translateX: x }, { rotate }] }]} />
+          ))
         ) : (
           <Sketch name="pot" size={88} />
         )}

@@ -1,4 +1,5 @@
-import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import { infiniteQueryOptions, useInfiniteQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
 import { deleteMeal, getGetMealQueryKey, likePost, listCookPosts, listTavern, shareMeal } from '@/api/generated/endpoints';
 import type { LikeState, TavernPage, TavernPost, Totals } from '@/api/generated/model';
@@ -44,9 +45,9 @@ export type TavernSource = { username: string } | { who: 'mine' | 'others' };
 /** How often an open board looks for new dishes and likes. */
 const LIVE_MS = 20_000;
 
-/** Dishes on the board, newest first. A live one keeps itself up to date, less often the more pages are loaded. */
-export function useTavernFeed(source: TavernSource, { live = false } = {}) {
-  return useInfiniteQuery({
+/** Dishes on the board, newest first. */
+function tavernFeed(source: TavernSource) {
+  return infiniteQueryOptions({
     queryKey: 'username' in source ? [...COOKS_KEY, source.username, 'posts'] : [...TAVERN_KEY, source.who],
     queryFn: ({ pageParam }): Promise<TavernPage> => {
       const params = { limit: PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) };
@@ -56,8 +57,24 @@ export function useTavernFeed(source: TavernSource, { live = false } = {}) {
     },
     initialPageParam: '',
     getNextPageParam: (last) => last.nextCursor,
+  });
+}
+
+/** A live feed keeps itself up to date, less often the more pages are loaded. */
+export function useTavernFeed(source: TavernSource, { live = false } = {}) {
+  return useInfiniteQuery({
+    ...tavernFeed(source),
     refetchInterval: (query) => (live ? LIVE_MS * Math.max(1, query.state.data?.pages.length ?? 0) : false),
   });
+}
+
+/** Loads the board while you're still on another tab, so it's there when you open it. */
+export function usePreloadTavern() {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    void queryClient.prefetchInfiniteQuery(tavernFeed({ who: 'others' }));
+    void queryClient.prefetchInfiniteQuery(tavernFeed({ who: 'mine' }));
+  }, [queryClient]);
 }
 
 /** Sets a post's like state wherever it's cached: the board and its cook's profile. */
