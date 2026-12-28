@@ -9,7 +9,10 @@ import { themedStyles } from '@/lib/theme';
 export const CALENDAR_WIDTH = 360;
 export const CALENDAR_HEIGHT = 406;
 
-const PHOTO = 48;
+const PHOTO_WIDTH = 49;
+/** Taller than wide, to fill the page. A month that spans six weeks has less room. */
+const PHOTO_HEIGHT = 57;
+const PHOTO_HEIGHT_SIX_WEEKS = 49;
 
 type Props = {
   today: Date;
@@ -23,6 +26,8 @@ type Props = {
 /** The month as one drawing: a photo on days that have one, the number on the rest. */
 export function CalendarPicture({ today, photos, onReady, ref }: Props) {
   const styles = useStyles();
+  const weeks = monthWeeks(today);
+  const height = weeks.length > 5 ? PHOTO_HEIGHT_SIX_WEEKS : PHOTO_HEIGHT;
   const loaded = useRef(0);
   const photoLoaded = () => {
     loaded.current += 1;
@@ -41,7 +46,7 @@ export function CalendarPicture({ today, photos, onReady, ref }: Props) {
         ))}
       </View>
       <View style={styles.weeks}>
-        {monthWeeks(today).map((week, i) => (
+        {weeks.map((week, i) => (
           <View key={i} style={styles.week}>
             {week.map((day, j) => {
               const photo = day ? photos.get(day) : undefined;
@@ -49,9 +54,9 @@ export function CalendarPicture({ today, photos, onReady, ref }: Props) {
                 <View key={j} style={styles.square}>
                   {photo ? (
                     // The plain Image: expo-image's pictures can't be copied into another picture on Android.
-                    <Image source={{ uri: photo }} style={styles.photo} fadeDuration={0} onLoadEnd={photoLoaded} />
+                    <Image source={{ uri: photo }} style={[styles.photo, { height }]} fadeDuration={0} onLoadEnd={photoLoaded} />
                   ) : day ? (
-                    <Text allowFontScaling={false} style={[styles.day, day > today.getDate() && styles.later]}>
+                    <Text allowFontScaling={false} style={[styles.day, { height, lineHeight: height }, day > today.getDate() && styles.later]}>
                       {day}
                     </Text>
                   ) : null}
@@ -69,7 +74,7 @@ const useStyles = themedStyles((colors) => ({
   page: {
     width: CALENDAR_WIDTH,
     height: CALENDAR_HEIGHT,
-    paddingHorizontal: 8,
+    paddingHorizontal: 5,
     paddingTop: 20,
     paddingBottom: 14,
     backgroundColor: colors.surface,
@@ -101,10 +106,8 @@ const useStyles = themedStyles((colors) => ({
     justifyContent: 'center',
   },
   day: {
-    height: PHOTO,
     fontFamily: fonts.hand,
     fontSize: 26,
-    lineHeight: PHOTO,
     color: colors.text,
   },
   later: {
@@ -112,9 +115,8 @@ const useStyles = themedStyles((colors) => ({
     opacity: 0.55,
   },
   photo: {
-    width: PHOTO,
-    height: PHOTO,
-    borderRadius: 14,
+    width: PHOTO_WIDTH,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
