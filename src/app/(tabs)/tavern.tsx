@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { BackHandler } from 'react-native';
 
@@ -16,6 +16,7 @@ type TavernTab = 'everyone' | 'you';
  */
 export default function TavernScreen() {
   const router = useRouter();
+  const navigation = useNavigation<{ setParams: (params: { tab?: string }) => void }>();
   const tabBarSpace = useTabBarSpace();
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const mine = tab === 'you';
@@ -23,9 +24,10 @@ export default function TavernScreen() {
   const show = useCallback(
     (key: TavernTab) => {
       showTabBar();
-      router.setParams({ tab: key === 'you' ? 'you' : undefined });
+      // Not router's: that changes whichever screen is open by the time the slide ends.
+      navigation.setParams({ tab: key === 'you' ? 'you' : undefined });
     },
-    [router],
+    [navigation],
   );
 
   // Android's back button returns to everyone's dishes first.
