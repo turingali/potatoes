@@ -38,6 +38,11 @@ const day = {
   /** Text on photos and cook badges, which look the same in both themes. */
   onPhoto: '#FFFFFF',
 
+  /** Deep blue behind the History calendar, and the words on it. */
+  backdrop: '#1F3388',
+  onBackdrop: '#FFFFFF',
+  onBackdropQuiet: '#B9C4F0',
+
   /** A heart you've tapped, and its count. */
   like: '#D81B52',
 
@@ -81,6 +86,10 @@ const dark: Colors = {
   accentFillPressed: '#3850C6',
   onAccent: '#FFFFFF',
   onPhoto: '#FFFFFF',
+
+  backdrop: '#28315C',
+  onBackdrop: '#FFFFFF',
+  onBackdropQuiet: '#B4BEE6',
 
   like: '#FF6B94',
 

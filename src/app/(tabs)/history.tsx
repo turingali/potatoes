@@ -1,123 +1,152 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { addDays, format, isToday, isYesterday, startOfDay, startOfToday, subDays } from 'date-fns';
-import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { format, isToday, isYesterday, startOfMonth } from 'date-fns';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
 
 import { describeError } from '@/api/client';
 import { useListMeals, useListSupplementIntakes } from '@/api/generated/endpoints';
 import type { Meal, SupplementIntake } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
+import { GentleError } from '@/components/gentle-error';
 import { Icon } from '@/components/icon';
+import { LiftSheet } from '@/components/lift-sheet';
+import { ListGroup, ListRow } from '@/components/list-group';
+import { MealSection } from '@/components/meal-section';
 import { PhotoCalendar } from '@/components/photo-calendar';
+import { SegmentedControl, type Segment } from '@/components/segmented-control';
 import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
-import { useTabBarSpace } from '@/components/tab-bar';
-import { ListGroup } from '@/components/list-group';
 import { iconSize, radius, spacing } from '@/constants/theme';
-import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
-import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
+import { monthRange } from '@/lib/calendar';
+import { groupByDay, type HistoryDay } from '@/lib/history';
+import { formatNumber, formatTime, toDayParam } from '@/lib/meals';
 import { dayTotals } from '@/lib/nutrition';
-import { MEALS_LIST_KEY } from '@/lib/query-client';
-import { themedStyles, useColors } from '@/lib/theme';
+import { MEALS_LIST_KEY, SUPPLEMENT_INTAKES_KEY } from '@/lib/query-client';
+import { formatDose } from '@/lib/supplements';
+import { themedStyles } from '@/lib/theme';
 
-const HISTORY_DAYS = 14;
+type HistoryTab = 'days' | 'meals' | 'supplements';
 
+const TABS: Segment<HistoryTab>[] = [
+  { key: 'days', label: 'Days' },
+  { key: 'meals', label: 'Meals' },
+  { key: 'supplements', label: 'Supplements' },
+];
+
+const EMPTY: Record<HistoryTab, string> = {
+  days: 'Nothing logged',
+  meals: 'No meals',
+  supplements: 'No supplements',
+};
+
+const dayTitle = (day: Date) => (isToday(day) ? 'Today' : isYesterday(day) ? 'Yesterday' : format(day, 'EEE, d MMM'));
+
+/** A month of food photos, with a sheet under it that lists the same month. */
 export default function HistoryScreen() {
-  const colors = useColors();
-  const styles = useStyles();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const insets = useSafeAreaInsets();
-  const tabBarSpace = useTabBarSpace();
-  const hideTabBar = useHideTabBarOnScroll();
+  const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const [tab, setTab] = useState<HistoryTab>('days');
 
-  const range = useMemo(() => {
-    const today = startOfToday();
-    return {
-      from: subDays(today, HISTORY_DAYS - 1).toISOString(),
-      to: addDays(today, 1).toISOString(),
-    };
-  }, []);
-
-  const query = useListMeals(range);
+  const range = monthRange(month);
+  const mealsQuery = useListMeals(range);
   const intakesQuery = useListSupplementIntakes(range);
   const days = useMemo(
-    () => groupByDay(query.data?.meals ?? [], intakesQuery.data?.intakes ?? []),
-    [query.data, intakesQuery.data],
+    () => groupByDay(mealsQuery.data?.meals ?? [], intakesQuery.data?.intakes ?? []),
+    [mealsQuery.data, intakesQuery.data],
   );
 
-  const openDay = (day: Date) =>
-    router.navigate({ pathname: '/', params: { date: toDayParam(day) } });
+  // Meals logged on another phone show up when you come back here.
+  useFocusEffect(
+    useCallback(() => {
+      for (const queryKey of [MEALS_LIST_KEY, SUPPLEMENT_INTAKES_KEY]) {
+        void queryClient.refetchQueries({ queryKey, type: 'active', stale: true });
+      }
+    }, [queryClient]),
+  );
+
+  const openDay = (day: Date) => router.navigate({ pathname: '/', params: { date: toDayParam(day) } });
+
+  const needed = tab === 'days' ? [mealsQuery, intakesQuery] : [tab === 'meals' ? mealsQuery : intakesQuery];
+  const failed = needed.find((q) => q.isError);
+  const pending = needed.some((q) => q.isPending);
+  const shown = failed || pending ? [] : days.filter((d) => tab === 'days' || d[tab === 'meals' ? 'meals' : 'intakes'].length > 0);
 
   return (
-    <ScrollView
-      {...hideTabBar}
-      style={styles.screen}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + spacing.lg, paddingBottom: tabBarSpace },
-      ]}
-      refreshControl={
-        <RefreshControl
-          refreshing={query.isRefetching || intakesQuery.isRefetching}
-          onRefresh={() => {
-            void queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });
-            void intakesQuery.refetch();
-          }}
-          tintColor={colors.textSecondary}
-        />
-      }>
-      <AppText variant="title" accessibilityRole="header">
-        History
-      </AppText>
-
-      <PhotoCalendar onOpenDay={openDay} />
-
-      <View style={styles.section}>
-        <AppText variant="heading" accessibilityRole="header">
-          Last {HISTORY_DAYS} days
-        </AppText>
-
-        {query.isPending ? (
-          <Skeleton height={320} rounded={radius.lg} />
-        ) : query.isError ? (
-          <StateMessage
-            title="Couldn't load your history"
-            description={describeError(query.error)}
-            action={{ label: 'Try again', icon: 'refresh', onPress: () => query.refetch() }}
-          />
-        ) : days.length === 0 ? (
-          <StateMessage
-            title="Nothing logged in the last two weeks"
-            description="Meals you log show up here, grouped by day."
-            action={{
-              label: 'Log a meal',
-              icon: 'add',
-              onPress: () =>
-                router.push({
-                  pathname: '/log-meal',
-                  params: { date: toDayParam(new Date()), mealType: mealTypeForTime(new Date()) },
-                }),
-            }}
-          />
-        ) : (
+    <LiftSheet<HistoryDay[]>
+      title="History"
+      path="/history"
+      handle={{ lift: 'Show the whole list', lower: 'Show the calendar' }}
+      behind={<PhotoCalendar month={month} onMonth={setMonth} onOpenDay={openDay} />}
+      header={<SegmentedControl segments={TABS} selected={tab} onSelect={setTab} />}
+      listKey={`${tab} ${month.getTime()}`}
+      // Days are rows of one card; the other tabs give each day its own.
+      data={shown.length === 0 ? [] : tab === 'days' ? [shown] : shown.map((d) => [d])}
+      keyExtractor={(group) => String(group[0].day.getTime())}
+      renderItem={({ item: group }) =>
+        tab === 'days' ? (
           <ListGroup>
-            {days.map(({ day, meals, intakes }) => (
-              <DayRow
-                key={day.toISOString()}
-                day={day}
-                meals={meals}
-                intakes={intakes}
-                onPress={() => openDay(day)}
-              />
+            {group.map((d) => (
+              <DayRow key={d.day.getTime()} {...d} onPress={() => openDay(d.day)} />
             ))}
           </ListGroup>
-        )}
-      </View>
-    </ScrollView>
+        ) : tab === 'meals' ? (
+          <MealSection
+            title={dayTitle(group[0].day)}
+            meals={group[0].meals}
+            onPressMeal={(meal) => router.push({ pathname: '/log-meal', params: { id: meal.id } })}
+          />
+        ) : (
+          <IntakeSection {...group[0]} onPress={() => openDay(group[0].day)} />
+        )
+      }
+      empty={
+        failed ? (
+          <StateMessage
+            title="Couldn’t load your history"
+            description={describeError(failed.error)}
+            action={{ label: 'Try again', icon: 'refresh', onPress: () => needed.forEach((q) => void q.refetch()) }}
+          />
+        ) : pending ? (
+          <Skeleton height={320} rounded={radius.lg} />
+        ) : (
+          <GentleError
+            plain
+            sketch="potato"
+            title={`${EMPTY[tab]} in ${format(month, 'MMMM')}`}
+            body="What you log this month shows up here, day by day."
+          />
+        )
+      }
+    />
+  );
+}
+
+/** The supplements taken on one day. */
+function IntakeSection({ day, intakes, onPress }: HistoryDay & { onPress: () => void }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.section}>
+      <AppText variant="heading" accessibilityRole="header">
+        {dayTitle(day)}
+      </AppText>
+      <ListGroup>
+        {intakes.map((i) => {
+          const detail = `${formatDose(i.doseAmount, i.doseUnit)} · ${formatTime(i.takenAt)}`;
+          return (
+            <ListRow
+              key={i.id}
+              title={i.displayName}
+              subtitle={detail}
+              onPress={onPress}
+              accessibilityLabel={`${i.displayName}, ${detail}`}
+              accessibilityHint="Opens this day"
+            />
+          );
+        })}
+      </ListGroup>
+    </View>
   );
 }
 
@@ -134,7 +163,7 @@ function DayRow({
 }) {
   const styles = useStyles();
   const { kcal, hasKcal } = dayTotals(meals, intakes);
-  const title = isToday(day) ? 'Today' : isYesterday(day) ? 'Yesterday' : format(day, 'EEE, d MMM');
+  const title = dayTitle(day);
   const counts = [
     meals.length ? `${meals.length} ${meals.length === 1 ? 'meal' : 'meals'}` : null,
     intakes.length ? `${intakes.length} ${intakes.length === 1 ? 'supplement' : 'supplements'}` : null,
@@ -171,34 +200,7 @@ function DayRow({
   );
 }
 
-/** Newest day first; only days with meals or supplements. */
-function groupByDay(meals: Meal[], intakes: SupplementIntake[]) {
-  const byDay = new Map<number, { meals: Meal[]; intakes: SupplementIntake[] }>();
-  const bucket = (iso: string) => {
-    const key = startOfDay(new Date(iso)).getTime();
-    let b = byDay.get(key);
-    if (!b) {
-      b = { meals: [], intakes: [] };
-      byDay.set(key, b);
-    }
-    return b;
-  };
-  for (const m of meals) bucket(m.eatenAt).meals.push(m);
-  for (const i of intakes) bucket(i.takenAt).intakes.push(i);
-  return [...byDay.entries()]
-    .sort(([a], [b]) => b - a)
-    .map(([key, b]) => ({ day: new Date(key), ...b }));
-}
-
 const useStyles = themedStyles((colors) => ({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    paddingHorizontal: spacing.lg,
-    gap: spacing.xl,
-  },
   section: {
     gap: spacing.sm,
   },

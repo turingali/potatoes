@@ -1,9 +1,8 @@
-import { addMonths, format, isSameMonth, setDate, startOfMonth, startOfToday, subMonths } from 'date-fns';
+import { addMonths, format, isSameMonth, setDate, startOfToday, subMonths } from 'date-fns';
 import { Image } from 'expo-image';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { describeError } from '@/api/client';
 import { useListMeals } from '@/api/generated/endpoints';
 import type { Photo } from '@/api/generated/model';
 import { border, faded, iconSize, radius, spacing } from '@/constants/theme';
@@ -11,7 +10,6 @@ import { monthRange, monthWeeks, photoByDay } from '@/lib/calendar';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
-import { Button } from './button';
 import { DayPhotos } from './day-photos';
 import { HandText } from './hand-drawn';
 import { Icon } from './icon';
@@ -19,11 +17,12 @@ import { photoSource } from './meal-photo';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-/** A month of food photos. A day with photos opens them; any other day opens in Today. */
-export function PhotoCalendar({ onOpenDay }: { onOpenDay: (day: Date) => void }) {
+type Props = { month: Date; onMonth: (month: Date) => void; onOpenDay: (day: Date) => void };
+
+/** A month of food photos, on the blue backdrop. A day with photos opens them; any other day opens in Today. */
+export function PhotoCalendar({ month, onMonth, onOpenDay }: Props) {
   const styles = useStyles();
   const today = startOfToday();
-  const [month, setMonth] = useState(() => startOfMonth(today));
   const [open, setOpen] = useState<Date | null>(null);
   const query = useListMeals(monthRange(month));
   const photos = useMemo(() => photoByDay(query.data?.meals ?? [], month), [query.data, month]);
@@ -32,21 +31,21 @@ export function PhotoCalendar({ onOpenDay }: { onOpenDay: (day: Date) => void })
   return (
     <View style={styles.calendar}>
       <View style={styles.header}>
-        <MonthButton label="Previous month" icon="chevronLeft" onPress={() => setMonth(subMonths(month, 1))} />
-        <HandText size={30} accessibilityRole="header" accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3}>
+        <MonthButton label="Previous month" icon="chevronLeft" onPress={() => onMonth(subMonths(month, 1))} />
+        <HandText size={30} color="onBackdrop" accessibilityRole="header" accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3}>
           {format(month, 'MMMM yyyy')}
         </HandText>
         <MonthButton
           label="Next month"
           icon="chevronRight"
           disabled={isCurrent}
-          onPress={() => setMonth(addMonths(month, 1))}
+          onPress={() => onMonth(addMonths(month, 1))}
         />
       </View>
 
       <View style={styles.week} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {WEEKDAYS.map((letter, i) => (
-          <AppText key={i} variant="caption" color="textTertiary" style={styles.weekday}>
+          <AppText key={i} variant="caption" color="onBackdropQuiet" style={styles.weekday}>
             {letter}
           </AppText>
         ))}
@@ -71,15 +70,8 @@ export function PhotoCalendar({ onOpenDay }: { onOpenDay: (day: Date) => void })
         </View>
       ))}
 
-      {query.isError ? (
-        <View style={styles.note}>
-          <AppText variant="caption" color="danger" style={styles.noteText}>
-            {describeError(query.error)}
-          </AppText>
-          <Button label="Try again" variant="secondary" compact icon="refresh" onPress={() => query.refetch()} />
-        </View>
-      ) : query.isSuccess && photos.size === 0 ? (
-        <AppText variant="caption" color="textSecondary" style={styles.noteText}>
+      {query.isSuccess && query.data.meals.length > 0 && photos.size === 0 ? (
+        <AppText variant="caption" color="onBackdropQuiet" style={styles.note}>
           No food photos this month. Add one when you log a meal and it shows up here.
         </AppText>
       ) : null}
@@ -115,7 +107,7 @@ function Day({ day, photo, isToday, isLater, onPress }: DayProps) {
       {photo ? (
         <Image source={photoSource(photo)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
       ) : (
-        <AppText variant="body" color={isToday ? 'accent' : 'text'} maxFontSizeMultiplier={1.2}>
+        <AppText variant="body" color="onBackdrop" maxFontSizeMultiplier={1.2}>
           {day.getDate()}
         </AppText>
       )}
@@ -136,13 +128,16 @@ function MonthButton({ label, icon, onPress, disabled }: MonthButtonProps) {
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [styles.monthButton, disabled && styles.later, pressed && styles.pressed]}>
-      <Icon name={icon} size={iconSize.md} color="accent" />
+      <Icon name={icon} size={iconSize.md} color="onBackdrop" />
     </Pressable>
   );
 }
 
 const useStyles = themedStyles((colors) => ({
   calendar: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
     gap: spacing.xs,
   },
   header: {
@@ -181,14 +176,10 @@ const useStyles = themedStyles((colors) => ({
   today: {
     ...StyleSheet.absoluteFill,
     borderWidth: border.picked,
-    borderColor: colors.accent,
+    borderColor: colors.onBackdrop,
     borderRadius: radius.md,
   },
   note: {
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  noteText: {
     marginTop: spacing.sm,
     textAlign: 'center',
   },
