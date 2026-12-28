@@ -134,7 +134,7 @@ function DayRow({
 }) {
   const styles = useStyles();
   const { kcal, hasKcal } = dayTotals(meals, intakes);
-  const title = isToday(day) ? 'Today' : isYesterday(day) ? 'Yesterday' : format(day, 'EEEE, d MMM');
+  const title = isToday(day) ? 'Today' : isYesterday(day) ? 'Yesterday' : format(day, 'EEE, d MMM');
   const counts = [
     meals.length ? `${meals.length} ${meals.length === 1 ? 'meal' : 'meals'}` : null,
     intakes.length ? `${intakes.length} ${intakes.length === 1 ? 'supplement' : 'supplements'}` : null,
@@ -156,7 +156,7 @@ function DayRow({
             {title}
           </AppText>
           {kcalText ? (
-            <AppText variant="label" tabular>
+            <AppText variant="label" tabular style={styles.dayKcal}>
               {kcalText}
             </AppText>
           ) : null}
@@ -215,6 +215,9 @@ const useStyles = themedStyles((colors) => ({
   dayText: {
     flex: 1,
     gap: spacing.xs,
+  },
+  dayKcal: {
+    flexShrink: 0,
   },
   dayTitle: {
     flexShrink: 1,
