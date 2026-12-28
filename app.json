@@ -2,7 +2,7 @@
   "expo": {
     "name": "potatoes",
     "slug": "potatoes",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "potatoes",
@@ -40,6 +40,7 @@
       "expo-status-bar",
       ["expo-navigation-bar", { "enforceContrast": false }],
       "expo-secure-store",
+      "./scripts/with-widget-preview",
       [
         "expo-widgets",
         {

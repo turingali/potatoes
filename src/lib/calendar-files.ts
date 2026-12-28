@@ -58,11 +58,20 @@ export function saveCalendarPicture(uri: string, folder: string): string {
   return file.uri;
 }
 
-/** Removes drawn months, keeping the newest `keep` in case the widget is still reading one. */
-export function deleteCalendarPictures(folder: string, keep: number) {
-  const pictures = folderFrom(folder)
+/** Drawn months, newest first. */
+function calendarPictures(folder: string) {
+  return folderFrom(folder)
     .list()
     .filter((f): f is File => f instanceof File && f.name.startsWith(PICTURE_PREFIX))
     .sort((a, b) => b.name.localeCompare(a.name));
-  for (const old of pictures.slice(keep)) old.delete();
+}
+
+/** What the widget shows now, if it has been drawn. */
+export function latestCalendarPicture(folder: string): string | null {
+  return calendarPictures(folder)[0]?.uri ?? null;
+}
+
+/** Removes drawn months, keeping the newest `keep` in case the widget is still reading one. */
+export function deleteCalendarPictures(folder: string, keep: number) {
+  for (const old of calendarPictures(folder).slice(keep)) old.delete();
 }
