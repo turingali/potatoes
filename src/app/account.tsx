@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { describeError } from '@/api/client';
 import {
@@ -21,7 +21,8 @@ import { SheetFrame } from '@/components/sheet-frame';
 import { Skeleton } from '@/components/skeleton';
 import { ThemePicker } from '@/components/theme-picker';
 import { WidgetCard } from '@/components/widget-card';
-import { radius, spacing } from '@/constants/theme';
+import { ListGroup } from '@/components/list-group';
+import { card, size, spacing } from '@/constants/theme';
 import { useGoals } from '@/lib/goals';
 import { formatNumber } from '@/lib/meals';
 import { PROVIDER_LABELS, type BrowserProvider } from '@/lib/oauth';
@@ -153,12 +154,12 @@ export default function AccountScreen() {
         <AppText variant="label" color="textSecondary" accessibilityRole="header">
           Sign-in methods
         </AppText>
-        <View style={styles.list}>
-          {PROVIDERS.map((p, i) => {
+        <ListGroup>
+          {PROVIDERS.map((p) => {
             const isConnected = connected.has(p);
             const canConnect = p !== 'google' && available?.[p] !== false;
             return (
-              <View key={p} style={[styles.row, i > 0 && styles.rowDivider]}>
+              <View key={p} style={styles.row}>
                 <View style={styles.who}>
                   <AppText variant="body">{PROVIDER_LABELS[p]}</AppText>
                   <AppText variant="caption" color="textSecondary">
@@ -195,7 +196,7 @@ export default function AccountScreen() {
               </View>
             );
           })}
-        </View>
+        </ListGroup>
         {identities.isError ? (
           <AppText variant="caption" color="danger">
             {describeError(identities.error)}
@@ -222,14 +223,11 @@ export default function AccountScreen() {
 
 const useStyles = themedStyles((colors) => ({
   card: {
+    ...card(colors),
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
     padding: spacing.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
   who: {
     flex: 1,
@@ -239,10 +237,7 @@ const useStyles = themedStyles((colors) => ({
     gap: spacing.sm,
   },
   list: {
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    ...card(colors),
   },
   row: {
     flexDirection: 'row',
@@ -250,10 +245,6 @@ const useStyles = themedStyles((colors) => ({
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    minHeight: 60,
-  },
-  rowDivider: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    minHeight: size.row,
   },
 }));

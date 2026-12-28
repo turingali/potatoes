@@ -40,3 +40,12 @@ Docs: https://docs.expo.dev/eas/index.md
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
 - Every update sent to phones raises `APP_VERSION` in `src/components/app-version.tsx` (0.1.0 → 0.1.1; 1.0.0 is the launch). Leave `version` in `app.json` alone unless the app needs a new install: installed apps only accept updates for their own version.
+
+## Design system
+
+Everything visual comes from `src/constants/theme.ts`; its comments say what each value means. `src/constants/design.test.ts` fails when a screen writes its own.
+
+- Lines have meanings: `border.hold` around things that only hold things, `border.touch` around things you tap or type in, `border.picked` for the chosen one, dashed for an empty place waiting for something.
+- Cards spread `card(colors)`, Tavern notes `note(colors)`. A list of similar things is one `ListGroup`, with dividers starting where the text starts.
+- Spacing: 16 at the page edge and inside cards, 8 from a heading to what it names, 12 between cards of one kind, 24 between sections.
+- Reuse `Button`, `RoundButton`, `AddButton`, `Chip`, `Dropdown` and `TextField` instead of styling a new `Pressable`. Controls side by side share a height from `size`.

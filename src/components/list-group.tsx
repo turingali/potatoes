@@ -1,7 +1,7 @@
 import { Children, Fragment, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { radius, spacing } from '@/constants/theme';
+import { border, card, size, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -104,14 +104,11 @@ export function AddRow({ label, onPress }: { label: string; onPress: () => void 
 
 const useStyles = themedStyles((colors) => ({
   group: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    ...card(colors),
     overflow: 'hidden',
   },
   divider: {
-    height: StyleSheet.hairlineWidth,
+    height: border.hold,
     backgroundColor: colors.border,
   },
   row: {
@@ -123,7 +120,7 @@ const useStyles = themedStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 60,
+    minHeight: size.row,
     paddingVertical: spacing.md,
     paddingLeft: spacing.lg,
     paddingRight: spacing.md,
@@ -144,7 +141,7 @@ const useStyles = themedStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: 52,
+    minHeight: size.line,
     paddingHorizontal: spacing.lg,
   },
 }));

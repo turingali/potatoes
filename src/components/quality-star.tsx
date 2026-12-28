@@ -28,7 +28,7 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     gap: spacing.xs,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
+    paddingVertical: spacing.xs,
     borderRadius: radius.sm,
     backgroundColor: colors.surfaceMuted,
   },

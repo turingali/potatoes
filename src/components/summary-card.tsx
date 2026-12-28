@@ -1,7 +1,7 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { Meal, SupplementIntake } from '@/api/generated/model';
-import { radius, spacing } from '@/constants/theme';
+import { card, spacing } from '@/constants/theme';
 import { useGoals } from '@/lib/goals';
 import { formatNumber } from '@/lib/meals';
 import { dayTotals } from '@/lib/nutrition';
@@ -73,10 +73,7 @@ function Macro({ label, grams, goal, color }: { label: string; grams: number; go
 
 const useStyles = themedStyles((colors) => ({
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    ...card(colors),
     padding: spacing.md,
     gap: spacing.sm,
   },

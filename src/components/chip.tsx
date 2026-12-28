@@ -1,6 +1,6 @@
 import { Pressable } from 'react-native';
 
-import { radius, spacing } from '@/constants/theme';
+import { border, radius, size, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -35,10 +35,10 @@ export function Chip({ label, selected, onPress, accessibilityLabel }: Props) {
 
 const useStyles = themedStyles((colors) => ({
   chip: {
-    minHeight: 40,
+    minHeight: size.compact,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: border.touch,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     justifyContent: 'center',

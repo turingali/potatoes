@@ -35,7 +35,7 @@ type Props = {
   paddingBottom?: number;
 };
 
-const COLUMN_GAP = 14;
+const COLUMN_GAP = spacing.md;
 /** New dishes only arrive while the top of the board is in view, so they never push what you're reading. */
 const NEAR_TOP = 80;
 

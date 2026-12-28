@@ -87,12 +87,12 @@ export default function DailyGoalsScreen() {
       <AppText variant="body" color="textSecondary">
         What you want to eat in a day. Today, your buffs and the weekly boss all use these.
       </AppText>
-      <TextField label="Calories" suffix="kcal" {...field('kcal')} />
       <View style={styles.grid}>
+        <TextField label="Calories" suffix="kcal" {...field('kcal')} />
         {[MACROS.slice(0, 2), MACROS.slice(2)].map((pair) => (
           <View key={pair[0].field} style={styles.row}>
             {pair.map(({ field: key, label, color }) => (
-              <TextField key={key} label={label} suffix="g" dotColor={colors[color]} {...field(key)} />
+              <TextField key={key} grow label={label} suffix="g" dotColor={colors[color]} {...field(key)} />
             ))}
           </View>
         ))}

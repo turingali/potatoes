@@ -1,7 +1,7 @@
 import { use, useId, type Ref } from 'react';
 import { TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
-import { radius, spacing, typography } from '@/constants/theme';
+import { border, radius, size, spacing, typography } from '@/constants/theme';
 import { ThemeContext, themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -15,16 +15,18 @@ type Props = Omit<TextInputProps, 'style'> & {
   compact?: boolean;
   /** Colour dot before the label — ties a field to its macro colour. */
   dotColor?: string;
+  /** Takes an equal share of a row. */
+  grow?: boolean;
   ref?: Ref<TextInputInstance>;
 };
 
-export function TextField({ label, suffix, error, compact, dotColor, ref, ...inputProps }: Props) {
+export function TextField({ label, suffix, error, compact, dotColor, grow, ref, ...inputProps }: Props) {
   const colors = useColors();
   const styles = useStyles();
   const id = useId();
 
   return (
-    <View style={styles.wrapper}>
+    <View style={[styles.wrapper, grow && styles.grow]}>
       <View style={styles.labelRow}>
         {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
         <AppText variant={compact ? 'caption' : 'label'} color="textSecondary" nativeID={id} numberOfLines={1}>
@@ -59,26 +61,28 @@ export function TextField({ label, suffix, error, compact, dotColor, ref, ...inp
 const useStyles = themedStyles((colors) => ({
   wrapper: {
     gap: spacing.xs,
+  },
+  grow: {
     flex: 1,
   },
   labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing.xs,
   },
   dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   field: {
-    minHeight: 48,
+    minHeight: size.control,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: border.touch,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
@@ -9,7 +9,7 @@ import { Button } from '@/components/button';
 import { HandText, Sketch } from '@/components/hand-drawn';
 import { ProviderButton } from '@/components/provider-button';
 import { TextField } from '@/components/text-field';
-import { radius, spacing } from '@/constants/theme';
+import { border, radius, spacing } from '@/constants/theme';
 import { PROVIDER_LABELS, type BrowserProvider } from '@/lib/oauth';
 import { GOOGLE_SIGN_IN_AVAILABLE, useSession } from '@/lib/session';
 import { themedStyles } from '@/lib/theme';
@@ -142,7 +142,7 @@ const useStyles = themedStyles((colors) => ({
     gap: spacing.sm,
     padding: spacing.lg,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: border.touch,
     borderColor: colors.border,
     borderStyle: 'dashed',
   },

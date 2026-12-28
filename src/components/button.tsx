@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { radius, spacing, type ColorName } from '@/constants/theme';
+import { border, faded, radius, size, spacing, type ColorName } from '@/constants/theme';
 import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -51,7 +51,7 @@ export function Button({
         {
           backgroundColor: fill(pressed ? v.pressedBg : v.bg),
           borderColor: fill(v.border),
-          opacity: disabled ? 0.5 : 1,
+          opacity: disabled ? faded.off : 1,
         },
       ]}>
       <View style={styles.content}>
@@ -70,14 +70,14 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 48,
+    minHeight: size.control,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: border.touch,
     justifyContent: 'center',
   },
   compact: {
-    minHeight: 40,
+    minHeight: size.compact,
     paddingHorizontal: spacing.md,
   },
   content: {

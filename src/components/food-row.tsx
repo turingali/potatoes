@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { radius, spacing } from '@/constants/theme';
+import { border, card, size, spacing } from '@/constants/theme';
 import { BLANK_AMOUNT, type ItemField, type ItemFormValues } from '@/lib/meal-form';
 import { AMOUNT_STEP, formatAmount, formatNumber, UNIT_LABELS, UNITS, type Unit } from '@/lib/meals';
 import { checkEnergy, parseNutrients, parseNumber } from '@/lib/nutrition';
@@ -9,10 +9,11 @@ import { themedStyles } from '@/lib/theme';
 import { AppText } from './app-text';
 import { Button } from './button';
 import { Dropdown } from './dropdown';
-import { Icon, type IconName } from './icon';
+import { Icon } from './icon';
 import { MacroLine, macroA11y } from './macro-line';
 import { NutritionFields } from './nutrition-fields';
 import { TextField } from './text-field';
+import { RoundButton } from './round-button';
 
 type Props = {
   item: ItemFormValues;
@@ -135,6 +136,7 @@ export function FoodRow({
     <View style={[styles.card, styles.cardOpen]}>
       <View style={styles.nameRow}>
         <TextField
+          grow
           label="Food"
           value={item.name}
           onChangeText={(t) => onChange('name', t)}
@@ -146,12 +148,9 @@ export function FoodRow({
           maxLength={200}
         />
         {onRemove ? (
-          <RoundButton
-            icon="trash"
-            label={`Remove ${name || 'this food'}`}
-            onPress={onRemove}
-            style={styles.removeButton}
-          />
+          <View style={styles.removeButton}>
+            <RoundButton icon="trash" label={`Remove ${name || 'this food'}`} onPress={onRemove} />
+          </View>
         ) : null}
       </View>
 
@@ -210,39 +209,6 @@ export function FoodRow({
   );
 }
 
-function RoundButton({
-  icon,
-  label,
-  onPress,
-  disabled,
-  style,
-}: {
-  icon: IconName;
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  style?: object;
-}) {
-  const styles = useStyles();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      hitSlop={4}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => [
-        styles.roundButton,
-        pressed && styles.pressed,
-        disabled && styles.disabled,
-        style,
-      ]}>
-      <Icon name={icon} size={18} color="textSecondary" />
-    </Pressable>
-  );
-}
-
 /** Form string → number, 0 when blank or not a number. */
 const num = (s: string) => parseNumber(s) ?? 0;
 
@@ -256,22 +222,19 @@ const useStyles = themedStyles((colors) => ({
     flex: 1,
   },
   card: {
+    ...card(colors),
     gap: spacing.xs,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
   cardOpen: {
     gap: spacing.lg,
     paddingVertical: spacing.lg,
-    borderWidth: 1,
+    borderWidth: border.touch,
     borderColor: colors.ink,
   },
   cardError: {
-    borderWidth: 1,
+    borderWidth: border.touch,
     borderColor: colors.danger,
   },
   pressed: {
@@ -301,7 +264,7 @@ const useStyles = themedStyles((colors) => ({
     gap: spacing.sm,
   },
   removeButton: {
-    marginBottom: 6,
+    marginBottom: (size.control - size.compact) / 2,
   },
   amountRow: {
     flexDirection: 'row',
@@ -312,23 +275,12 @@ const useStyles = themedStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    minHeight: 48,
-  },
-  roundButton: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  disabled: {
-    opacity: 0.4,
+    minHeight: size.control,
   },
   nutrition: {
     gap: spacing.md,
     paddingTop: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: border.hold,
     borderTopColor: colors.border,
   },
   doneRow: {

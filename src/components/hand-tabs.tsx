@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { spacing } from '@/constants/theme';
+import { faded, spacing } from '@/constants/theme';
 
 import { AppText } from './app-text';
 import { HandText } from './hand-drawn';
@@ -106,6 +106,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   pressed: {
-    opacity: 0.6,
+    opacity: faded.pressed,
   },
 });

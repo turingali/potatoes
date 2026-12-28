@@ -51,7 +51,7 @@ const useStyles = themedStyles((colors) => ({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(20,18,16,0.75)',
+    backgroundColor: colors.photoScrim,
   },
   card: {
     borderRadius: radius.lg,

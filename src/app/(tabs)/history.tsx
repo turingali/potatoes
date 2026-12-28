@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { addDays, format, isToday, isYesterday, startOfDay, startOfToday, subDays } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
@@ -14,6 +14,7 @@ import { PhotoCalendar } from '@/components/photo-calendar';
 import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
+import { ListGroup } from '@/components/list-group';
 import { radius, spacing } from '@/constants/theme';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
@@ -75,54 +76,52 @@ export default function HistoryScreen() {
 
       <PhotoCalendar onOpenDay={openDay} />
 
-      <AppText variant="heading" accessibilityRole="header">
-        Last {HISTORY_DAYS} days
-      </AppText>
+      <View style={styles.section}>
+        <AppText variant="heading" accessibilityRole="header">
+          Last {HISTORY_DAYS} days
+        </AppText>
 
-      {query.isPending ? (
-        <View style={styles.list}>
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} height={84} rounded={radius.lg} />
-          ))}
-        </View>
-      ) : query.isError ? (
-        <StateMessage
-          title="Couldn't load your history"
-          description={describeError(query.error)}
-          action={{ label: 'Try again', icon: 'refresh', onPress: () => query.refetch() }}
-        />
-      ) : days.length === 0 ? (
-        <StateMessage
-          title="Nothing logged in the last two weeks"
-          description="Meals you log show up here, grouped by day."
-          action={{
-            label: 'Log a meal',
-            icon: 'add',
-            onPress: () =>
-              router.push({
-                pathname: '/log-meal',
-                params: { date: toDayParam(new Date()), mealType: mealTypeForTime(new Date()) },
-              }),
-          }}
-        />
-      ) : (
-        <View style={styles.list}>
-          {days.map(({ day, meals, intakes }) => (
-            <DayCard
-              key={day.toISOString()}
-              day={day}
-              meals={meals}
-              intakes={intakes}
-              onPress={() => openDay(day)}
-            />
-          ))}
-        </View>
-      )}
+        {query.isPending ? (
+          <Skeleton height={320} rounded={radius.lg} />
+        ) : query.isError ? (
+          <StateMessage
+            title="Couldn't load your history"
+            description={describeError(query.error)}
+            action={{ label: 'Try again', icon: 'refresh', onPress: () => query.refetch() }}
+          />
+        ) : days.length === 0 ? (
+          <StateMessage
+            title="Nothing logged in the last two weeks"
+            description="Meals you log show up here, grouped by day."
+            action={{
+              label: 'Log a meal',
+              icon: 'add',
+              onPress: () =>
+                router.push({
+                  pathname: '/log-meal',
+                  params: { date: toDayParam(new Date()), mealType: mealTypeForTime(new Date()) },
+                }),
+            }}
+          />
+        ) : (
+          <ListGroup>
+            {days.map(({ day, meals, intakes }) => (
+              <DayRow
+                key={day.toISOString()}
+                day={day}
+                meals={meals}
+                intakes={intakes}
+                onPress={() => openDay(day)}
+              />
+            ))}
+          </ListGroup>
+        )}
+      </View>
     </ScrollView>
   );
 }
 
-function DayCard({
+function DayRow({
   day,
   meals,
   intakes,
@@ -135,7 +134,7 @@ function DayCard({
 }) {
   const styles = useStyles();
   const { kcal, hasKcal } = dayTotals(meals, intakes);
-  const title = isToday(day) ? 'Today' : isYesterday(day) ? 'Yesterday' : format(day, 'EEEE, d MMM');
+  const title = isToday(day) ? 'Today' : isYesterday(day) ? 'Yesterday' : format(day, 'EEE, d MMM');
   const counts = [
     meals.length ? `${meals.length} ${meals.length === 1 ? 'meal' : 'meals'}` : null,
     intakes.length ? `${intakes.length} ${intakes.length === 1 ? 'supplement' : 'supplements'}` : null,
@@ -150,12 +149,14 @@ function DayCard({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${counts}${kcalText ? `, ${kcalText}` : ''}${names ? `: ${names}` : ''}`}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
-      <View style={styles.cardText}>
-        <View style={styles.cardTitleRow}>
-          <AppText variant="heading">{title}</AppText>
+      style={({ pressed }) => [styles.day, pressed && styles.dayPressed]}>
+      <View style={styles.dayText}>
+        <View style={styles.dayTitleRow}>
+          <AppText variant="heading" numberOfLines={1} style={styles.dayTitle}>
+            {title}
+          </AppText>
           {kcalText ? (
-            <AppText variant="label" tabular>
+            <AppText variant="label" tabular style={styles.dayKcal}>
               {kcalText}
             </AppText>
           ) : null}
@@ -198,27 +199,30 @@ const useStyles = themedStyles((colors) => ({
     paddingHorizontal: spacing.lg,
     gap: spacing.xl,
   },
-  list: {
-    gap: spacing.md,
+  section: {
+    gap: spacing.sm,
   },
-  card: {
+  day: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
-  cardPressed: {
+  dayPressed: {
     backgroundColor: colors.surfaceMuted,
   },
-  cardText: {
+  dayText: {
     flex: 1,
     gap: spacing.xs,
   },
-  cardTitleRow: {
+  dayKcal: {
+    flexShrink: 0,
+  },
+  dayTitle: {
+    flexShrink: 1,
+  },
+  dayTitleRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',

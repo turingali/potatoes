@@ -4,8 +4,8 @@ import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { HandFrame, HandText, SegmentBar, Sketch } from '@/components/hand-drawn';
-import { radius, spacing } from '@/constants/theme';
+import { HandText, SegmentBar, Sketch } from '@/components/hand-drawn';
+import { border, card, radius, spacing } from '@/constants/theme';
 import type { BossDay, weeklyBoss } from '@/lib/game';
 import { useGoals } from '@/lib/goals';
 import { themedStyles, useColors } from '@/lib/theme';
@@ -19,7 +19,7 @@ export function BossCard({ boss }: { boss: Boss }) {
   const router = useRouter();
   const goals = useGoals();
   return (
-    <HandFrame contentStyle={styles.boss}>
+    <View style={styles.boss}>
       <View
         style={styles.bossTop}
         accessible
@@ -64,7 +64,7 @@ export function BossCard({ boss }: { boss: Boss }) {
       {!boss.defeated && boss.days.some((d) => d.state === 'today') ? (
         <Button label="Log a meal" variant="secondary" compact icon="add" onPress={() => router.push('/log-meal')} />
       ) : null}
-    </HandFrame>
+    </View>
   );
 }
 
@@ -97,6 +97,7 @@ const useStyles = themedStyles((colors) => ({
     flex: 1,
   },
   boss: {
+    ...card(colors),
     padding: spacing.lg,
     gap: spacing.md,
   },
@@ -132,7 +133,7 @@ const useStyles = themedStyles((colors) => ({
     height: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
+    borderWidth: border.touch,
     borderRadius: 14,
   },
   pipHit: {

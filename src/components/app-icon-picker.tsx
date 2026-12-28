@@ -1,9 +1,9 @@
 import { requireOptionalNativeModule } from 'expo';
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { radius, spacing } from '@/constants/theme';
+import { border, card, faded, radius, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 const icons = [
@@ -80,19 +80,16 @@ export function AppIconPicker() {
 const useStyles = themedStyles((colors) => ({
   section: { gap: spacing.sm },
   row: {
+    ...card(colors),
     flexDirection: 'row',
     flexWrap: 'wrap',
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.xs,
     rowGap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
   option: { flexGrow: 1, flexBasis: '25%', minWidth: 68, alignItems: 'center', gap: spacing.xs },
-  pressed: { opacity: 0.65 },
-  frame: { padding: 2, borderRadius: radius.lg, borderWidth: 2, borderColor: 'transparent' },
+  pressed: { opacity: faded.pressed },
+  frame: { padding: 2, borderRadius: radius.lg, borderWidth: border.picked, borderColor: 'transparent' },
   selected: { borderColor: colors.accent },
   image: { width: 52, height: 52, borderRadius: radius.md },
   check: {

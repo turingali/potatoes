@@ -1,7 +1,7 @@
 import { addDays, addWeeks, format, isAfter, isSameDay, startOfToday, startOfWeek } from 'date-fns';
 import { Pressable, View } from 'react-native';
 
-import { radius, spacing } from '@/constants/theme';
+import { radius, size, spacing } from '@/constants/theme';
 import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -113,7 +113,8 @@ const useStyles = themedStyles((colors) => ({
     justifyContent: 'space-between',
   },
   day: {
-    width: 40,
+    flex: 1,
+    maxWidth: size.compact,
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
     alignItems: 'center',

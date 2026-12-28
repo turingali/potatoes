@@ -1,8 +1,7 @@
 /**
- * The hand-drawn look: marker-pen words, wobbly boxes and coloured-in sketches.
+ * The hand-drawn look: marker-pen words and pixel pictures.
  */
-import type { ReactNode } from 'react';
-import { Image, Text, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
+import { Image, Text, View, type TextProps } from 'react-native';
 
 import { fonts, type ColorName } from '@/constants/theme';
 import { themedStyles, useColors } from '@/lib/theme';
@@ -55,27 +54,6 @@ export function SegmentBar({ value, max, segments = 20, color, height = 8 }: Seg
 
 // ---- Frame ----
 
-type HandFrameProps = {
-  children: ReactNode;
-  /** Outer box: margins, flex, size. */
-  style?: StyleProp<ViewStyle>;
-  /** Inner box: padding, background. */
-  contentStyle?: StyleProp<ViewStyle>;
-  /** Fainter outline, for empty or inactive states. */
-  muted?: boolean;
-};
-
-/** An outlined box whose corners don't quite match, as if drawn by hand. */
-export function HandFrame({ children, style, contentStyle, muted }: HandFrameProps) {
-  const colors = useColors();
-  const styles = useStyles();
-  return (
-    <View style={style}>
-      <View style={[styles.frame, { borderColor: muted ? colors.border : colors.ink }, contentStyle]}>{children}</View>
-    </View>
-  );
-}
-
 // ---- Sketches ----
 
 const SKETCHES = {
@@ -123,13 +101,5 @@ const useStyles = themedStyles((colors) => ({
   segment: {
     flex: 1,
     borderRadius: 3,
-  },
-  frame: {
-    borderWidth: 1.5,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 11,
-    borderBottomRightRadius: 20,
-    borderBottomLeftRadius: 9,
-    backgroundColor: colors.surface,
   },
 }));

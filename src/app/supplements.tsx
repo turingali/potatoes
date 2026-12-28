@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
@@ -10,7 +10,8 @@ import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
-import { radius, spacing } from '@/constants/theme';
+import { ListGroup } from '@/components/list-group';
+import { radius, size, spacing } from '@/constants/theme';
 import { formatDose, hasSupplementNutrition, nutritionSummary } from '@/lib/supplements';
 import { themedStyles, useColors } from '@/lib/theme';
 
@@ -48,11 +49,7 @@ export default function SupplementsScreen() {
       </View>
 
       {query.isPending ? (
-        <View style={styles.list}>
-          {Array.from({ length: 3 }, (_, i) => (
-            <Skeleton key={i} height={72} rounded={radius.lg} />
-          ))}
-        </View>
+        <Skeleton height={size.row * 3} rounded={radius.lg} />
       ) : query.isError ? (
         <StateMessage
           title="Couldn’t load your supplements"
@@ -66,8 +63,8 @@ export default function SupplementsScreen() {
           action={{ label: 'Add supplement', icon: 'add', onPress: add }}
         />
       ) : (
-        <View style={styles.card}>
-          {supplements.map((s, i) => {
+        <ListGroup inset={spacing.lg + 36 + spacing.md}>
+          {supplements.map((s) => {
             const nutrition = nutritionSummary(s);
             return (
               <Pressable
@@ -76,7 +73,7 @@ export default function SupplementsScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`${s.displayName}, ${formatDose(s.doseAmount, s.doseUnit)}${nutrition ? `, ${nutrition}` : ''}`}
                 accessibilityHint="Opens it to edit"
-                style={({ pressed }) => [styles.row, i > 0 && styles.divider, pressed && styles.pressed]}>
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
                 <View style={styles.iconWrap}>
                   <Icon name="pill" size={18} color="accent" />
                 </View>
@@ -98,7 +95,7 @@ export default function SupplementsScreen() {
               </Pressable>
             );
           })}
-        </View>
+        </ListGroup>
       )}
     </ScrollView>
   );
@@ -122,27 +119,13 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     gap: spacing.md,
   },
-  list: {
-    gap: spacing.md,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    overflow: 'hidden',
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 64,
+    minHeight: size.row,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-  },
-  divider: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
   },
   pressed: {
     backgroundColor: colors.surfaceMuted,

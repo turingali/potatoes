@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Photo } from '@/api/generated/model';
-import { radius, spacing } from '@/constants/theme';
+import { border, radius, spacing } from '@/constants/theme';
 import { pickPhoto, type PhotoDraft } from '@/lib/photos';
 import { themedStyles, useColors } from '@/lib/theme';
 
@@ -131,7 +131,7 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.lg,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: colors.photoBusy,
   },
   busyLight: {
     backgroundColor: `${colors.surface}B3`,
@@ -144,13 +144,13 @@ const useStyles = themedStyles((colors) => ({
     flexDirection: 'row',
     minHeight: 88,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: border.touch,
     borderStyle: 'dashed',
     borderColor: colors.accent,
     overflow: 'hidden',
   },
   emptyDivider: {
-    width: StyleSheet.hairlineWidth,
+    width: border.hold,
     backgroundColor: colors.border,
     marginVertical: spacing.md,
   },

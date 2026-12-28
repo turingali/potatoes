@@ -141,7 +141,7 @@ const useStyles = themedStyles((colors) => ({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(29,28,26,0.6)',
+    backgroundColor: colors.scrim,
   },
   sheet: {
     padding: spacing.lg,

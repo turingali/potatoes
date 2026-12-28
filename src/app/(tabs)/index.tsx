@@ -21,7 +21,7 @@ import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { SupplementsCard } from '@/components/supplements-card';
 import { WhatsNewTitle } from '@/components/whats-new-title';
-import { radius, spacing } from '@/constants/theme';
+import { faded, radius, spacing } from '@/constants/theme';
 import { buffsFor, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from '@/lib/game';
 import { useGoals } from '@/lib/goals';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
@@ -212,7 +212,7 @@ const useStyles = themedStyles((colors) => ({
     flex: 1,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: faded.pressed,
   },
   loading: {
     gap: spacing.lg,

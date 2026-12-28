@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
 
-import { radius, spacing } from '@/constants/theme';
+import { border, radius, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -104,14 +104,14 @@ const useStyles = themedStyles((colors) => ({
     flex: 1,
     justifyContent: 'center',
     padding: spacing.xl,
-    backgroundColor: 'rgba(29,28,26,0.45)',
+    backgroundColor: colors.scrim,
   },
   card: {
     gap: spacing.md,
     padding: spacing.xl,
     borderRadius: radius.xl,
     backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: border.hold,
     borderColor: colors.border,
     maxWidth: 420,
     width: '100%',

@@ -1,14 +1,14 @@
 import { useRoute, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { radius, spacing } from '@/constants/theme';
+import { border, radius, size, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 import { isDrawnSheet } from '@/lib/typing-sheets';
 
 import { AppText } from './app-text';
-import { Icon } from './icon';
+import { RoundButton } from './round-button';
 
 type Props = {
   /** Plain title. Ignored when `header` is given. */
@@ -30,21 +30,14 @@ export function SheetFrame({ title, header, footer, children }: Props) {
   const content = (
     <>
       <View style={styles.header}>
-        <View style={styles.flex}>
+        <View style={styles.title}>
           {header ?? (
             <AppText variant="heading" accessibilityRole="header">
               {title}
             </AppText>
           )}
         </View>
-        <Pressable
-          onPress={() => router.back()}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          style={({ pressed }) => [styles.close, pressed && styles.closePressed]}>
-          <Icon name="close" size={16} color="textSecondary" />
-        </Pressable>
+        <RoundButton icon="close" label="Close" onPress={() => router.back()} />
       </View>
 
       <ScrollView
@@ -77,7 +70,7 @@ const useStyles = themedStyles((colors) => ({
     flex: 1,
   },
   backdrop: {
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: colors.scrim,
   },
   panel: {
     flex: 1,
@@ -86,24 +79,18 @@ const useStyles = themedStyles((colors) => ({
     borderTopRightRadius: radius.xl,
     backgroundColor: colors.background,
   },
+  title: {
+    flex: 1,
+    minHeight: size.compact,
+    justifyContent: 'center',
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
+    paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
-  },
-  close: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closePressed: {
-    backgroundColor: colors.border,
   },
   content: {
     paddingHorizontal: spacing.lg,
@@ -114,7 +101,7 @@ const useStyles = themedStyles((colors) => ({
     paddingTop: spacing.md,
     gap: spacing.sm,
     backgroundColor: colors.surface,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: border.hold,
     borderTopColor: colors.border,
   },
 }));

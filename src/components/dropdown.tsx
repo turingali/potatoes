@@ -1,15 +1,8 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { radius, spacing } from '@/constants/theme';
+import { border, faded, radius, size, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -79,7 +72,7 @@ export function Dropdown<T extends string>({
       <Pressable
         ref={triggerRef}
         onPress={open}
-        hitSlop={4}
+        hitSlop={spacing.sm}
         accessibilityRole="button"
         accessibilityLabel={`${accessibilityLabel}: ${current}`}
         accessibilityHint="Opens a menu to change it"
@@ -147,15 +140,15 @@ const useStyles = themedStyles((colors) => ({
     backgroundColor: colors.accentSoft,
   },
   field: {
-    minHeight: 44,
+    minHeight: size.control,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: border.touch,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   triggerPressed: {
-    opacity: 0.7,
+    opacity: faded.pressed,
   },
   backdrop: {
     flex: 1,
@@ -167,7 +160,7 @@ const useStyles = themedStyles((colors) => ({
     paddingVertical: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: border.hold,
     borderColor: colors.border,
     shadowColor: colors.shadow,
     shadowOpacity: 0.12,
