@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,7 +13,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { ListGroup } from '@/components/list-group';
 import { photoSource } from '@/components/meal-photo';
 import { SegmentedControl } from '@/components/segmented-control';
-import { radius, spacing } from '@/constants/theme';
+import { border, faded, radius, size, spacing } from '@/constants/theme';
 import { formatAmount } from '@/lib/meals';
 import { themedStyles } from '@/lib/theme';
 
@@ -277,7 +277,7 @@ const useStyles = themedStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 52,
+    minHeight: size.line,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
@@ -293,7 +293,7 @@ const useStyles = themedStyles((colors) => ({
   },
   stepNumber: {
     width: 20,
-    paddingTop: 3,
+    paddingTop: 2,
   },
   strip: {
     gap: spacing.sm,
@@ -311,23 +311,23 @@ const useStyles = themedStyles((colors) => ({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     backgroundColor: colors.surface,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: border.hold,
     borderTopColor: colors.border,
   },
   iconButton: {
-    width: 48,
-    height: 48,
+    width: size.control,
+    height: size.control,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: border.touch,
     borderColor: colors.border,
   },
   pressed: {
     backgroundColor: colors.surfaceMuted,
   },
   disabled: {
-    opacity: 0.4,
+    opacity: faded.off,
   },
 }));

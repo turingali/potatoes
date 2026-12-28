@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
   macro: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
   },
   dot: {
     width: 6,

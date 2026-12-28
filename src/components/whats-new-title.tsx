@@ -10,6 +10,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { faded } from '@/constants/theme';
+
 import { AppText } from './app-text';
 import { Sketch } from './hand-drawn';
 
@@ -65,7 +67,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   pressed: {
-    opacity: 0.7,
+    opacity: faded.pressed,
   },
   spark: {
     position: 'absolute',

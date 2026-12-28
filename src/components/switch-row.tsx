@@ -1,6 +1,6 @@
 import { StyleSheet, Switch, View } from 'react-native';
 
-import { spacing } from '@/constants/theme';
+import { size, spacing } from '@/constants/theme';
 import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 44,
+    minHeight: size.control,
   },
   text: {
     flex: 1,

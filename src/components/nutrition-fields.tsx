@@ -47,6 +47,7 @@ export function NutritionFields({ values, onChange, onBlur, errorFor }: Props) {
         {MACROS.map(({ field, label, color }) => (
           <TextField
             key={field}
+            grow
             compact
             dotColor={colors[color]}
             label={label}

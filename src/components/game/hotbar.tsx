@@ -4,9 +4,9 @@ import Animated, { FadeIn, FadeOut, FadeOutUp } from 'react-native-reanimated';
 
 import type { Meal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
-import { HandFrame, HandText } from '@/components/hand-drawn';
+import { HandText } from '@/components/hand-drawn';
 import { MealIcon } from '@/components/meal-icon';
-import { radius, spacing } from '@/constants/theme';
+import { border, card, radius, spacing } from '@/constants/theme';
 import type { HotbarEntry } from '@/lib/game';
 import { toDayParam } from '@/lib/meals';
 import { themedStyles } from '@/lib/theme';
@@ -61,9 +61,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
               }}
               accessibilityState={{ busy: pendingKey === entry.key }}>
               {({ pressed }) => (
-                <HandFrame
-                  style={pressed && styles.slotPressed}
-                  contentStyle={[styles.slot, pressed && styles.slotInnerPressed]}>
+                <View style={[styles.slot, pressed && styles.slotPressed]}>
                   <HandText size={16} color="textTertiary" style={styles.slotIndex}>
                     {i + 1}
                   </HandText>
@@ -90,7 +88,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
                       </HandText>
                     </Animated.View>
                   ) : null}
-                </HandFrame>
+                </View>
               )}
             </Pressable>
           );
@@ -101,11 +99,11 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
             onPress={() => router.push({ pathname: '/log-meal', params: { date: toDayParam(day) } })}
             accessibilityRole="button"
             accessibilityLabel="Empty slot. Log a meal">
-            <HandFrame muted contentStyle={[styles.slot, styles.slotEmpty]}>
+            <View style={[styles.slot, styles.slotEmpty]}>
               <HandText size={16} color="textTertiary" style={styles.slotIndex}>
                 {entries.length + i + 1}
               </HandText>
-            </HandFrame>
+            </View>
           </Pressable>
         ))}
       </ScrollView>
@@ -158,20 +156,20 @@ const useStyles = themedStyles((colors) => ({
     gap: spacing.sm,
   },
   slot: {
+    ...card(colors),
+    borderWidth: border.touch,
     width: SLOT_SIZE,
     height: SLOT_SIZE,
-    padding: 6,
+    padding: spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
   },
   slotPressed: {
-    transform: [{ translateX: 2 }, { translateY: 2 }],
-  },
-  slotInnerPressed: {
     backgroundColor: colors.surfaceMuted,
   },
   slotEmpty: {
     backgroundColor: 'transparent',
+    borderStyle: 'dashed',
   },
   slotIndex: {
     position: 'absolute',

@@ -1,7 +1,7 @@
 import { format, isToday, isYesterday } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
 import type { Meal, SavedMeal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
@@ -15,7 +15,8 @@ import { MacroLine } from '@/components/macro-line';
 import { MealPhotoField } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
 import { SwitchRow } from '@/components/switch-row';
-import { fonts, radius, spacing } from '@/constants/theme';
+import { AddButton } from '@/components/add-button';
+import { fonts, radius, size, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import {
   defaultMealName,
@@ -321,16 +322,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
           />
         ))}
 
-        <Pressable
-          onPress={addFood}
-          accessibilityRole="button"
-          accessibilityLabel="Add another food"
-          style={({ pressed }) => [styles.addCard, pressed && styles.addCardPressed]}>
-          <Icon name="add" size={18} color="accent" />
-          <AppText variant="label" color="accent">
-            Add another food
-          </AppText>
-        </Pressable>
+        <AddButton label="Add another food" onPress={addFood} />
 
         {visible('items') ? (
           <AppText variant="caption" color="danger">
@@ -413,7 +405,7 @@ const useStyles = themedStyles((colors) => ({
     fontSize: 24,
     letterSpacing: -0.6,
     color: colors.text,
-    minHeight: 36,
+    minHeight: size.compact,
     paddingVertical: 2,
     paddingHorizontal: 0,
     textAlignVertical: 'center',
@@ -440,22 +432,8 @@ const useStyles = themedStyles((colors) => ({
     borderRadius: radius.md,
     backgroundColor: colors.accentSoft,
   },
-  addCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    minHeight: 52,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.accent,
-  },
-  addCardPressed: {
-    backgroundColor: colors.accentSoft,
-  },
   deleteRow: {
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
   footerRow: {
     flexDirection: 'row',

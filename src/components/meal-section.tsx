@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Meal } from '@/api/generated/model';
-import { radius, spacing } from '@/constants/theme';
+import { border, card, radius, spacing } from '@/constants/theme';
 import {
   formatAmount,
   formatNumber,
@@ -162,17 +162,15 @@ const useStyles = themedStyles((colors) => ({
     justifyContent: 'space-between',
   },
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    ...card(colors),
     overflow: 'hidden',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    padding: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
   rowPressed: {
     backgroundColor: colors.surfaceMuted,
@@ -180,9 +178,9 @@ const useStyles = themedStyles((colors) => ({
   divider: {
     position: 'absolute',
     top: 0,
-    left: spacing.md + 56 + spacing.md,
+    left: spacing.lg + 56 + spacing.md,
     right: 0,
-    height: StyleSheet.hairlineWidth,
+    height: border.hold,
     backgroundColor: colors.border,
   },
   thumb: {
@@ -202,7 +200,7 @@ const useStyles = themedStyles((colors) => ({
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: colors.photoBusy,
   },
   nameRow: {
     flexDirection: 'row',

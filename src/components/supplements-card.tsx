@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isToday, setHours, startOfDay } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { describeError } from '@/api/client';
 import {
@@ -11,7 +11,7 @@ import {
   useListSupplements,
 } from '@/api/generated/endpoints';
 import type { SupplementIntake } from '@/api/generated/model';
-import { radius, spacing } from '@/constants/theme';
+import { card, radius, size, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import { SUPPLEMENT_INTAKES_KEY } from '@/lib/query-client';
 import { formatDose, type DoseUnit } from '@/lib/supplements';
@@ -22,6 +22,7 @@ import { Button } from './button';
 import { showAlert } from './dialog';
 import { Icon } from './icon';
 import { Skeleton } from './skeleton';
+import { ListGroup } from './list-group';
 
 type Props = {
   day: Date;
@@ -142,8 +143,8 @@ export function SupplementsCard({ day, intakes }: Props) {
           {taken} of {rows.length} taken
         </AppText>
       </View>
-      <View style={styles.card}>
-        {rows.map((row, i) => {
+      <ListGroup inset={spacing.lg + 28 + spacing.md}>
+        {rows.map((row) => {
           const isTaken = !!row.intake;
           const pending = pendingId === row.supplementId;
           const disabled = pending || (!row.inStack && !isTaken);
@@ -156,7 +157,7 @@ export function SupplementsCard({ day, intakes }: Props) {
               accessibilityState={{ checked: isTaken, busy: pending, disabled }}
               accessibilityLabel={`${row.name}, ${row.dose}`}
               accessibilityHint={isTaken ? 'Tap to undo' : 'Tap to mark as taken'}
-              style={({ pressed }) => [styles.row, i > 0 && styles.divider, pressed && styles.pressed]}>
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
               <View style={styles.check}>
                 {pending ? (
                   <ActivityIndicator size="small" color={colors.accent} />
@@ -183,7 +184,7 @@ export function SupplementsCard({ day, intakes }: Props) {
         <Pressable
           onPress={() => router.push('/supplements')}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.row, styles.divider, pressed && styles.pressed]}>
+          style={({ pressed }) => [styles.row, styles.line, pressed && styles.pressed]}>
           <View style={styles.check}>
             <Icon name="add" size={20} color="textSecondary" />
           </View>
@@ -192,7 +193,7 @@ export function SupplementsCard({ day, intakes }: Props) {
           </AppText>
           <Icon name="chevronRight" size={14} color="textTertiary" />
         </Pressable>
-      </View>
+      </ListGroup>
     </View>
   );
 }
@@ -210,10 +211,7 @@ const useStyles = themedStyles((colors) => ({
     justifyContent: 'space-between',
   },
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    ...card(colors),
     overflow: 'hidden',
   },
   prompt: {
@@ -230,13 +228,12 @@ const useStyles = themedStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 56,
+    minHeight: size.row,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
-  divider: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+  line: {
+    minHeight: size.line,
   },
   pressed: {
     backgroundColor: colors.surfaceMuted,

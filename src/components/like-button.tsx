@@ -163,7 +163,7 @@ const useStyles = themedStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: spacing.xs + 2,
+    gap: spacing.xs,
   },
   compact: {
     height: 32,

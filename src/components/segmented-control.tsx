@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
 
-import { radius, spacing } from '@/constants/theme';
+import { border, radius, size, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -15,7 +15,7 @@ type Props<K extends string> = {
   onSelect: (key: K) => void;
 };
 
-const PAD = 3;
+const PAD = 4;
 const SPRING = { damping: 26, stiffness: 320, mass: 0.7 };
 
 /**
@@ -85,7 +85,7 @@ const useStyles = themedStyles((colors) => ({
     left: PAD,
     borderRadius: radius.md - PAD,
     backgroundColor: colors.raised,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: border.hold,
     borderColor: colors.border,
     shadowColor: colors.shadow,
     shadowOpacity: 0.08,
@@ -98,7 +98,7 @@ const useStyles = themedStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs + 2,
-    minHeight: 38,
+    gap: spacing.xs,
+    minHeight: size.compact,
   },
 }));

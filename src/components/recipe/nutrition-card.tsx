@@ -1,9 +1,9 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { Recipe } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { macroA11y } from '@/components/macro-line';
-import { radius, spacing } from '@/constants/theme';
+import { card, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { themedStyles, useColors } from '@/lib/theme';
 
@@ -89,12 +89,9 @@ const useStyles = themedStyles((colors) => ({
     flex: 1,
   },
   nutrition: {
+    ...card(colors),
     gap: spacing.md,
     padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
   kcalRow: {
     flexDirection: 'row',
@@ -118,7 +115,7 @@ const useStyles = themedStyles((colors) => ({
   macroLabel: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: spacing.xs,
   },
   macroDot: {
     width: 6,

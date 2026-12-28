@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -13,7 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
 
-import { radius, spacing } from '@/constants/theme';
+import { note, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 import { Sketch } from './hand-drawn';
@@ -86,17 +86,9 @@ export function PinnedNote({ children, clock, index, width, dropsIn = false, onL
 
 const useStyles = themedStyles((colors) => ({
   note: {
+    ...note(colors),
     transformOrigin: '50% 0%',
     padding: spacing.sm,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.14,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
   },
   pin: {
     position: 'absolute',

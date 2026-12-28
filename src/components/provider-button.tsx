@@ -1,6 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { radius, spacing } from '@/constants/theme';
+import { border, faded, radius, size, spacing } from '@/constants/theme';
 import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -73,7 +73,7 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.md,
-    minHeight: 52,
+    minHeight: size.control,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
   },
@@ -82,21 +82,21 @@ const useStyles = themedStyles((colors) => ({
   },
   secondary: {
     backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: border.touch,
     borderColor: colors.border,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: faded.pressed,
   },
   dimmed: {
-    opacity: 0.6,
+    opacity: faded.off,
   },
   badge: {
     width: 24,
     height: 24,
     borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: border.hold,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',

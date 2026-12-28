@@ -1,7 +1,7 @@
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import type { Meal, SupplementIntake } from '@/api/generated/model';
-import { radius, spacing } from '@/constants/theme';
+import { card, spacing } from '@/constants/theme';
 import { useGoals } from '@/lib/goals';
 import { formatNumber } from '@/lib/meals';
 import { dayTotals } from '@/lib/nutrition';
@@ -123,10 +123,7 @@ function missingCalories(foods: number, supplements: number) {
 
 const useStyles = themedStyles((colors) => ({
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    ...card(colors),
     padding: spacing.lg,
     gap: spacing.lg,
   },

@@ -1,6 +1,6 @@
 import '@/global.css';
 
-import type { TextStyle } from 'react-native';
+import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 
 /**
  * One blue, for the handwriting and what you can tap. Day: navy words on white cards, on a very
@@ -41,6 +41,12 @@ const day = {
   /** A heart you've tapped, and its count. */
   like: '#D81B52',
 
+  /** Dims the page behind a sheet or dialog. */
+  scrim: 'rgba(20,24,48,0.45)',
+  /** Behind a photo opened large, and over one that's busy. */
+  photoScrim: 'rgba(12,14,24,0.78)',
+  photoBusy: 'rgba(12,14,24,0.4)',
+
   danger: '#C62828',
   dangerSoft: '#FDE8E8',
 
@@ -78,6 +84,10 @@ const dark: Colors = {
 
   like: '#FF6B94',
 
+  scrim: 'rgba(0,0,0,0.6)',
+  photoScrim: 'rgba(12,14,24,0.78)',
+  photoBusy: 'rgba(12,14,24,0.4)',
+
   danger: '#F6A19A',
   dangerSoft: '#523236',
 
@@ -90,7 +100,11 @@ const dark: Colors = {
 export const palettes = { day, dark };
 export type ThemeName = keyof typeof palettes;
 
-/** 4/8pt spacing scale. */
+/**
+ * 4/8pt spacing scale. Things that belong together sit closer than things that don't:
+ * xs inside a line of text and its caption, sm from a heading to what it names, md between rows
+ * and between cards of one kind, lg for the page edge and inside cards, xl between sections.
+ */
 export const spacing = {
   xs: 4,
   sm: 8,
@@ -107,6 +121,53 @@ export const radius = {
   xl: 20,
   pill: 999,
 } as const;
+
+/**
+ * What a line means, everywhere:
+ * hold, a faint line around something that only holds things (cards, dividers);
+ * touch, a firm line around something you tap or type in; picked, the one you chose.
+ * Dashed is an empty place waiting for something.
+ */
+export const border = {
+  hold: StyleSheet.hairlineWidth,
+  touch: 1,
+  picked: 2,
+} as const;
+
+/** Heights. Things side by side share one. Compact ones add hitSlop to reach 48. */
+export const size = {
+  compact: 40,
+  control: 48,
+  /** A list row with one line of text, and one with two. */
+  line: 52,
+  row: 60,
+} as const;
+
+/** How see-through something is while pressed, and while it can't be used. */
+export const faded = {
+  pressed: 0.7,
+  off: 0.45,
+} as const;
+
+/** The surface everything sits on: cards and grouped lists. */
+export const card = (colors: Colors) =>
+  ({
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: border.hold,
+    borderColor: colors.border,
+  }) satisfies ViewStyle;
+
+/** A card pinned to the Tavern's board. */
+export const note = (colors: Colors) =>
+  ({
+    ...card(colors),
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  }) satisfies ViewStyle;
 
 /**
  * IBM Plex Sans for text, Lilex (monospace) for numbers, and a marker pen for titles.

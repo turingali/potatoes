@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Image as PixelImage, Pressable, View } from 'react-native';
 
 import type { TavernPost } from '@/api/generated/model';
-import { radius, spacing } from '@/constants/theme';
+import { faded, radius, spacing } from '@/constants/theme';
 import { FOOD_SPRITES } from '@/lib/food-sprites';
 import { mealSprite } from '@/lib/meal-sprite';
 import { usePendingPhoto } from '@/lib/photo-uploads';
@@ -141,6 +141,6 @@ const useStyles = themedStyles((colors) => ({
     backgroundColor: colors.surfaceMuted,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: faded.pressed,
   },
 }));

@@ -1,8 +1,8 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Sketch } from '@/components/hand-drawn';
-import { radius, spacing } from '@/constants/theme';
+import { border, radius, spacing } from '@/constants/theme';
 import { timeLeftToday, type Buff } from '@/lib/game';
 import { themedStyles } from '@/lib/theme';
 
@@ -75,7 +75,7 @@ const useStyles = themedStyles((colors) => ({
     paddingLeft: spacing.sm,
     paddingRight: spacing.md,
     backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: border.hold,
     borderColor: colors.border,
     borderRadius: radius.md,
   },

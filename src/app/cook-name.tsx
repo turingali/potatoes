@@ -61,26 +61,28 @@ export default function CookNameScreen() {
       <AppText variant="body" color="textSecondary">
         This is how you appear in the Tavern. Your real name, email and account photo stay private.
       </AppText>
-      <TextField
-        label="Cook name"
-        value={value}
-        onChangeText={(t) => {
-          setValue(t);
-          setServerError(null);
-        }}
-        onBlur={() => setTouched(true)}
-        error={shownError}
-        placeholder="e.g. banana_baker"
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="off"
-        maxLength={21}
-        returnKeyType="done"
-        onSubmitEditing={save}
-      />
-      <AppText variant="caption" color="textTertiary">
-        3–20 letters, numbers or underscores, starting with a letter.
-      </AppText>
+      <View style={styles.name}>
+        <TextField
+          label="Cook name"
+          value={value}
+          onChangeText={(t) => {
+            setValue(t);
+            setServerError(null);
+          }}
+          onBlur={() => setTouched(true)}
+          error={shownError}
+          placeholder="e.g. banana_baker"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="off"
+          maxLength={21}
+          returnKeyType="done"
+          onSubmitEditing={save}
+        />
+        <AppText variant="caption" color="textTertiary">
+          3–20 letters, numbers or underscores, starting with a letter.
+        </AppText>
+      </View>
       {normalized && !error ? (
         <View style={styles.preview}>
           <CookBadge username={normalized} pictureUrl={state.status === 'signedIn' ? state.user.pictureUrl : null} size={28} />
@@ -92,6 +94,9 @@ export default function CookNameScreen() {
 }
 
 const styles = StyleSheet.create({
+  name: {
+    gap: spacing.sm,
+  },
   preview: {
     flexDirection: 'row',
     alignItems: 'center',

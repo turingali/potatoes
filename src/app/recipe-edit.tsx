@@ -10,12 +10,13 @@ import type { Recipe } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { FoodRow } from '@/components/food-row';
-import { Icon } from '@/components/icon';
 import { photoSource } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
 import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
 import { TextField } from '@/components/text-field';
-import { radius, spacing } from '@/constants/theme';
+import { RoundButton } from '@/components/round-button';
+import { AddButton } from '@/components/add-button';
+import { border, radius, size, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import {
   firstInvalidItem,
@@ -181,13 +182,15 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
         </View>
       ) : null}
 
-      <View style={styles.section}>
-        <AppText variant="heading" accessibilityRole="header">
-          Ingredients
-        </AppText>
-        <AppText variant="caption" color="textSecondary">
-          Amounts and nutrition are for the whole recipe.
-        </AppText>
+      <View style={styles.cards}>
+        <View>
+          <AppText variant="heading" accessibilityRole="header">
+            Ingredients
+          </AppText>
+          <AppText variant="caption" color="textSecondary">
+            Amounts and nutrition are for the whole recipe.
+          </AppText>
+        </View>
         {values.items.map((item, index) => (
           <FoodRow
             key={item.key}
@@ -208,7 +211,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
         <AddButton label="Add an ingredient" onPress={addIngredient} disabled={values.items.length >= 50} />
       </View>
 
-      <View style={styles.section}>
+      <View style={styles.cards}>
         <AppText variant="heading" accessibilityRole="header">
           Steps
         </AppText>
@@ -224,42 +227,23 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
                 maxLength={1000}
               />
             </View>
-            <Pressable
-              onPress={() =>
-                set(
-                  'steps',
-                  values.steps.filter((_, i) => i !== index),
-                )
-              }
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={`Remove step ${index + 1}`}
-              style={styles.removeStep}>
-              <Icon name="remove" size={20} color="textSecondary" />
-            </Pressable>
+            <View style={styles.removeStep}>
+              <RoundButton
+                icon="trash"
+                label={`Remove step ${index + 1}`}
+                onPress={() =>
+                  set(
+                    'steps',
+                    values.steps.filter((_, i) => i !== index),
+                  )
+                }
+              />
+            </View>
           </View>
         ))}
         <AddButton label="Add a step" onPress={() => set('steps', [...values.steps, ''])} disabled={values.steps.length >= 40} />
       </View>
     </SheetFrame>
-  );
-}
-
-function AddButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
-  const styles = useStyles();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => [styles.add, pressed && styles.addPressed, disabled && styles.disabled]}>
-      <Icon name="add" size={18} color="accent" />
-      <AppText variant="label" color="accent">
-        {label}
-      </AppText>
-    </Pressable>
   );
 }
 
@@ -270,12 +254,15 @@ const useStyles = themedStyles((colors) => ({
   section: {
     gap: spacing.sm,
   },
+  cards: {
+    gap: spacing.md,
+  },
   strip: {
     gap: spacing.sm,
   },
   thumb: {
     borderRadius: radius.md,
-    borderWidth: 2,
+    borderWidth: border.picked,
     borderColor: 'transparent',
     padding: 2,
   },
@@ -290,27 +277,10 @@ const useStyles = themedStyles((colors) => ({
   },
   stepRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     gap: spacing.sm,
   },
   removeStep: {
-    paddingTop: spacing.lg,
-  },
-  add: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.border,
-  },
-  addPressed: {
-    backgroundColor: colors.surfaceMuted,
-  },
-  disabled: {
-    opacity: 0.4,
+    marginBottom: (size.control - size.compact) / 2,
   },
 }));

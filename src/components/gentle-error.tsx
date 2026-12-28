@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { spacing } from '@/constants/theme';
+import { card, spacing } from '@/constants/theme';
+import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
-import { HandFrame, Sketch, type SketchName } from './hand-drawn';
+import { Sketch, type SketchName } from './hand-drawn';
 
 type Props = {
   title: string;
@@ -13,12 +14,13 @@ type Props = {
   children?: ReactNode;
   /** Defaults to the worried potato; the happy one suits empty states. */
   sketch?: SketchName;
-  /** No outline: for quiet screens like Saved. */
+  /** No card: for quiet screens like Saved. */
   plain?: boolean;
 };
 
 /** A calm, friendly card for failures and empty states: what happened, then what to do. */
 export function GentleError({ title, body, children, sketch = 'potatoSad', plain }: Props) {
+  const styles = useStyles();
   const content = (
     <>
       <View style={styles.top} accessible accessibilityRole="summary" accessibilityLabel={`${title}. ${body}`}>
@@ -34,11 +36,12 @@ export function GentleError({ title, body, children, sketch = 'potatoSad', plain
     </>
   );
   if (plain) return <View style={styles.plain}>{content}</View>;
-  return <HandFrame contentStyle={styles.panel}>{content}</HandFrame>;
+  return <View style={styles.panel}>{content}</View>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   panel: {
+    ...card(colors),
     gap: spacing.lg,
     padding: spacing.xl,
   },
@@ -60,4 +63,4 @@ const styles = StyleSheet.create({
   actionsPlain: {
     alignSelf: 'center',
   },
-});
+}));

@@ -2,11 +2,11 @@ import { formatDistanceToNowStrict } from 'date-fns';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { describeError } from '@/api/client';
 import type { TavernPost } from '@/api/generated/model';
-import { radius, spacing } from '@/constants/theme';
+import { faded, note, radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { usePendingPhoto } from '@/lib/photo-uploads';
 import { aboutPost, hasMacros, useRemovePost } from '@/lib/tavern';
@@ -23,6 +23,7 @@ import { PhotoPeek } from './photo-peek';
 import { Sketch } from './hand-drawn';
 import { QualityStar } from './quality-star';
 import { ShareCardSheet } from './share-card/share-card-sheet';
+import { RoundButton } from './round-button';
 
 type Props = {
   post: TavernPost;
@@ -132,14 +133,7 @@ export function TavernCard({ post, onRemoved }: Props) {
           </View>
           <LikeButton post={post} />
           {post.mine ? (
-            <Pressable
-              onPress={() => setSharing(true)}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={`Share ${post.name} as a picture`}
-              style={({ pressed }) => [styles.shareButton, pressed && styles.shareButtonPressed]}>
-              <Icon name="share" size={18} color="textSecondary" />
-            </Pressable>
+            <RoundButton icon="share" label={`Share ${post.name} as a picture`} onPress={() => setSharing(true)} />
           ) : null}
         </View>
       </View>
@@ -182,17 +176,8 @@ function RemoveButton({ post, onRemoved }: { post: TavernPost; onRemoved: () => 
 
 const useStyles = themedStyles((colors) => ({
   note: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    ...note(colors),
     paddingTop: spacing.md,
-    // Soft paper shadow
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
   },
   pin: {
     position: 'absolute',
@@ -223,7 +208,7 @@ const useStyles = themedStyles((colors) => ({
     flexShrink: 1,
   },
   pressed: {
-    opacity: 0.6,
+    opacity: faded.pressed,
   },
   titleRow: {
     flexDirection: 'row',
@@ -238,17 +223,6 @@ const useStyles = themedStyles((colors) => ({
   macros: {
     flex: 1,
     gap: spacing.xs,
-  },
-  shareButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surfaceMuted,
-  },
-  shareButtonPressed: {
-    backgroundColor: colors.border,
   },
   flex: {
     flex: 1,

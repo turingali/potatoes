@@ -112,7 +112,7 @@ export default function ImportRecipeScreen() {
         returnKeyType="go"
       />
 
-      <View style={styles.divider}>
+      <View style={styles.upload}>
         <AppText variant="label" color="textSecondary">
           Or upload the video
         </AppText>
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
   },
-  divider: {
-    gap: spacing.xs,
+  upload: {
+    gap: spacing.sm,
   },
 });

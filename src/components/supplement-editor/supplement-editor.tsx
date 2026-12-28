@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import {
   getGetSupplementQueryKey,
@@ -19,7 +19,8 @@ import { Icon } from '@/components/icon';
 import { NutritionFields } from '@/components/nutrition-fields';
 import { SheetFrame } from '@/components/sheet-frame';
 import { TextField } from '@/components/text-field';
-import { radius, spacing } from '@/constants/theme';
+import { RoundButton } from '@/components/round-button';
+import { card, size, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { SUPPLEMENT_INTAKES_KEY, SUPPLEMENTS_LIST_KEY } from '@/lib/query-client';
 import {
@@ -277,36 +278,6 @@ export function SupplementEditor({ categories, initial, supplement }: Props) {
   );
 }
 
-function RoundButton({
-  icon,
-  label,
-  onPress,
-  disabled,
-}: {
-  icon: 'add' | 'minus';
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
-  const styles = useStyles();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      hitSlop={4}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => [
-        styles.roundButton,
-        pressed && styles.pressed,
-        disabled && styles.disabled,
-      ]}>
-      <Icon name={icon} size={18} color="textSecondary" />
-    </Pressable>
-  );
-}
-
 const useStyles = themedStyles((colors) => ({
   flex: {
     flex: 1,
@@ -328,29 +299,12 @@ const useStyles = themedStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    minHeight: 48,
-  },
-  roundButton: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressed: {
-    backgroundColor: colors.border,
-  },
-  disabled: {
-    opacity: 0.4,
+    minHeight: size.control,
   },
   card: {
+    ...card(colors),
     gap: spacing.md,
     padding: spacing.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
   toggle: {
     flexDirection: 'row',
@@ -359,6 +313,6 @@ const useStyles = themedStyles((colors) => ({
     minHeight: 44,
   },
   removeRow: {
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
 }));

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Pressable, View } from 'react-native';
 
-import { radius, spacing } from '@/constants/theme';
+import { faded, radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { useTavernFeed } from '@/lib/tavern';
 import { themedStyles } from '@/lib/theme';
@@ -93,6 +93,6 @@ const useStyles = themedStyles((colors) => ({
     marginBottom: spacing.xs,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: faded.pressed,
   },
 }));

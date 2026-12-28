@@ -11,7 +11,7 @@ import { CookBadge } from '@/components/cook-badge';
 import { HandText } from '@/components/hand-drawn';
 import { Skeleton } from '@/components/skeleton';
 import { TavernFeed } from '@/components/tavern-feed';
-import { spacing } from '@/constants/theme';
+import { card, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 /** A cook's character card and the dishes they've pinned. */
@@ -67,14 +67,11 @@ export default function CookScreen() {
 
 const useStyles = themedStyles((colors) => ({
   card: {
+    ...card(colors),
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
     padding: spacing.lg,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   text: {
     flex: 1,

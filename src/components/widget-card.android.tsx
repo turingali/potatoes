@@ -1,8 +1,8 @@
 import { requireNativeModule } from 'expo';
 import { widgetsDirectory } from 'expo-widgets';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { radius, spacing } from '@/constants/theme';
+import { card, size, spacing } from '@/constants/theme';
 import { latestCalendarPicture } from '@/lib/calendar-files';
 import { themedStyles } from '@/lib/theme';
 
@@ -54,16 +54,13 @@ const useStyles = themedStyles((colors) => ({
     gap: spacing.sm,
   },
   row: {
+    ...card(colors),
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 60,
+    minHeight: size.row,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
   words: {
     flex: 1,

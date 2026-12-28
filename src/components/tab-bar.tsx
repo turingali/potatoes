@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { radius, spacing } from '@/constants/theme';
+import { border, faded, radius, spacing } from '@/constants/theme';
 import { showTabBar, tabBarHidden, useKeepTabBarForScreenReaders } from '@/lib/hide-on-scroll';
 import { mealTypeForTime, toDayParam } from '@/lib/meals';
 import { themedStyles } from '@/lib/theme';
@@ -152,7 +152,7 @@ const useStyles = themedStyles((colors) => ({
     padding: PAD,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: border.hold,
     borderColor: colors.border,
   },
   item: {
@@ -167,7 +167,7 @@ const useStyles = themedStyles((colors) => ({
     backgroundColor: colors.accentSoft,
   },
   pressed: {
-    opacity: 0.6,
+    opacity: faded.pressed,
   },
   add: {
     width: ITEM_HEIGHT,

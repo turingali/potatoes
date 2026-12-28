@@ -161,7 +161,7 @@ const useStyles = themedStyles((colors) => ({
   status: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing.xs,
   },
   dot: {
     width: 6,

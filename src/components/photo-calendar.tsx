@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { describeError } from '@/api/client';
 import { useListMeals } from '@/api/generated/endpoints';
 import type { Photo } from '@/api/generated/model';
-import { radius, spacing } from '@/constants/theme';
+import { border, faded, radius, spacing } from '@/constants/theme';
 import { monthRange, monthWeeks, photoByDay } from '@/lib/calendar';
 import { themedStyles } from '@/lib/theme';
 
@@ -176,11 +176,11 @@ const useStyles = themedStyles((colors) => ({
     opacity: 0.35,
   },
   pressed: {
-    opacity: 0.6,
+    opacity: faded.pressed,
   },
   today: {
     ...StyleSheet.absoluteFill,
-    borderWidth: 2,
+    borderWidth: border.picked,
     borderColor: colors.accent,
     borderRadius: radius.md,
   },

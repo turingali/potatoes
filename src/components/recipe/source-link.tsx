@@ -2,6 +2,7 @@ import { Linking, Pressable, StyleSheet } from 'react-native';
 
 import type { Recipe } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
+import { faded } from '@/constants/theme';
 
 const HANDLE = /^[A-Za-z0-9._]{1,30}$/;
 
@@ -36,6 +37,6 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   dim: {
-    opacity: 0.6,
+    opacity: faded.pressed,
   },
 });

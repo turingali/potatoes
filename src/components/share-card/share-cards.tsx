@@ -1,7 +1,7 @@
 import { format as formatDate, isToday } from 'date-fns';
 import { Image as CachedImage } from 'expo-image';
 import { useEffect, useState, type ComponentRef, type Ref } from 'react';
-import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { Meal, SupplementIntake, TavernPost } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
@@ -11,7 +11,7 @@ import { HandText, Sketch } from '@/components/hand-drawn';
 import { QualityStar } from '@/components/quality-star';
 import { Skeleton } from '@/components/skeleton';
 import { SummaryCard } from '@/components/summary-card';
-import { radius, spacing } from '@/constants/theme';
+import { border, radius, spacing } from '@/constants/theme';
 import { formatNumber, MEAL_TYPE_LABELS, type MealType } from '@/lib/meals';
 import { aboutPost, hasMacros, qualityStar } from '@/lib/tavern';
 import { themedStyles } from '@/lib/theme';
@@ -258,7 +258,7 @@ const useStyles = themedStyles((colors) => ({
     justifyContent: 'space-between',
     gap: spacing.sm,
     paddingTop: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: border.hold,
     borderTopColor: colors.border,
   },
   cook: {
