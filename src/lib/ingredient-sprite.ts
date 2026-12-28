@@ -96,4 +96,14 @@ export function ingredientSprite(name: string): FoodSprite {
   return COMPILED.find(([, re]) => re.test(n))?.[0] ?? 'bowl';
 }
 
+/** The food mentioned first in a lowercase name, or undefined if none is known. */
+export function firstFood(name: string): FoodSprite | undefined {
+  let first: { sprite: FoodSprite; at: number } | undefined;
+  for (const [sprite, re] of COMPILED) {
+    const at = name.search(re);
+    if (at >= 0 && (!first || at < first.at)) first = { sprite, at };
+  }
+  return first?.sprite;
+}
+
 export const RULE_SPRITES = RULES.map(([sprite]) => sprite);

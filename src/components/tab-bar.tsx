@@ -80,7 +80,7 @@ export function TabButton({
       {isFocused ? (
         <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={styles.pill} />
       ) : null}
-      <Icon name={icon} size={26} color={isFocused ? 'text' : 'textSecondary'} />
+      <Icon name={icon} size={26} color={isFocused ? 'ink' : 'textSecondary'} />
     </Pressable>
   );
 }

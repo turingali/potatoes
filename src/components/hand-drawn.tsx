@@ -12,7 +12,7 @@ import { themedStyles, useColors } from '@/lib/theme';
 type HandTextProps = TextProps & { size: number; color?: ColorName };
 
 /** Handwriting, for a few words at a time. It runs small: 16 looks like 13 in the text font. */
-export function HandText({ size, color = 'text', style, ...props }: HandTextProps) {
+export function HandText({ size, color = 'ink', style, ...props }: HandTextProps) {
   const colors = useColors();
   return (
     <Text
@@ -71,7 +71,7 @@ export function HandFrame({ children, style, contentStyle, muted }: HandFramePro
   const styles = useStyles();
   return (
     <View style={style}>
-      <View style={[styles.frame, { borderColor: muted ? colors.border : colors.text }, contentStyle]}>{children}</View>
+      <View style={[styles.frame, { borderColor: muted ? colors.border : colors.ink }, contentStyle]}>{children}</View>
     </View>
   );
 }

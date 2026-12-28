@@ -38,7 +38,7 @@ export function BananaMeter({ progress, width }: { progress: number; width: numb
 
   return (
     <View style={[size, styles.clip]} importantForAccessibility="no-hide-descendants">
-      <Image source={BANANA} style={[styles.layer, size]} tintColor={colors.accentSoft} fadeDuration={0} />
+      <Image source={BANANA} style={[styles.layer, size]} tintColor={colors.surfaceMuted} fadeDuration={0} />
       <Animated.View style={[styles.layer, styles.clip, size, window]}>
         <Animated.View style={paint}>
           <Image source={BANANA} style={size} fadeDuration={0} />

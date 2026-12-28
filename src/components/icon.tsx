@@ -45,7 +45,7 @@ type Props = {
   color?: ColorName;
 };
 
-export function Icon({ name, size = 20, color = 'text' }: Props) {
+export function Icon({ name, size = 20, color = 'ink' }: Props) {
   const colors = useColors();
   return <SymbolView name={ICONS[name]} size={size} tintColor={colors[color]} />;
 }

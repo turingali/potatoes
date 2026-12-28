@@ -5,7 +5,7 @@ import { radius, spacing } from '@/constants/theme';
 import { useGoals } from '@/lib/goals';
 import { formatNumber } from '@/lib/meals';
 import { dayTotals } from '@/lib/nutrition';
-import { themedStyles } from '@/lib/theme';
+import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { BananaMeter } from './banana-meter';
@@ -60,10 +60,10 @@ export function CalorieCard({
       </View>
 
       <View style={styles.macros}>
-        <Macro sketch="paneer" label="Protein" grams={t.proteinG} goal={goals.proteinG} />
-        <Macro sketch="bread" label="Carbs" grams={t.carbsG} goal={goals.carbsG} />
-        <Macro sketch="avocado" label="Fat" grams={t.fatG} goal={goals.fatG} />
-        <Macro sketch="leaf" label="Fiber" grams={t.fiberG} goal={goals.fiberG} />
+        <Macro sketch="paneer" label="Protein" grams={t.proteinG} goal={goals.proteinG} color="protein" isToday={isToday} />
+        <Macro sketch="bread" label="Carbs" grams={t.carbsG} goal={goals.carbsG} color="carbs" isToday={isToday} />
+        <Macro sketch="avocado" label="Fat" grams={t.fatG} goal={goals.fatG} color="fat" isToday={isToday} />
+        <Macro sketch="leaf" label="Fiber" grams={t.fiberG} goal={goals.fiberG} color="fiber" isToday={isToday} />
       </View>
 
       {missing ? (
@@ -75,8 +75,20 @@ export function CalorieCard({
   );
 }
 
-function Macro({ sketch, label, grams, goal }: { sketch: SketchName; label: string; grams: number; goal: number }) {
+type MacroProps = {
+  sketch: SketchName;
+  label: string;
+  grams: number;
+  goal: number;
+  color: 'protein' | 'carbs' | 'fat' | 'fiber';
+  isToday: boolean;
+};
+
+function Macro({ sketch, label, grams, goal, color, isToday }: MacroProps) {
+  const colors = useColors();
   const styles = useStyles();
+  const left = goal - Math.round(grams);
+  const status = left < 0 ? `${-left}g over` : left === 0 ? 'Goal met' : `${left}g ${isToday ? 'left' : 'under'}`;
   return (
     <View style={styles.macro}>
       <Sketch name={sketch} size={34} />
@@ -90,8 +102,11 @@ function Macro({ sketch, label, grams, goal }: { sketch: SketchName; label: stri
         </AppText>
       </AppText>
       <View style={styles.track}>
-        <View style={[styles.fill, { width: `${Math.min(100, (grams / goal) * 100)}%` }]} />
+        <View style={[styles.fill, { width: `${Math.min(100, (grams / goal) * 100)}%`, backgroundColor: colors[color] }]} />
       </View>
+      <AppText variant="caption" color="textSecondary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+        {status}
+      </AppText>
     </View>
   );
 }
@@ -154,6 +169,5 @@ const useStyles = themedStyles((colors) => ({
   fill: {
     height: '100%',
     borderRadius: 3,
-    backgroundColor: colors.accentFill,
   },
 }));

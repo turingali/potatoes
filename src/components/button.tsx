@@ -10,7 +10,7 @@ type Variant = 'primary' | 'secondary' | 'ghost';
 
 const VARIANTS: Record<Variant, { bg?: ColorName; pressedBg: ColorName; fg: ColorName; border?: ColorName }> = {
   primary: { bg: 'accentFill', pressedBg: 'accentFillPressed', fg: 'onAccent' },
-  secondary: { bg: 'surface', pressedBg: 'surfaceMuted', fg: 'text', border: 'border' },
+  secondary: { bg: 'surface', pressedBg: 'surfaceMuted', fg: 'ink', border: 'border' },
   ghost: { pressedBg: 'surfaceMuted', fg: 'accent' },
 };
 

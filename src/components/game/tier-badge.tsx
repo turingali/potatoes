@@ -14,7 +14,7 @@ export function TierBadge({ streak }: { streak: number }) {
   return (
     <View style={styles.tier} accessible accessibilityLabel={label}>
       <Sketch name="medal" size={24} faded={!tier} />
-      <HandText size={18} color={tier ? 'text' : 'textTertiary'}>
+      <HandText size={18} color={tier ? 'ink' : 'textTertiary'}>
         {tier ? tier.name : 'No tier'}
       </HandText>
       <AppText variant="caption" color="textSecondary" tabular>

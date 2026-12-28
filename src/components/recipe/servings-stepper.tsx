@@ -41,7 +41,7 @@ function StepButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [styles.stepButton, pressed && styles.pressed, disabled && styles.disabled]}>
-      <Icon name={icon} size={14} color="text" />
+      <Icon name={icon} size={14} color="ink" />
     </Pressable>
   );
 }

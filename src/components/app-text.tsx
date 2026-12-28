@@ -10,7 +10,7 @@ type Props = TextProps & {
   tabular?: boolean;
 };
 
-export function AppText({ variant = 'body', color = 'text', tabular, style, ...props }: Props) {
+export function AppText({ variant = 'body', color = variant === 'title' ? 'ink' : 'text', tabular, style, ...props }: Props) {
   const colors = useColors();
   return (
     <Text

@@ -137,14 +137,14 @@ const useStyles = themedStyles((colors) => ({
   },
   pipHit: {
     backgroundColor: colors.accentFill,
-    borderColor: colors.text,
+    borderColor: colors.ink,
   },
   pipMiss: {
     borderColor: colors.border,
     backgroundColor: colors.surfaceMuted,
   },
   pipToday: {
-    borderColor: colors.text,
+    borderColor: colors.ink,
     borderStyle: 'dashed',
   },
   pipFuture: {

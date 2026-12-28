@@ -133,8 +133,6 @@ export default function TodayScreen() {
           <>
             <CalorieCard meals={meals} intakes={intakes} isToday={isToday(day)} />
             {game ? <Hotbar entries={game.hotbar} day={day} dayMeals={meals} /> : null}
-            <BuffBar buffs={buffs} isToday={isToday(day)} />
-            <SupplementsCard day={day} intakes={intakes} />
             {meals.length === 0 ? (
               <StateMessage
                 title={isToday(day) ? 'Nothing logged yet' : 'Nothing logged this day'}
@@ -149,6 +147,8 @@ export default function TodayScreen() {
                 ) : null;
               })
             )}
+            <BuffBar buffs={buffs} isToday={isToday(day)} />
+            <SupplementsCard day={day} intakes={intakes} />
             {game ? <BossCard boss={game.boss} /> : null}
           </>
         )}

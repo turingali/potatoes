@@ -3,24 +3,27 @@ import '@/global.css';
 import type { TextStyle } from 'react-native';
 
 /**
- * One blue. Day: blue ink on white paper. Dark: white ink on soft charcoal, with blue buttons.
- * The four nutrients are shades of the blue too. Other colours come from the drawings; red words
- * are only for error messages.
+ * One blue, for the handwriting and what you can tap. Day: navy words on white cards, on a very
+ * light blue page. Dark: white words on soft charcoal, with blue buttons. The four nutrients have
+ * their own colours; other colours come from the drawings, and red words are only for errors.
  * Accent and text pass WCAG AA (4.5:1) on every surface in both.
  * Components read these with `useColors` or `themedStyles` from lib/theme.
  */
 const day = {
-  background: '#FFFFFF',
+  background: '#F4F6FD',
   surface: '#FFFFFF',
-  surfaceMuted: '#EEF1FB',
+  surfaceMuted: '#E9EDFA',
   /** The selected segment, lifted off a muted track. */
   raised: '#FFFFFF',
-  border: '#B4C0EA',
+  border: '#C9D2F0',
   shadow: '#2A42AA',
 
-  text: '#2A42AA',
-  textSecondary: '#4A5FBC',
-  textTertiary: '#5266BC',
+  text: '#1A2145',
+  textSecondary: '#505A80',
+  textTertiary: '#5B6488',
+
+  /** Handwriting, hand-drawn outlines, and the icons and quiet buttons you tap. */
+  ink: '#2A42AA',
 
   /** Blue words, icons and outlines. */
   accent: '#2A42AA',
@@ -38,10 +41,11 @@ const day = {
   danger: '#C62828',
   dangerSoft: '#FDE8E8',
 
-  protein: '#2A42AA',
-  carbs: '#6C82DC',
-  fat: '#9BABEC',
-  fiber: '#1B2A6E',
+  /** Each nutrient is the colour of its picture, or blue for protein. For bars and dots, not words. */
+  protein: '#3F5BD9',
+  carbs: '#D07A22',
+  fat: '#749C34',
+  fiber: '#2F7D4F',
 };
 
 export type Colors = typeof day;
@@ -59,6 +63,8 @@ const dark: Colors = {
   textSecondary: '#C8CBD4',
   textTertiary: '#B0B4BF',
 
+  ink: '#F4F5F8',
+
   accent: '#B4C0FF',
   accentPressed: '#CBD3FF',
   accentSoft: '#37416F',
@@ -70,10 +76,10 @@ const dark: Colors = {
   danger: '#F6A19A',
   dangerSoft: '#523236',
 
-  protein: '#F4F5F8',
-  carbs: '#B4C0FF',
-  fat: '#8DA0F8',
-  fiber: '#637CF0',
+  protein: '#8FA2FF',
+  carbs: '#F0A552',
+  fat: '#A9CC62',
+  fiber: '#5DB585',
 };
 
 export const palettes = { day, dark };
