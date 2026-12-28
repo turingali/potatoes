@@ -1,4 +1,3 @@
-import Constants from 'expo-constants';
 import { format } from 'date-fns';
 import { createdAt } from 'expo-updates';
 import { StyleSheet, View } from 'react-native';
@@ -6,14 +5,17 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from './app-text';
 
 /**
- * The installed version, and when the update that's running was made. The version only changes
- * with a new install; the time changes with every update sent to the phone.
+ * The version people see. Raise it with every update; 1.0.0 is the launch. It's separate from
+ * `version` in app.json, which has to match the installed app for updates to reach it.
  */
+const APP_VERSION = '0.9.0';
+
+/** The version, and when the update that's running was made. */
 export function AppVersion() {
   return (
     <View accessible style={styles.version}>
       <AppText variant="caption" color="textSecondary">
-        Version {Constants.expoConfig?.version}
+        Version {APP_VERSION}
       </AppText>
       {createdAt ? (
         <AppText variant="caption" color="textTertiary">

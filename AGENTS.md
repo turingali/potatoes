@@ -39,3 +39,4 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+- Every update sent to phones raises `APP_VERSION` in `src/components/app-version.tsx` (0.9.0 → 0.9.1; 1.0.0 is the launch). Leave `version` in `app.json` alone unless the app needs a new install: installed apps only accept updates for their own version.
