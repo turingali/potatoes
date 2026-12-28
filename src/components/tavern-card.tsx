@@ -9,13 +9,14 @@ import type { TavernPost } from '@/api/generated/model';
 import { radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { usePendingPhoto } from '@/lib/photo-uploads';
-import { aboutPost, hasMacros, useLikePost, useRemovePost } from '@/lib/tavern';
+import { aboutPost, hasMacros, useRemovePost } from '@/lib/tavern';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { CookBadge } from './cook-badge';
 import { showAlert } from './dialog';
 import { Icon } from './icon';
+import { LikeButton } from './like-button';
 import { MacroLine } from './macro-line';
 import { photoSource } from './meal-photo';
 import { PhotoPeek } from './photo-peek';
@@ -23,18 +24,14 @@ import { Sketch } from './hand-drawn';
 import { QualityStar } from './quality-star';
 import { ShareCardSheet } from './share-card/share-card-sheet';
 
-// Notes pinned to the board, each at a slightly different angle.
-const TILTS = ['-0.6deg', '0.4deg', '-0.2deg', '0.7deg'];
-
 type Props = {
   post: TavernPost;
-  index: number;
-  /** Hide the cook row on the cook's own profile. */
-  showCook?: boolean;
+  /** Called once your own dish is off the board. */
+  onRemoved: () => void;
 };
 
-/** One pinned dish on the Tavern board. */
-export function TavernCard({ post, index, showCook = true }: Props) {
+/** One dish in full. Your own can be shared or taken down here. */
+export function TavernCard({ post, onRemoved }: Props) {
   const styles = useStyles();
   const router = useRouter();
   const [peeking, setPeeking] = useState(false);
@@ -54,7 +51,7 @@ export function TavernCard({ post, index, showCook = true }: Props) {
     router.push({ pathname: '/cook/[username]', params: { username: post.cook.username } });
 
   return (
-    <View style={[styles.note, { transform: [{ rotate: TILTS[index % TILTS.length] }] }]}>
+    <View style={styles.note}>
       <View style={styles.pin} importantForAccessibility="no-hide-descendants">
         <Sketch name="pin" size={30} />
       </View>
@@ -85,18 +82,17 @@ export function TavernCard({ post, index, showCook = true }: Props) {
       ) : null}
 
       <View style={styles.body}>
-        {showCook ? (
+        {!post.mine ? (
           <View style={styles.cookRow}>
             <Pressable
               onPress={openCook}
               hitSlop={6}
               accessibilityRole="link"
-              accessibilityLabel={`Cook ${post.cook.username}${post.mine ? ', you' : ''}. Opens their profile.`}
+              accessibilityLabel={`Cook ${post.cook.username}. Opens their profile.`}
               style={({ pressed }) => [styles.cook, pressed && styles.pressed]}>
               <CookBadge username={post.cook.username} pictureUrl={post.cook.pictureUrl} size={28} />
               <AppText variant="label" numberOfLines={1} style={styles.flexShrink}>
                 @{post.cook.username}
-                {post.mine ? ' (you)' : ''}
               </AppText>
             </Pressable>
             <AppText variant="caption" color="textSecondary">
@@ -108,19 +104,19 @@ export function TavernCard({ post, index, showCook = true }: Props) {
             <AppText variant="caption" color="textSecondary">
               {post.tavernOnly ? 'Posted' : 'Pinned'} {when}
             </AppText>
-            {post.mine ? <RemoveButton post={post} /> : null}
+            <RemoveButton post={post} onRemoved={onRemoved} />
           </View>
         )}
 
         <View style={styles.titleRow}>
-          <AppText variant="heading" numberOfLines={2} style={styles.flex}>
+          <AppText variant="heading" style={styles.flex}>
             {post.name}
           </AppText>
           <QualityStar totals={post.totals} />
         </View>
 
         {about ? (
-          <AppText variant="caption" color="textSecondary" numberOfLines={post.tavernOnly ? undefined : 2}>
+          <AppText variant="caption" color="textSecondary">
             {about}
           </AppText>
         ) : null}
@@ -153,7 +149,7 @@ export function TavernCard({ post, index, showCook = true }: Props) {
 }
 
 /** Takes your dish off the board: deletes a posted dish, or unpins a logged meal. */
-function RemoveButton({ post }: { post: TavernPost }) {
+function RemoveButton({ post, onRemoved }: { post: TavernPost; onRemoved: () => void }) {
   const styles = useStyles();
   const remove = useRemovePost(post);
   const confirm = () =>
@@ -166,7 +162,8 @@ function RemoveButton({ post }: { post: TavernPost }) {
           text: post.tavernOnly ? 'Delete' : 'Take it off',
           style: 'destructive',
           onPress: () =>
-            remove.mutate(undefined, { onError: (e) => showAlert('That didn’t work', describeError(e)) }),
+            // Not mutate's callbacks: they're skipped once the dish is gone from the screen.
+            void remove.mutateAsync().then(onRemoved, (e) => showAlert('That didn’t work', describeError(e))),
         },
       ],
     );
@@ -179,51 +176,6 @@ function RemoveButton({ post }: { post: TavernPost }) {
       accessibilityLabel={post.tavernOnly ? `Delete ${post.name}` : `Take ${post.name} off the Tavern`}
       style={({ pressed }) => (pressed || remove.isPending) && styles.pressed}>
       <Icon name="trash" size={18} color="textSecondary" />
-    </Pressable>
-  );
-}
-
-function likesLabel(count: number) {
-  return `${count} ${count === 1 ? 'like' : 'likes'}`;
-}
-
-/**
- * The heart and its like count, shown on every dish, 0 included. Others tap it to like the dish;
- * on your own dish it only shows how many likes it got.
- */
-function LikeButton({ post }: { post: TavernPost }) {
-  const styles = useStyles();
-  const like = useLikePost(post.id);
-  const count = (
-    <AppText variant="label" tabular color={post.liked ? 'accent' : 'textSecondary'}>
-      {formatNumber(post.likeCount)}
-    </AppText>
-  );
-
-  if (post.mine) {
-    const hasLikes = post.likeCount > 0;
-    return (
-      <View style={styles.likes} accessibilityLabel={likesLabel(post.likeCount)}>
-        <Icon name={hasLikes ? 'heartFill' : 'heart'} size={16} color={hasLikes ? 'accent' : 'textSecondary'} />
-        {count}
-      </View>
-    );
-  }
-  return (
-    <Pressable
-      onPress={() => like.mutate({})}
-      hitSlop={8}
-      accessibilityRole="button"
-      accessibilityState={{ selected: post.liked }}
-      accessibilityLabel={`Like ${post.name}`}
-      accessibilityValue={{ text: likesLabel(post.likeCount) }}
-      style={({ pressed }) => [
-        styles.likeButton,
-        post.liked && styles.likeButtonLiked,
-        pressed && styles.shareButtonPressed,
-      ]}>
-      <Icon name={post.liked ? 'heartFill' : 'heart'} size={18} color={post.liked ? 'accent' : 'textSecondary'} />
-      {count}
     </Pressable>
   );
 }
@@ -294,26 +246,6 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceMuted,
-  },
-  likes: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    height: 40,
-  },
-  likeButton: {
-    minWidth: 40,
-    height: 40,
-    borderRadius: 20,
-    paddingHorizontal: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.surfaceMuted,
-  },
-  likeButtonLiked: {
-    backgroundColor: colors.accentSoft,
   },
   shareButtonPressed: {
     backgroundColor: colors.border,

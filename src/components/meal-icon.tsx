@@ -5,7 +5,7 @@ import { FOOD_SPRITES } from '@/lib/food-sprites';
 import { mealSprite } from '@/lib/meal-sprite';
 
 /** Pixel picture of a meal, for when it has no photo. */
-export function MealIcon({ meal, size }: { meal: Meal; size: number }) {
+export function MealIcon({ meal, size }: { meal: Pick<Meal, 'name' | 'items'>; size: number }) {
   const sprite = mealSprite(meal.name, meal.items.map((i) => i.name));
   return (
     <Image

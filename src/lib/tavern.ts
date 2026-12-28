@@ -41,8 +41,11 @@ const PAGE_SIZE = 15;
 /** Whose dishes to show: one cook's, your own, or everyone else's. */
 export type TavernSource = { username: string } | { who: 'mine' | 'others' };
 
-/** Dishes on the board, newest first. */
-export function useTavernFeed(source: TavernSource) {
+/** How often an open board looks for new dishes and likes. */
+const LIVE_MS = 20_000;
+
+/** Dishes on the board, newest first. A live one keeps itself up to date, less often the more pages are loaded. */
+export function useTavernFeed(source: TavernSource, { live = false } = {}) {
   return useInfiniteQuery({
     queryKey: 'username' in source ? [...COOKS_KEY, source.username, 'posts'] : [...TAVERN_KEY, source.who],
     queryFn: ({ pageParam }): Promise<TavernPage> => {
@@ -53,6 +56,7 @@ export function useTavernFeed(source: TavernSource) {
     },
     initialPageParam: '',
     getNextPageParam: (last) => last.nextCursor,
+    refetchInterval: (query) => (live ? LIVE_MS * Math.max(1, query.state.data?.pages.length ?? 0) : false),
   });
 }
 
@@ -71,6 +75,15 @@ function setLikeState(queryClient: QueryClient, postId: string, like: LikeState)
         : data,
     );
   }
+}
+
+/** Drops refreshes already under way, so they can't undo a tap. First loads are left to finish. */
+function cancelRefreshes(queryClient: QueryClient) {
+  return Promise.all(
+    [TAVERN_KEY, COOKS_KEY].map((queryKey) =>
+      queryClient.cancelQueries({ queryKey, predicate: (q) => q.state.data !== undefined }, { revert: false }),
+    ),
+  );
 }
 
 /** One tap on a heart. Its direction is set when the tap is queued, from the hearts before it. */
@@ -110,13 +123,13 @@ export function useLikePost(postId: string) {
         likeCount: Math.max(0, post.likeCount + (tap.liked ? 1 : -1)),
       });
       // Stop refetches that started before the tap from overwriting it.
-      await Promise.all([
-        queryClient.cancelQueries({ queryKey: TAVERN_KEY }, { revert: false }),
-        queryClient.cancelQueries({ queryKey: COOKS_KEY }, { revert: false }),
-      ]);
+      await cancelRefreshes(queryClient);
     },
-    onSuccess: (like) => {
+    onSuccess: async (like) => {
       confirmedLikes.set(postId, like);
+      if (!isLastTap()) return;
+      // A live refresh that began before the server had this tap would put the old heart back.
+      await cancelRefreshes(queryClient);
       if (!isLastTap()) return;
       setLikeState(queryClient, postId, like);
       confirmedLikes.delete(postId);

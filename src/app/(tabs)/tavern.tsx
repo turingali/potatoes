@@ -1,33 +1,59 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback } from 'react';
+import { BackHandler } from 'react-native';
 
-import { Button } from '@/components/button';
 import { SwipeTabs } from '@/components/swipe-tabs';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { TavernFeed } from '@/components/tavern-feed';
 import { spacing } from '@/constants/theme';
+import { showTabBar } from '@/lib/hide-on-scroll';
 
-type TavernTab = 'cooks' | 'you';
+type TavernTab = 'everyone' | 'you';
 
-/** Everyone else's dishes and your own, side by side. The tab lives in the URL (?tab=you). */
+/**
+ * The board: other cooks' dishes, and your own a tap or swipe away. A note on the first
+ * opens the second. The tab lives in the URL (?tab=you).
+ */
 export default function TavernScreen() {
   const router = useRouter();
   const tabBarSpace = useTabBarSpace();
   const { tab } = useLocalSearchParams<{ tab?: string }>();
-  const post = () => router.push('/post-dish');
+  const mine = tab === 'you';
+
+  const show = useCallback(
+    (key: TavernTab) => {
+      showTabBar();
+      router.setParams({ tab: key === 'you' ? 'you' : undefined });
+    },
+    [router],
+  );
+
+  // Android's back button returns to everyone's dishes first.
+  useFocusEffect(
+    useCallback(() => {
+      if (!mine) return;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        show('everyone');
+        return true;
+      });
+      return () => subscription.remove();
+    }, [mine, show]),
+  );
 
   return (
     <SwipeTabs<TavernTab>
-      selected={tab === 'you' ? 'you' : 'cooks'}
-      onSelect={(key) => router.setParams({ tab: key === 'you' ? 'you' : undefined })}
-      action={<Button label="Post" icon="add" compact onPress={post} />}
+      selected={mine ? 'you' : 'everyone'}
+      onSelect={show}
       tabs={[
         {
-          key: 'cooks',
-          label: 'Other cooks',
+          key: 'everyone',
+          label: 'Everyone',
           page: (
             <TavernFeed
               source={{ who: 'others' }}
-              paddingTop={spacing.lg}
+              active={!mine}
+              onOpenMine={() => show('you')}
+              paddingTop={spacing.xl}
               paddingBottom={tabBarSpace}
               empty={{
                 title: 'No dishes from others yet',
@@ -38,16 +64,17 @@ export default function TavernScreen() {
         },
         {
           key: 'you',
-          label: 'You',
+          label: 'My dishes',
           page: (
             <TavernFeed
               source={{ who: 'mine' }}
-              paddingTop={spacing.lg}
+              active={mine}
+              paddingTop={spacing.xl}
               paddingBottom={tabBarSpace}
               empty={{
                 title: 'You haven’t posted yet',
                 description: 'Made something good? Show it off.',
-                action: { label: 'Post a dish', onPress: post },
+                action: { label: 'Post a dish', onPress: () => router.push('/post-dish') },
               }}
             />
           ),
