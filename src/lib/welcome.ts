@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
 
 import { track } from '@/lib/analytics';
+import { markNewsSeen } from '@/lib/whats-new';
 
 const KEY = 'potatoes.welcomed';
 
@@ -34,6 +35,8 @@ export function useWelcomed(): boolean | undefined {
 export function finishWelcome({ skipped }: { skipped: boolean }) {
   track('welcome_finished', { skipped });
   set(true);
+  // Nothing is news to someone who just arrived.
+  markNewsSeen();
   // If it can't be saved, the stories just show once more.
   SecureStore.setItemAsync(KEY, '1').catch(() => {});
 }
