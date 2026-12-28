@@ -13,7 +13,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { ListGroup } from '@/components/list-group';
 import { photoSource } from '@/components/meal-photo';
 import { SegmentedControl } from '@/components/segmented-control';
-import { border, faded, radius, size, spacing } from '@/constants/theme';
+import { border, faded, iconSize, radius, size, spacing } from '@/constants/theme';
 import { formatAmount } from '@/lib/meals';
 import { themedStyles } from '@/lib/theme';
 
@@ -91,7 +91,7 @@ export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
                   </AppText>
                   <ServingsStepper value={servings} onChange={setServings} />
                 </View>
-                <ListGroup inset={spacing.lg + 22 + spacing.md + FOOD_ICON_WIDTH + spacing.md}>
+                <ListGroup inset={spacing.lg + iconSize.lg + spacing.md + FOOD_ICON_WIDTH + spacing.md}>
                   {recipe.ingredients.map((item) => (
                     <IngredientRow
                       key={item.id}
@@ -160,7 +160,7 @@ function CookingSteps({ steps }: { steps: string[] }) {
     <ListGroup inset={spacing.lg}>
       {steps.map((step, i) => (
         <View key={i} style={styles.step}>
-          <AppText variant="caption" color="textTertiary" tabular style={styles.stepNumber}>
+          <AppText variant="caption" color="textTertiary" style={styles.stepNumber}>
             {String(i + 1).padStart(2, '0')}
           </AppText>
           <AppText variant="body" style={styles.flex}>
@@ -191,16 +191,16 @@ function IngredientRow({
       accessibilityState={{ checked }}
       accessibilityLabel={`${name}, ${amount}`}
       style={({ pressed }) => [styles.ingredient, pressed && styles.pressed]}>
-      <Icon name={checked ? 'checkCircle' : 'circle'} size={22} color={checked ? 'accent' : 'textTertiary'} />
+      <Icon name={checked ? 'checkCircle' : 'circle'} size={iconSize.lg} color={checked ? 'accent' : 'textTertiary'} />
       <FoodIcon name={name} checked={checked} />
       <AppText
-        variant="body"
+        variant="row"
         color={checked ? 'textTertiary' : 'text'}
         style={[styles.flex, checked && styles.struck]}
         numberOfLines={2}>
         {name}
       </AppText>
-      <AppText variant="label" color={checked ? 'textTertiary' : 'textSecondary'} tabular>
+      <AppText variant="label" color={checked ? 'textTertiary' : 'textSecondary'}>
         {amount}
       </AppText>
     </Pressable>
@@ -227,7 +227,7 @@ function IconButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [styles.iconButton, pressed && styles.pressed, disabled && styles.disabled]}>
-      <Icon name={icon} size={20} color="ink" />
+      <Icon name={icon} size={iconSize.md} color="ink" />
     </Pressable>
   );
 }

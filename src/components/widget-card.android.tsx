@@ -33,7 +33,7 @@ export function WidgetCard() {
   const styles = useStyles();
   return (
     <View style={styles.section}>
-      <AppText variant="label" color="textSecondary" accessibilityRole="header">
+      <AppText variant="heading" accessibilityRole="header">
         Home screen widget
       </AppText>
       <View style={styles.row}>

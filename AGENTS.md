@@ -48,4 +48,5 @@ Everything visual comes from `src/constants/theme.ts`; its comments say what eac
 - Lines have meanings: `border.hold` around things that only hold things, `border.touch` around things you tap or type in, `border.picked` for the chosen one, dashed for an empty place waiting for something.
 - Cards spread `card(colors)`, Tavern notes `note(colors)`. A list of similar things is one `ListGroup`, with dividers starting where the text starts.
 - Spacing: 16 at the page edge and inside cards, 8 from a heading to what it names, 12 between cards of one kind, 24 between sections.
+- Text uses the six `typography` styles: page titles are handwritten, parts of a page are `heading`, things in a list are `row`. Icons use `iconSize`.
 - Reuse `Button`, `RoundButton`, `AddButton`, `Chip`, `Dropdown` and `TextField` instead of styling a new `Pressable`. Controls side by side share a height from `size`.

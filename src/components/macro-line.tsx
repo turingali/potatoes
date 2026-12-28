@@ -19,7 +19,7 @@ export function MacroLine({ grams }: { grams: Grams }) {
           <AppText variant="caption" color="textSecondary">
             {short}
           </AppText>
-          <AppText variant="caption" tabular>
+          <AppText variant="caption">
             {Math.round(grams[field])}g
           </AppText>
         </View>

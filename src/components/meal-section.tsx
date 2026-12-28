@@ -41,7 +41,7 @@ export function MealSection({ mealType, meals, onPressMeal }: Props) {
           {label}
         </AppText>
         {hasKcal ? (
-          <AppText variant="label" color="textSecondary" tabular>
+          <AppText variant="label" color="textSecondary">
             {formatNumber(kcal)} kcal
           </AppText>
         ) : null}
@@ -120,7 +120,7 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
         </View>
         <View style={styles.rowText}>
           <View style={styles.nameRow}>
-            <AppText variant="body" numberOfLines={1} style={styles.flexShrink}>
+            <AppText variant="row" numberOfLines={1} style={styles.flexShrink}>
               {meal.name}
             </AppText>
             {meal.sharedAt ? (
@@ -133,7 +133,7 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
             {detail} · {time}
           </AppText>
         </View>
-        <AppText variant="label" color={mealHasKcal(meal) ? 'text' : 'textTertiary'} tabular>
+        <AppText variant="label" color={mealHasKcal(meal) ? 'text' : 'textTertiary'}>
           {kcal}
         </AppText>
       </Pressable>

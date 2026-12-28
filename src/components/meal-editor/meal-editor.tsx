@@ -16,7 +16,7 @@ import { MealPhotoField } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
 import { SwitchRow } from '@/components/switch-row';
 import { AddButton } from '@/components/add-button';
-import { fonts, radius, size, spacing } from '@/constants/theme';
+import { fonts, iconSize, radius, size, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import {
   defaultMealName,
@@ -258,7 +258,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
           style={styles.flex}
           accessible
           accessibilityLabel={`Total ${totals.kcal} calories, protein ${Math.round(totals.proteinG)} grams, carbs ${Math.round(totals.carbsG)} grams, fat ${Math.round(totals.fatG)} grams, fiber ${Math.round(totals.fiberG)} grams`}>
-          <AppText variant="heading" tabular>
+          <AppText variant="heading">
             {formatNumber(totals.kcal)} kcal
           </AppText>
           <MacroLine grams={totals} />
@@ -279,7 +279,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
 
       {pickedSaved ? (
         <View style={styles.notice}>
-          <Icon name="bookmark" size={14} color="accentPressed" />
+          <Icon name="bookmark" size={iconSize.sm} color="accentPressed" />
           <AppText variant="caption" color="accentPressed" style={styles.flex}>
             {alsoUpdateSaved
               ? `From “${pickedSaved.name}”. Saving also updates the saved meal.`

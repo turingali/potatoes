@@ -118,7 +118,7 @@ export function PostCard({ post, ref }: CardProps) {
         </AppText>
         <View style={styles.numbers}>
           {kcal ? (
-            <AppText variant="title" tabular>
+            <AppText variant="title">
               {kcal}
             </AppText>
           ) : null}

@@ -85,7 +85,7 @@ export default function DailyGoalsScreen() {
         </>
       }>
       <AppText variant="body" color="textSecondary">
-        What you want to eat in a day. Today, your buffs and the weekly boss all use these.
+        What you want to eat in a day. Today, your boosts and the weekly boss all use these.
       </AppText>
       <View style={styles.grid}>
         <TextField label="Calories" suffix="kcal" {...field('kcal')} />

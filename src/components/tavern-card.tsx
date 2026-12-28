@@ -6,7 +6,7 @@ import { Pressable, View } from 'react-native';
 
 import { describeError } from '@/api/client';
 import type { TavernPost } from '@/api/generated/model';
-import { faded, note, radius, spacing } from '@/constants/theme';
+import { faded, iconSize, note, radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { usePendingPhoto } from '@/lib/photo-uploads';
 import { aboutPost, hasMacros, useRemovePost } from '@/lib/tavern';
@@ -125,7 +125,7 @@ export function TavernCard({ post, onRemoved }: Props) {
         <View style={styles.bottomRow}>
           <View style={styles.macros}>
             {kcal ? (
-              <AppText variant="label" tabular>
+              <AppText variant="label">
                 {kcal}
               </AppText>
             ) : null}
@@ -169,7 +169,7 @@ function RemoveButton({ post, onRemoved }: { post: TavernPost; onRemoved: () => 
       accessibilityRole="button"
       accessibilityLabel={post.tavernOnly ? `Delete ${post.name}` : `Take ${post.name} off the Tavern`}
       style={({ pressed }) => (pressed || remove.isPending) && styles.pressed}>
-      <Icon name="trash" size={18} color="textSecondary" />
+      <Icon name="trash" size={iconSize.md} color="textSecondary" />
     </Pressable>
   );
 }

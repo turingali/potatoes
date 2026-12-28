@@ -20,7 +20,7 @@ const SPRING = { damping: 26, stiffness: 320, mass: 0.7 };
 
 /**
  * A quiet segmented control: one raised thumb that springs between equal-width segments.
- * Counts sit beside each label in tabular figures. Reduce Motion: the thumb moves instantly.
+ * Counts sit beside each label. Reduce Motion: the thumb moves instantly.
  */
 export function SegmentedControl<K extends string>({ segments, selected, onSelect }: Props<K>) {
   const styles = useStyles();
@@ -60,7 +60,7 @@ export function SegmentedControl<K extends string>({ segments, selected, onSelec
               {s.label}
             </AppText>
             {s.count != null ? (
-              <AppText variant="caption" color={active ? 'textSecondary' : 'textTertiary'} tabular>
+              <AppText variant="caption" color={active ? 'textSecondary' : 'textTertiary'}>
                 {s.count}
               </AppText>
             ) : null}

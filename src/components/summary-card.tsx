@@ -29,7 +29,7 @@ export function SummaryCard({ meals, intakes }: { meals: Meal[]; intakes: Supple
         <HandText size={34}>
           {formatNumber(t.kcal)}
         </HandText>
-        <AppText variant="caption" color="textSecondary" tabular>
+        <AppText variant="caption" color="textSecondary">
           / {formatNumber(goals.kcal)} kcal
         </AppText>
       </View>
@@ -61,9 +61,9 @@ function Macro({ label, grams, goal, color }: { label: string; grams: number; go
       </AppText>
       {/* Bar right under the one-line label, so all four bars sit on the same line. */}
       <SegmentBar value={grams} max={goal} segments={5} height={6} color={color} />
-      <AppText variant="label" tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+      <AppText variant="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
         {Math.round(grams)}
-        <AppText variant="caption" color="textTertiary" tabular>
+        <AppText variant="caption" color="textTertiary">
           /{goal}g
         </AppText>
       </AppText>

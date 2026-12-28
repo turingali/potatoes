@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { border, faded, radius, spacing } from '@/constants/theme';
+import { border, faded, iconSize, radius, spacing } from '@/constants/theme';
 import { showTabBar, tabBarHidden, useKeepTabBarForScreenReaders } from '@/lib/hide-on-scroll';
 import { mealTypeForTime, toDayParam } from '@/lib/meals';
 import { themedStyles } from '@/lib/theme';
@@ -80,7 +80,7 @@ export function TabButton({
       {isFocused ? (
         <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={styles.pill} />
       ) : null}
-      <Icon name={icon} size={26} color={isFocused ? 'ink' : 'textSecondary'} />
+      <Icon name={icon} size={iconSize.lg} color={isFocused ? 'ink' : 'textSecondary'} />
     </Pressable>
   );
 }
@@ -121,7 +121,7 @@ function AddButton() {
       accessibilityRole="button"
       accessibilityLabel={action.label}
       style={({ pressed }) => [styles.add, pressed && styles.addPressed]}>
-      <Icon name="add" size={26} color="onAccent" />
+      <Icon name="add" size={iconSize.lg} color="onAccent" />
     </Pressable>
   );
 }

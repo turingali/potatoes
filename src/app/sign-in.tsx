@@ -49,7 +49,7 @@ export default function SignInScreen() {
           potatoes
         </HandText>
         <AppText variant="body" color="textSecondary" style={styles.tagline}>
-          Track what you eat. Earn buffs. Beat the weekly boss.
+          Track what you eat. Earn boosts. Beat the weekly boss.
         </AppText>
       </View>
 

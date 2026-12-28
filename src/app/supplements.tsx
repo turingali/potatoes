@@ -11,7 +11,7 @@ import { Icon } from '@/components/icon';
 import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { ListGroup } from '@/components/list-group';
-import { radius, size, spacing } from '@/constants/theme';
+import { iconSize, radius, size, spacing } from '@/constants/theme';
 import { formatDose, hasSupplementNutrition, nutritionSummary } from '@/lib/supplements';
 import { themedStyles, useColors } from '@/lib/theme';
 
@@ -75,10 +75,10 @@ export default function SupplementsScreen() {
                 accessibilityHint="Opens it to edit"
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
                 <View style={styles.iconWrap}>
-                  <Icon name="pill" size={18} color="accent" />
+                  <Icon name="supplement" size={iconSize.md} color="accent" />
                 </View>
                 <View style={styles.flex}>
-                  <AppText variant="body" numberOfLines={1}>
+                  <AppText variant="row" numberOfLines={1}>
                     {s.displayName}
                   </AppText>
                   <AppText variant="caption" color="textSecondary" numberOfLines={1}>
@@ -91,7 +91,7 @@ export default function SupplementsScreen() {
                     </AppText>
                   ) : null}
                 </View>
-                <Icon name="chevronRight" size={14} color="textTertiary" />
+                <Icon name="chevronRight" size={iconSize.sm} color="textTertiary" />
               </Pressable>
             );
           })}

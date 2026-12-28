@@ -30,7 +30,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <AppText variant="heading" accessibilityRole="header">
-          Hotbar
+          Quick add
         </AppText>
         {entries.length === 0 ? (
           <AppText variant="caption" color="textSecondary">
@@ -67,7 +67,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
                   </HandText>
                   {count > 0 ? (
                     <View style={styles.dayCount}>
-                      <AppText variant="caption" tabular color="onAccent" style={styles.dayCountText}>
+                      <AppText variant="caption" color="onAccent" style={styles.dayCountText}>
                         {count}
                       </AppText>
                     </View>

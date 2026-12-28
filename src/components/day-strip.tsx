@@ -1,7 +1,7 @@
 import { addDays, addWeeks, format, isAfter, isSameDay, startOfToday, startOfWeek } from 'date-fns';
 import { Pressable, View } from 'react-native';
 
-import { radius, size, spacing } from '@/constants/theme';
+import { iconSize, radius, size, spacing } from '@/constants/theme';
 import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -47,7 +47,7 @@ export function DayStrip({ selected, onSelect }: Props) {
               <AppText variant="caption" color={isSelected ? 'onAccent' : 'textSecondary'}>
                 {format(day, 'EEEEE')}
               </AppText>
-              <AppText variant="label" color={isSelected ? 'onAccent' : 'text'} tabular>
+              <AppText variant="label" color={isSelected ? 'onAccent' : 'text'}>
                 {format(day, 'd')}
               </AppText>
               <View
@@ -96,7 +96,7 @@ function ArrowButton({
         pressed && styles.arrowPressed,
         disabled && styles.dayFuture,
       ]}>
-      <Icon name={direction === 'left' ? 'chevronLeft' : 'chevronRight'} size={16} color="textSecondary" />
+      <Icon name={direction === 'left' ? 'chevronLeft' : 'chevronRight'} size={iconSize.sm} color="textSecondary" />
     </Pressable>
   );
 }

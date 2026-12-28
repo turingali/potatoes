@@ -3,11 +3,11 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { border, radius, size, spacing } from '@/constants/theme';
+import { BAR_TITLE, border, radius, size, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 import { isDrawnSheet } from '@/lib/typing-sheets';
 
-import { AppText } from './app-text';
+import { HandText } from './hand-drawn';
 import { RoundButton } from './round-button';
 
 type Props = {
@@ -32,9 +32,9 @@ export function SheetFrame({ title, header, footer, children }: Props) {
       <View style={styles.header}>
         <View style={styles.title}>
           {header ?? (
-            <AppText variant="heading" accessibilityRole="header">
+            <HandText size={BAR_TITLE} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
               {title}
-            </AppText>
+            </HandText>
           )}
         </View>
         <RoundButton icon="close" label="Close" onPress={() => router.back()} />

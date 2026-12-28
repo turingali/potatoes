@@ -43,7 +43,7 @@ export function AppIconPicker() {
 
   return (
     <View style={styles.section}>
-      <AppText variant="label" color="textSecondary" accessibilityRole="header">
+      <AppText variant="heading" accessibilityRole="header">
         App icon
       </AppText>
       <View style={styles.row} accessibilityRole="radiogroup">

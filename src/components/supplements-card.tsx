@@ -11,7 +11,7 @@ import {
   useListSupplements,
 } from '@/api/generated/endpoints';
 import type { SupplementIntake } from '@/api/generated/model';
-import { card, radius, size, spacing } from '@/constants/theme';
+import { card, iconSize, radius, size, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import { SUPPLEMENT_INTAKES_KEY } from '@/lib/query-client';
 import { formatDose, type DoseUnit } from '@/lib/supplements';
@@ -139,7 +139,7 @@ export function SupplementsCard({ day, intakes }: Props) {
         <AppText variant="heading" accessibilityRole="header">
           Supplements
         </AppText>
-        <AppText variant="label" color="textSecondary" tabular>
+        <AppText variant="label" color="textSecondary">
           {taken} of {rows.length} taken
         </AppText>
       </View>
@@ -164,13 +164,13 @@ export function SupplementsCard({ day, intakes }: Props) {
                 ) : (
                   <Icon
                     name={isTaken ? 'checkCircle' : 'circle'}
-                    size={24}
+                    size={iconSize.lg}
                     color={isTaken ? 'accent' : 'textTertiary'}
                   />
                 )}
               </View>
               <View style={styles.flex}>
-                <AppText variant="body" color={isTaken ? 'textSecondary' : 'text'} numberOfLines={1}>
+                <AppText variant="row" color={isTaken ? 'textSecondary' : 'text'} numberOfLines={1}>
                   {row.name}
                 </AppText>
                 <AppText variant="caption" color="textSecondary" numberOfLines={1}>
@@ -186,12 +186,12 @@ export function SupplementsCard({ day, intakes }: Props) {
           accessibilityRole="button"
           style={({ pressed }) => [styles.row, styles.line, pressed && styles.pressed]}>
           <View style={styles.check}>
-            <Icon name="add" size={20} color="textSecondary" />
+            <Icon name="add" size={iconSize.md} color="textSecondary" />
           </View>
           <AppText variant="label" color="textSecondary" style={styles.flex}>
             Add or edit supplements
           </AppText>
-          <Icon name="chevronRight" size={14} color="textTertiary" />
+          <Icon name="chevronRight" size={iconSize.sm} color="textTertiary" />
         </Pressable>
       </ListGroup>
     </View>

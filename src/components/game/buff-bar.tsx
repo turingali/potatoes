@@ -15,9 +15,9 @@ export function BuffBar({ buffs, isToday }: { buffs: Buff[]; isToday: boolean })
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <AppText variant="heading" accessibilityRole="header">
-          Buffs
+          {isToday ? 'Today’s boosts' : 'Boosts'}
         </AppText>
-        <AppText variant="label" color="textSecondary" tabular>
+        <AppText variant="label" color="textSecondary">
           {active > 0 && isToday ? `${active} active · ${timeLeft} left` : `${active} active`}
         </AppText>
       </View>
@@ -39,7 +39,7 @@ export function BuffBar({ buffs, isToday }: { buffs: Buff[]; isToday: boolean })
               <AppText variant="label" color={b.active ? 'text' : 'textSecondary'}>
                 {b.name}
               </AppText>
-              <AppText variant="caption" color="textSecondary" tabular>
+              <AppText variant="caption" color="textSecondary">
                 {b.active ? (isToday ? 'Active' : 'Earned') : b.progress}
               </AppText>
             </View>

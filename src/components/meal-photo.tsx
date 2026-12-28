@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Photo } from '@/api/generated/model';
-import { border, radius, spacing } from '@/constants/theme';
+import { border, iconSize, radius, spacing } from '@/constants/theme';
 import { pickPhoto, type PhotoDraft } from '@/lib/photos';
 import { themedStyles, useColors } from '@/lib/theme';
 
@@ -98,7 +98,7 @@ function PickButton({ icon, label, onPress, disabled }: { icon: IconName; label:
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ pressed }) => [styles.pick, pressed && styles.pickPressed]}>
-      <Icon name={icon} size={22} color="accent" />
+      <Icon name={icon} size={iconSize.lg} color="accent" />
       <AppText variant="label" color="accent">
         {label}
       </AppText>

@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { fonts, palettes, spacing } from '@/constants/theme';
+import { fonts, iconSize, palettes, spacing } from '@/constants/theme';
 import { ThemeContext } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -107,7 +107,7 @@ function Pages({ stories, onDone, doneHint, skipLabel }: Props) {
         onPress={next}
         accessible={false}
         style={({ pressed }) => [styles.go, { bottom: insets.bottom + spacing.xl }, pressed && styles.pressed]}>
-        <Icon name={last ? 'check' : 'chevronRight'} size={22} color="accent" />
+        <Icon name={last ? 'check' : 'chevronRight'} size={iconSize.lg} color="accent" />
       </Pressable>
 
       {last ? null : (

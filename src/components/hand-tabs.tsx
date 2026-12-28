@@ -34,7 +34,7 @@ export function HandTabs<K extends string>({ tabs, selected, onSelect }: Props<K
               {label}
             </HandText>
             {count == null ? null : (
-              <AppText variant="caption" color="textSecondary" tabular style={active ? styles.count : styles.smallCount}>
+              <AppText variant="caption" color="textSecondary" style={active ? styles.count : styles.smallCount}>
                 {count}
               </AppText>
             )}
