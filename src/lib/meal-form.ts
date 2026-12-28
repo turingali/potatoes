@@ -20,9 +20,11 @@ export type ItemFormValues = {
   portion: Portion | null;
   /** We estimated the amount, and nobody has changed it yet. */
   guessed?: boolean;
+  /** The amount before it was left blank. The nutrition is still for this much. */
+  lastAmount?: { amount: string; unit: Unit };
 };
 
-export type ItemField = Exclude<keyof ItemFormValues, 'key' | 'portion' | 'guessed'>;
+export type ItemField = Exclude<keyof ItemFormValues, 'key' | 'portion' | 'guessed' | 'lastAmount'>;
 
 export type MealFormValues = {
   name: string;
@@ -60,7 +62,8 @@ const NUTRIENT_FIELDS = new Set<ItemField>(['kcal', 'proteinG', 'carbsG', 'fatG'
  */
 export function updateItem(item: ItemFormValues, field: ItemField, value: string): ItemFormValues {
   if (field === 'amount') {
-    return { ...item, ...rescale(item.portion, value, item.unit, item), amount: value, guessed: false };
+    const lastAmount = (parseNumber(item.amount) ?? 0) > 0 ? { amount: item.amount, unit: item.unit } : item.lastAmount;
+    return { ...item, ...rescale(item.portion, value, item.unit, item), amount: value, guessed: false, lastAmount };
   }
   const next = { ...item, [field]: value };
   if (field === 'unit' || NUTRIENT_FIELDS.has(field)) next.portion = portionOf(next.amount, next.unit, next);
@@ -155,6 +158,9 @@ export type ParsedRecipe = { title: string; servings: number; items: RecipeIngre
 
 const isToTaste = (item: ItemFormValues) => item.amount.trim() === '';
 
+/** The server still needs an amount to scale the nutrition from: the one it had, or else 1. */
+const hiddenAmount = ({ lastAmount, unit }: ItemFormValues) => (lastAmount?.unit === unit ? lastAmount.amount : '1');
+
 /**
  * Validate a recipe edit. A blank amount means "to taste", and blank steps are dropped. Error keys
  * match the meal form's.
@@ -162,8 +168,7 @@ const isToTaste = (item: ItemFormValues) => item.amount.trim() === '';
 export function validateRecipeForm(values: RecipeFormValues) {
   const result = recipeSchema.safeParse({
     ...values,
-    // The server still needs an amount to scale the nutrition from.
-    items: values.items.map((item) => (isToTaste(item) ? { ...item, amount: '1' } : item)),
+    items: values.items.map((item) => (isToTaste(item) ? { ...item, amount: hiddenAmount(item) } : item)),
   });
   if (result.success) {
     const { steps, items, ...rest } = result.data;
@@ -257,7 +262,12 @@ export function recipeServingToForm(recipe: Recipe, mealType: MealType): MealFor
 export function recipeToItems(recipe: Recipe): ItemFormValues[] {
   return recipe.ingredients.map((ingredient) =>
     ingredient.toTaste
-      ? { ...itemToForm(ingredient), amount: '', portion: null }
+      ? {
+          ...itemToForm(ingredient),
+          amount: '',
+          portion: null,
+          lastAmount: { amount: String(ingredient.amount), unit: ingredient.unit },
+        }
       : { ...itemToForm(ingredient), guessed: ingredient.guessed },
   );
 }

@@ -17,7 +17,7 @@ import { Button } from '@/components/button';
 import { CookingLoader } from '@/components/cooking-loader';
 import { PendingRecipe } from '@/components/recipe/pending-recipe';
 import { SheetFrame } from '@/components/sheet-frame';
-import { LoadingSheet } from '@/components/sheet-states';
+import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
 import { TextField } from '@/components/text-field';
 import { spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
@@ -30,7 +30,10 @@ export default function WriteRecipeScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const unread = useGetRecipe(id ?? '', { query: { enabled: !!id } });
   if (id && unread.isPending) return <LoadingSheet title="New recipe" />;
-  return <Writer unread={unread.data} />;
+  if (id && !unread.data) {
+    return <ErrorSheet title="New recipe" message={describeError(unread.error)} retry={unread.refetch} />;
+  }
+  return <Writer key={id} unread={id ? unread.data : undefined} />;
 }
 
 /**
