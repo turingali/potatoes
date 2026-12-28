@@ -55,7 +55,7 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
               style={[styles.preview, { aspectRatio: previewRatio(value) }]}
               contentFit="cover"
               transition={150}
-              accessibilityLabel="Meal photo"
+              accessibilityLabel="Your photo"
             />
             {busy ? (
               <View style={styles.busyOverlay}>

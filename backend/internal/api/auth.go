@@ -84,7 +84,8 @@ func isPublic(path string) bool {
 	}
 	// Browser sign-in: start, provider callback, finish. The admin site checks its own cookie session.
 	return strings.HasPrefix(path, "/schemas/") || strings.HasPrefix(path, "/auth/oauth/") ||
-		path == "/admin" || strings.HasPrefix(path, "/admin/")
+		path == "/admin" || strings.HasPrefix(path, "/admin/") ||
+		strings.HasPrefix(path, "/r/") // shared recipes
 }
 
 func unauthorized(w http.ResponseWriter, detail string) {

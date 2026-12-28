@@ -23,4 +23,5 @@ export interface RecipeSummary {
   title: string;
   /** Whole recipe */
   totals: Totals;
+  written: boolean;
 }

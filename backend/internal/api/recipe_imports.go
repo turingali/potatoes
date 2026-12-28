@@ -72,7 +72,7 @@ func (s *Server) startImport(ctx context.Context, shortcode *string, queue func(
 			return err
 		}
 		if started >= maxImportsPerDay {
-			return huma.Error429TooManyRequests("You’ve reached today’s limit of 10 recipe imports. Try again tomorrow.")
+			return huma.Error429TooManyRequests("You’ve reached today’s limit of 10 new recipes. Try again tomorrow.")
 		}
 		if row, err = queue(q); err != nil {
 			return err

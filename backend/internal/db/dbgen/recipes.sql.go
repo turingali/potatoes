@@ -33,7 +33,7 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id
+RETURNING id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id, source_text, share_code, shared_at
 `
 
 // ---- Importer ----
@@ -61,6 +61,9 @@ func (q *Queries) ClaimRecipeJob(ctx context.Context) (Recipe, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CoverImageID,
+		&i.SourceText,
+		&i.ShareCode,
+		&i.SharedAt,
 	)
 	return i, err
 }
@@ -82,7 +85,7 @@ INSERT INTO recipes (user_id, source_url, source_shortcode, upload_key)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (user_id, source_shortcode) WHERE source_shortcode IS NOT NULL
 DO UPDATE SET updated_at = recipes.updated_at
-RETURNING id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id
+RETURNING id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id, source_text, share_code, shared_at
 `
 
 type CreateRecipeImportParams struct {
@@ -120,6 +123,47 @@ func (q *Queries) CreateRecipeImport(ctx context.Context, arg CreateRecipeImport
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CoverImageID,
+		&i.SourceText,
+		&i.ShareCode,
+		&i.SharedAt,
+	)
+	return i, err
+}
+
+const createWrittenRecipe = `-- name: CreateWrittenRecipe :one
+INSERT INTO recipes (user_id, source_text) VALUES ($1, $2) RETURNING id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id, source_text, share_code, shared_at
+`
+
+type CreateWrittenRecipeParams struct {
+	UserID     uuid.UUID `json:"user_id"`
+	SourceText *string   `json:"source_text"`
+}
+
+func (q *Queries) CreateWrittenRecipe(ctx context.Context, arg CreateWrittenRecipeParams) (Recipe, error) {
+	row := q.db.QueryRow(ctx, createWrittenRecipe, arg.UserID, arg.SourceText)
+	var i Recipe
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Status,
+		&i.Failure,
+		&i.SourceUrl,
+		&i.SourceShortcode,
+		&i.SourceAuthor,
+		&i.UploadKey,
+		&i.Title,
+		&i.Servings,
+		&i.Steps,
+		&i.Caption,
+		&i.Transcript,
+		&i.Attempts,
+		&i.ClaimedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.CoverImageID,
+		&i.SourceText,
+		&i.ShareCode,
+		&i.SharedAt,
 	)
 	return i, err
 }
@@ -139,6 +183,8 @@ WITH gone AS (
     DELETE FROM recipes r WHERE r.id = $1 AND r.user_id = $2 RETURNING r.id, r.upload_key
 )
 SELECT ri.storage_key FROM recipe_images ri JOIN gone ON ri.recipe_id = gone.id
+UNION ALL
+SELECT ri.preview_key FROM recipe_images ri JOIN gone ON ri.recipe_id = gone.id WHERE ri.preview_key IS NOT NULL
 UNION ALL
 SELECT gone.upload_key FROM gone WHERE gone.upload_key IS NOT NULL
 `
@@ -170,7 +216,10 @@ func (q *Queries) DeleteRecipe(ctx context.Context, arg DeleteRecipeParams) ([]s
 }
 
 const deleteRecipeImages = `-- name: DeleteRecipeImages :many
-DELETE FROM recipe_images WHERE recipe_id = $1 RETURNING storage_key
+WITH gone AS (DELETE FROM recipe_images WHERE recipe_id = $1 RETURNING storage_key, preview_key)
+SELECT storage_key FROM gone
+UNION ALL
+SELECT preview_key FROM gone WHERE preview_key IS NOT NULL
 `
 
 // Drops the rows and returns their keys (to delete the files afterwards).
@@ -281,7 +330,7 @@ func (q *Queries) FinishRecipeJob(ctx context.Context, arg FinishRecipeJobParams
 }
 
 const getRecipe = `-- name: GetRecipe :one
-SELECT id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id FROM recipes WHERE id = $1 AND user_id = $2
+SELECT id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id, source_text, share_code, shared_at FROM recipes WHERE id = $1 AND user_id = $2
 `
 
 type GetRecipeParams struct {
@@ -311,12 +360,15 @@ func (q *Queries) GetRecipe(ctx context.Context, arg GetRecipeParams) (Recipe, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CoverImageID,
+		&i.SourceText,
+		&i.ShareCode,
+		&i.SharedAt,
 	)
 	return i, err
 }
 
 const getRecipeByReel = `-- name: GetRecipeByReel :one
-SELECT id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id FROM recipes WHERE user_id = $1 AND source_shortcode = $2
+SELECT id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id, source_text, share_code, shared_at FROM recipes WHERE user_id = $1 AND source_shortcode = $2
 `
 
 type GetRecipeByReelParams struct {
@@ -346,6 +398,62 @@ func (q *Queries) GetRecipeByReel(ctx context.Context, arg GetRecipeByReelParams
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CoverImageID,
+		&i.SourceText,
+		&i.ShareCode,
+		&i.SharedAt,
+	)
+	return i, err
+}
+
+const getSharedRecipe = `-- name: GetSharedRecipe :one
+SELECT r.id, r.user_id, r.status, r.failure, r.source_url, r.source_shortcode, r.source_author, r.upload_key, r.title, r.servings, r.steps, r.caption, r.transcript, r.attempts, r.claimed_at, r.created_at, r.updated_at, r.cover_image_id, r.source_text, r.share_code, r.shared_at, u.username, i.id AS photo_id, i.storage_key, i.preview_key, i.width, i.height
+FROM recipes r
+JOIN users u ON u.id = r.user_id
+LEFT JOIN recipe_images i ON i.id = r.cover_image_id
+WHERE r.share_code = $1 AND r.shared_at IS NOT NULL AND r.status = 'ready'
+`
+
+type GetSharedRecipeRow struct {
+	Recipe     Recipe      `json:"recipe"`
+	Username   *string     `json:"username"`
+	PhotoID    pgtype.UUID `json:"photo_id"`
+	StorageKey *string     `json:"storage_key"`
+	PreviewKey *string     `json:"preview_key"`
+	Width      *int32      `json:"width"`
+	Height     *int32      `json:"height"`
+}
+
+func (q *Queries) GetSharedRecipe(ctx context.Context, shareCode *string) (GetSharedRecipeRow, error) {
+	row := q.db.QueryRow(ctx, getSharedRecipe, shareCode)
+	var i GetSharedRecipeRow
+	err := row.Scan(
+		&i.Recipe.ID,
+		&i.Recipe.UserID,
+		&i.Recipe.Status,
+		&i.Recipe.Failure,
+		&i.Recipe.SourceUrl,
+		&i.Recipe.SourceShortcode,
+		&i.Recipe.SourceAuthor,
+		&i.Recipe.UploadKey,
+		&i.Recipe.Title,
+		&i.Recipe.Servings,
+		&i.Recipe.Steps,
+		&i.Recipe.Caption,
+		&i.Recipe.Transcript,
+		&i.Recipe.Attempts,
+		&i.Recipe.ClaimedAt,
+		&i.Recipe.CreatedAt,
+		&i.Recipe.UpdatedAt,
+		&i.Recipe.CoverImageID,
+		&i.Recipe.SourceText,
+		&i.Recipe.ShareCode,
+		&i.Recipe.SharedAt,
+		&i.Username,
+		&i.PhotoID,
+		&i.StorageKey,
+		&i.PreviewKey,
+		&i.Width,
+		&i.Height,
 	)
 	return i, err
 }
@@ -369,10 +477,47 @@ type InsertRecipeIngredientsParams struct {
 	CarbsG   *float64  `json:"carbs_g"`
 	FatG     *float64  `json:"fat_g"`
 	FiberG   *float64  `json:"fiber_g"`
+	ToTaste  bool      `json:"to_taste"`
+	Guessed  bool      `json:"guessed"`
+}
+
+const insertRecipePhoto = `-- name: InsertRecipePhoto :one
+INSERT INTO recipe_images (recipe_id, position, storage_key, preview_key, width, height)
+VALUES ($1, 0, $2, $3, $4, $5)
+RETURNING id, recipe_id, position, storage_key, width, height, preview_key
+`
+
+type InsertRecipePhotoParams struct {
+	RecipeID   uuid.UUID `json:"recipe_id"`
+	StorageKey string    `json:"storage_key"`
+	PreviewKey *string   `json:"preview_key"`
+	Width      int32     `json:"width"`
+	Height     int32     `json:"height"`
+}
+
+func (q *Queries) InsertRecipePhoto(ctx context.Context, arg InsertRecipePhotoParams) (RecipeImage, error) {
+	row := q.db.QueryRow(ctx, insertRecipePhoto,
+		arg.RecipeID,
+		arg.StorageKey,
+		arg.PreviewKey,
+		arg.Width,
+		arg.Height,
+	)
+	var i RecipeImage
+	err := row.Scan(
+		&i.ID,
+		&i.RecipeID,
+		&i.Position,
+		&i.StorageKey,
+		&i.Width,
+		&i.Height,
+		&i.PreviewKey,
+	)
+	return i, err
 }
 
 const listRecipeImages = `-- name: ListRecipeImages :many
-SELECT id, recipe_id, position, storage_key, width, height FROM recipe_images WHERE recipe_id = ANY($1::uuid[]) ORDER BY recipe_id, position
+SELECT id, recipe_id, position, storage_key, width, height, preview_key FROM recipe_images WHERE recipe_id = ANY($1::uuid[]) ORDER BY recipe_id, position
 `
 
 func (q *Queries) ListRecipeImages(ctx context.Context, recipeIds []uuid.UUID) ([]RecipeImage, error) {
@@ -391,6 +536,7 @@ func (q *Queries) ListRecipeImages(ctx context.Context, recipeIds []uuid.UUID) (
 			&i.StorageKey,
 			&i.Width,
 			&i.Height,
+			&i.PreviewKey,
 		); err != nil {
 			return nil, err
 		}
@@ -403,7 +549,7 @@ func (q *Queries) ListRecipeImages(ctx context.Context, recipeIds []uuid.UUID) (
 }
 
 const listRecipeIngredients = `-- name: ListRecipeIngredients :many
-SELECT id, recipe_id, position, name, amount, unit, kcal, protein_g, carbs_g, fat_g, fiber_g FROM recipe_ingredients WHERE recipe_id = ANY($1::uuid[]) ORDER BY recipe_id, position
+SELECT id, recipe_id, position, name, amount, unit, kcal, protein_g, carbs_g, fat_g, fiber_g, to_taste, guessed FROM recipe_ingredients WHERE recipe_id = ANY($1::uuid[]) ORDER BY recipe_id, position
 `
 
 func (q *Queries) ListRecipeIngredients(ctx context.Context, recipeIds []uuid.UUID) ([]RecipeIngredient, error) {
@@ -427,6 +573,8 @@ func (q *Queries) ListRecipeIngredients(ctx context.Context, recipeIds []uuid.UU
 			&i.CarbsG,
 			&i.FatG,
 			&i.FiberG,
+			&i.ToTaste,
+			&i.Guessed,
 		); err != nil {
 			return nil, err
 		}
@@ -440,6 +588,7 @@ func (q *Queries) ListRecipeIngredients(ctx context.Context, recipeIds []uuid.UU
 
 const listRecipes = `-- name: ListRecipes :many
 SELECT r.id, r.status, r.failure, r.title, r.servings, r.source_url, r.source_author, r.created_at, r.updated_at,
+       (r.source_text IS NOT NULL)::boolean AS written,
        ci.id AS cover_id, ci.storage_key AS cover_key, ci.width AS cover_width, ci.height AS cover_height,
        t.items, t.items_missing_kcal, t.kcal, t.protein_g, t.carbs_g, t.fat_g, t.fiber_g
 FROM recipes r
@@ -468,6 +617,7 @@ type ListRecipesRow struct {
 	SourceAuthor     *string     `json:"source_author"`
 	CreatedAt        time.Time   `json:"created_at"`
 	UpdatedAt        time.Time   `json:"updated_at"`
+	Written          bool        `json:"written"`
 	CoverID          pgtype.UUID `json:"cover_id"`
 	CoverKey         *string     `json:"cover_key"`
 	CoverWidth       *int32      `json:"cover_width"`
@@ -501,6 +651,7 @@ func (q *Queries) ListRecipes(ctx context.Context, userID uuid.UUID) ([]ListReci
 			&i.SourceAuthor,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Written,
 			&i.CoverID,
 			&i.CoverKey,
 			&i.CoverWidth,
@@ -549,7 +700,7 @@ UPDATE recipes SET
     upload_key = COALESCE($3, upload_key),
     updated_at = now()
 WHERE id = $1 AND user_id = $2 AND status = 'failed'
-RETURNING id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id
+RETURNING id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id, source_text, share_code, shared_at
 `
 
 type RequeueRecipeParams struct {
@@ -581,6 +732,140 @@ func (q *Queries) RequeueRecipe(ctx context.Context, arg RequeueRecipeParams) (R
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CoverImageID,
+		&i.SourceText,
+		&i.ShareCode,
+		&i.SharedAt,
+	)
+	return i, err
+}
+
+const rewriteRecipe = `-- name: RewriteRecipe :one
+UPDATE recipes SET
+    status = 'processing', failure = NULL, attempts = 0, claimed_at = NULL, source_text = $3, updated_at = now()
+WHERE id = $1 AND user_id = $2 AND status = 'failed' AND source_text IS NOT NULL
+RETURNING id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id, source_text, share_code, shared_at
+`
+
+type RewriteRecipeParams struct {
+	ID         uuid.UUID `json:"id"`
+	UserID     uuid.UUID `json:"user_id"`
+	SourceText *string   `json:"source_text"`
+}
+
+// Try again with changed text, when the first text couldn't be read as a recipe.
+func (q *Queries) RewriteRecipe(ctx context.Context, arg RewriteRecipeParams) (Recipe, error) {
+	row := q.db.QueryRow(ctx, rewriteRecipe, arg.ID, arg.UserID, arg.SourceText)
+	var i Recipe
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Status,
+		&i.Failure,
+		&i.SourceUrl,
+		&i.SourceShortcode,
+		&i.SourceAuthor,
+		&i.UploadKey,
+		&i.Title,
+		&i.Servings,
+		&i.Steps,
+		&i.Caption,
+		&i.Transcript,
+		&i.Attempts,
+		&i.ClaimedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.CoverImageID,
+		&i.SourceText,
+		&i.ShareCode,
+		&i.SharedAt,
+	)
+	return i, err
+}
+
+const setRecipeCover = `-- name: SetRecipeCover :one
+UPDATE recipes SET cover_image_id = $2, updated_at = now() WHERE id = $1 RETURNING id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id, source_text, share_code, shared_at
+`
+
+type SetRecipeCoverParams struct {
+	ID           uuid.UUID   `json:"id"`
+	CoverImageID pgtype.UUID `json:"cover_image_id"`
+}
+
+func (q *Queries) SetRecipeCover(ctx context.Context, arg SetRecipeCoverParams) (Recipe, error) {
+	row := q.db.QueryRow(ctx, setRecipeCover, arg.ID, arg.CoverImageID)
+	var i Recipe
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Status,
+		&i.Failure,
+		&i.SourceUrl,
+		&i.SourceShortcode,
+		&i.SourceAuthor,
+		&i.UploadKey,
+		&i.Title,
+		&i.Servings,
+		&i.Steps,
+		&i.Caption,
+		&i.Transcript,
+		&i.Attempts,
+		&i.ClaimedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.CoverImageID,
+		&i.SourceText,
+		&i.ShareCode,
+		&i.SharedAt,
+	)
+	return i, err
+}
+
+const setRecipeShared = `-- name: SetRecipeShared :one
+UPDATE recipes SET
+    share_code = COALESCE(share_code, $3),
+    shared_at = CASE WHEN $4::boolean THEN COALESCE(shared_at, now()) END
+WHERE id = $1 AND user_id = $2 AND status = 'ready' AND source_text IS NOT NULL
+RETURNING id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id, source_text, share_code, shared_at
+`
+
+type SetRecipeSharedParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"user_id"`
+	Code   *string   `json:"code"`
+	Shared bool      `json:"shared"`
+}
+
+// The code is only used the first time; after that the recipe keeps its address.
+func (q *Queries) SetRecipeShared(ctx context.Context, arg SetRecipeSharedParams) (Recipe, error) {
+	row := q.db.QueryRow(ctx, setRecipeShared,
+		arg.ID,
+		arg.UserID,
+		arg.Code,
+		arg.Shared,
+	)
+	var i Recipe
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Status,
+		&i.Failure,
+		&i.SourceUrl,
+		&i.SourceShortcode,
+		&i.SourceAuthor,
+		&i.UploadKey,
+		&i.Title,
+		&i.Servings,
+		&i.Steps,
+		&i.Caption,
+		&i.Transcript,
+		&i.Attempts,
+		&i.ClaimedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.CoverImageID,
+		&i.SourceText,
+		&i.ShareCode,
+		&i.SharedAt,
 	)
 	return i, err
 }
@@ -592,7 +877,7 @@ UPDATE recipes r SET
         (SELECT i.id FROM recipe_images i WHERE i.id = $6 AND i.recipe_id = r.id),
         r.cover_image_id)
 WHERE r.id = $1 AND r.user_id = $2 AND r.status = 'ready'
-RETURNING id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id
+RETURNING id, user_id, status, failure, source_url, source_shortcode, source_author, upload_key, title, servings, steps, caption, transcript, attempts, claimed_at, created_at, updated_at, cover_image_id, source_text, share_code, shared_at
 `
 
 type UpdateRecipeParams struct {
@@ -634,6 +919,9 @@ func (q *Queries) UpdateRecipe(ctx context.Context, arg UpdateRecipeParams) (Rec
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CoverImageID,
+		&i.SourceText,
+		&i.ShareCode,
+		&i.SharedAt,
 	)
 	return i, err
 }

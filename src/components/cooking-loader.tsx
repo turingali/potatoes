@@ -18,20 +18,28 @@ const MESSAGES = [
   'Letting it simmer…',
 ];
 
-export function CookingLoader({ starting }: { starting?: string }) {
+type Props = {
+  /** What's happening before the recipe starts cooking, e.g. an upload. */
+  starting?: string;
+  /** Reading what someone wrote, which only takes a few seconds. */
+  written?: boolean;
+};
+
+export function CookingLoader({ starting, written }: Props) {
   const router = useRouter();
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
     if (starting) return;
-    const timer = setInterval(() => setIndex((i) => (i + 1) % MESSAGES.length), 6000);
+    const every = written ? 2500 : 6000;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % MESSAGES.length), every);
     return () => clearInterval(timer);
-  }, [starting]);
+  }, [starting, written]);
 
   return (
     <SheetFrame
-      title="Import a recipe"
-      footer={!starting && <Button label="Keep cooking in background" onPress={() => router.back()} />}>
+      title={written ? 'New recipe' : 'Import a recipe'}
+      footer={!starting && !written && <Button label="Keep cooking in background" onPress={() => router.back()} />}>
       <View style={styles.scene} accessible accessibilityRole="progressbar" accessibilityLabel="Cooking your recipe">
         <CookingScene />
       </View>
@@ -43,7 +51,7 @@ export function CookingLoader({ starting }: { starting?: string }) {
           {starting ? `${starting}…` : MESSAGES[index]}
         </AppText>
         <AppText variant="body" color="textSecondary" style={styles.center}>
-          {starting ? 'This usually takes about a minute.' : 'You can close this sheet. Your recipe will be in Saved → Recipes.'}
+          {written ? 'Just a few seconds.' : starting ? 'This usually takes about a minute.' : 'You can close this sheet. Your recipe will be in Saved → Recipes.'}
         </AppText>
       </View>
     </SheetFrame>

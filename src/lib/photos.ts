@@ -2,8 +2,8 @@ import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
-import { deleteMealPhoto, setMealPhoto } from '@/api/generated/endpoints';
-import type { Meal, Photo } from '@/api/generated/model';
+import { deleteMealPhoto, setMealPhoto, setRecipePhoto } from '@/api/generated/endpoints';
+import type { Meal, Photo, Recipe } from '@/api/generated/model';
 
 /** Longest side we upload. The server stores the same size, so bigger only costs data. */
 const MAX_EDGE = 1600;
@@ -56,11 +56,17 @@ async function shrink(asset: ImagePicker.ImagePickerAsset): Promise<PickedPhoto>
 
 /** Uploads a picked photo as the meal's photo and returns the updated meal. */
 export function uploadMealPhoto(mealId: string, photo: PickedPhoto): Promise<Meal> {
-  // Expo's fetch only accepts real Blobs in FormData (not React Native's { uri, name, type }),
-  // and expo-file-system's File is one. The generated type says string, hence the cast.
-  const file = new File(photo.uri);
-  return setMealPhoto(mealId, { photo: file as unknown as string });
+  return setMealPhoto(mealId, { photo: asFormFile(photo) });
 }
+
+/** The same, for a recipe the person wrote. */
+export function uploadRecipePhoto(recipeId: string, photo: PickedPhoto): Promise<Recipe> {
+  return setRecipePhoto(recipeId, { photo: asFormFile(photo) });
+}
+
+// Expo's fetch only accepts real Blobs in FormData (not React Native's { uri, name, type }),
+// and expo-file-system's File is one. The generated type says string, hence the cast.
+const asFormFile = (photo: PickedPhoto) => new File(photo.uri) as unknown as string;
 
 export function removeMealPhoto(mealId: string): Promise<Meal> {
   return deleteMealPhoto(mealId);

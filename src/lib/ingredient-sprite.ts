@@ -5,7 +5,7 @@ import type { FoodSprite } from './food-sprites';
  * names). The first match wins, so specific foods come before general ones: "coconut milk"
  * before "milk", "peanut butter" before "butter", "chicken stock" before "chicken".
  */
-const RULES: [FoodSprite, string][] = [
+export const RULES: [FoodSprite, string][] = [
   // Things named after another food
   ['stock', 'stock|broth|bouillon|soup'],
   ['vinegar', 'vinegar|sirka'],

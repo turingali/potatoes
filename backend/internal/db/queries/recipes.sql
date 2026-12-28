@@ -6,6 +6,39 @@ ON CONFLICT (user_id, source_shortcode) WHERE source_shortcode IS NOT NULL
 DO UPDATE SET updated_at = recipes.updated_at
 RETURNING *;
 
+-- name: CreateWrittenRecipe :one
+INSERT INTO recipes (user_id, source_text) VALUES ($1, $2) RETURNING *;
+
+-- name: RewriteRecipe :one
+-- Try again with changed text, when the first text couldn't be read as a recipe.
+UPDATE recipes SET
+    status = 'processing', failure = NULL, attempts = 0, claimed_at = NULL, source_text = $3, updated_at = now()
+WHERE id = $1 AND user_id = $2 AND status = 'failed' AND source_text IS NOT NULL
+RETURNING *;
+
+-- name: SetRecipeShared :one
+-- The code is only used the first time; after that the recipe keeps its address.
+UPDATE recipes SET
+    share_code = COALESCE(share_code, sqlc.arg(code)),
+    shared_at = CASE WHEN sqlc.arg(shared)::boolean THEN COALESCE(shared_at, now()) END
+WHERE id = $1 AND user_id = $2 AND status = 'ready' AND source_text IS NOT NULL
+RETURNING *;
+
+-- name: GetSharedRecipe :one
+SELECT sqlc.embed(r), u.username, i.id AS photo_id, i.storage_key, i.preview_key, i.width, i.height
+FROM recipes r
+JOIN users u ON u.id = r.user_id
+LEFT JOIN recipe_images i ON i.id = r.cover_image_id
+WHERE r.share_code = $1 AND r.shared_at IS NOT NULL AND r.status = 'ready';
+
+-- name: SetRecipeCover :one
+UPDATE recipes SET cover_image_id = sqlc.narg(cover_image_id), updated_at = now() WHERE id = $1 RETURNING *;
+
+-- name: InsertRecipePhoto :one
+INSERT INTO recipe_images (recipe_id, position, storage_key, preview_key, width, height)
+VALUES ($1, 0, $2, $3, $4, $5)
+RETURNING *;
+
 -- name: GetRecipeByReel :one
 SELECT * FROM recipes WHERE user_id = $1 AND source_shortcode = $2;
 
@@ -27,6 +60,7 @@ WHERE user_id = $1 AND started_at <= now() - interval '24 hours';
 -- name: ListRecipes :many
 -- One row per recipe with its cover and whole-recipe totals; no transcript or steps.
 SELECT r.id, r.status, r.failure, r.title, r.servings, r.source_url, r.source_author, r.created_at, r.updated_at,
+       (r.source_text IS NOT NULL)::boolean AS written,
        ci.id AS cover_id, ci.storage_key AS cover_key, ci.width AS cover_width, ci.height AS cover_height,
        t.items, t.items_missing_kcal, t.kcal, t.protein_g, t.carbs_g, t.fat_g, t.fiber_g
 FROM recipes r
@@ -54,6 +88,8 @@ WITH gone AS (
 )
 SELECT ri.storage_key FROM recipe_images ri JOIN gone ON ri.recipe_id = gone.id
 UNION ALL
+SELECT ri.preview_key FROM recipe_images ri JOIN gone ON ri.recipe_id = gone.id WHERE ri.preview_key IS NOT NULL
+UNION ALL
 SELECT gone.upload_key FROM gone WHERE gone.upload_key IS NOT NULL;
 
 -- name: RequeueRecipe :one
@@ -79,8 +115,8 @@ RETURNING *;
 SELECT * FROM recipe_ingredients WHERE recipe_id = ANY(sqlc.arg(recipe_ids)::uuid[]) ORDER BY recipe_id, position;
 
 -- name: InsertRecipeIngredients :copyfrom
-INSERT INTO recipe_ingredients (recipe_id, position, name, amount, unit, kcal, protein_g, carbs_g, fat_g, fiber_g)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
+INSERT INTO recipe_ingredients (recipe_id, position, name, amount, unit, kcal, protein_g, carbs_g, fat_g, fiber_g, to_taste, guessed)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
 
 -- name: DeleteRecipeIngredients :exec
 DELETE FROM recipe_ingredients WHERE recipe_id = $1;
@@ -90,7 +126,10 @@ SELECT * FROM recipe_images WHERE recipe_id = ANY(sqlc.arg(recipe_ids)::uuid[]) 
 
 -- name: DeleteRecipeImages :many
 -- Drops the rows and returns their keys (to delete the files afterwards).
-DELETE FROM recipe_images WHERE recipe_id = $1 RETURNING storage_key;
+WITH gone AS (DELETE FROM recipe_images WHERE recipe_id = $1 RETURNING storage_key, preview_key)
+SELECT storage_key FROM gone
+UNION ALL
+SELECT preview_key FROM gone WHERE preview_key IS NOT NULL;
 
 -- name: InsertRecipeImages :copyfrom
 INSERT INTO recipe_images (recipe_id, position, storage_key, width, height) VALUES ($1, $2, $3, $4, $5);

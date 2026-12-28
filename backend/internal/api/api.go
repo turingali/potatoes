@@ -27,6 +27,9 @@ type Server struct {
 	oauth map[string]OAuthProvider
 	// publicURL is where providers send the browser back: <publicURL>/auth/oauth/{provider}/callback.
 	publicURL string
+	// shareURL is where shared recipes live: <shareURL>/r/{name-code}. The same server, but it can
+	// have a nicer address than publicURL.
+	shareURL string
 	// photos stores meal photos; nil disables photo uploads.
 	photos PhotoStore
 	// devAuth enables POST /auth/dev (local development only).
@@ -48,8 +51,10 @@ type Options struct {
 	VerifyGoogle GoogleVerifier
 	OAuth        map[string]OAuthProvider
 	PublicURL    string
-	Photos       PhotoStore
-	DevAuth      bool
+	// ShareURL is the address on shared recipe links; PublicURL if empty.
+	ShareURL string
+	Photos   PhotoStore
+	DevAuth  bool
 	// AdminEmails can sign in to the admin site (/admin).
 	AdminEmails []string
 	// AdminPasswordHash is the bcrypt hash of the admin site's password (ADMIN_PASSWORD_HASH).
@@ -66,9 +71,12 @@ func NewServer(pool *pgxpool.Pool, opts Options) *Server {
 			admins[e] = true
 		}
 	}
+	if opts.ShareURL == "" {
+		opts.ShareURL = opts.PublicURL
+	}
 	return &Server{
 		pool: pool, q: dbgen.New(pool),
-		verifyGoogle: opts.VerifyGoogle, oauth: opts.OAuth, publicURL: opts.PublicURL,
+		verifyGoogle: opts.VerifyGoogle, oauth: opts.OAuth, publicURL: opts.PublicURL, shareURL: strings.TrimRight(opts.ShareURL, "/"),
 		photos: opts.Photos, devAuth: opts.DevAuth, admins: admins,
 		adminPasswordHash: []byte(strings.TrimSpace(opts.AdminPasswordHash)),
 		media:             opts.Media, drafter: opts.Drafter, importWake: make(chan struct{}, 1),
@@ -102,6 +110,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /auth/oauth/{provider}/callback", s.oauthCallback)
 	// The admin website (HTML, cookie sign-in), also outside the spec.
 	s.registerAdminSite(mux)
+	// Shared recipes: web pages anyone with the link can open.
+	s.registerSharedRecipes(mux)
 	return logRequests(s.requireSession(mux))
 }
 

@@ -1146,7 +1146,7 @@
           },
           "ingredients": {
             "items": {
-              "$ref": "#/components/schemas/Item"
+              "$ref": "#/components/schemas/RecipeIngredient"
             },
             "type": "array"
           },
@@ -1155,9 +1155,16 @@
             "format": "double",
             "type": "number"
           },
+          "shareUrl": {
+            "description": "Its web page, open to anyone with the link; null while sharing is off",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "source": {
             "$ref": "#/components/schemas/RecipeSource",
-            "description": "The reel it came from; absent for uploaded videos"
+            "description": "The reel it came from; absent for uploaded videos and written recipes"
           },
           "status": {
             "enum": [
@@ -1173,6 +1180,13 @@
             },
             "type": "array"
           },
+          "text": {
+            "description": "What the person wrote, before it was made into a recipe",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "title": {
             "type": "string"
           },
@@ -1183,6 +1197,10 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "written": {
+            "description": "The person wrote it themselves, so it can be shared as a web page",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1191,12 +1209,194 @@
           "failure",
           "title",
           "servings",
+          "written",
+          "text",
+          "shareUrl",
           "ingredients",
           "totals",
           "steps",
           "images",
           "createdAt",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "RecipeIngredient": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "format": "double",
+            "type": "number"
+          },
+          "carbsG": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fatG": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiberG": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "guessed": {
+            "description": "The amount wasn't given, so it's an estimate nobody has checked yet",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kcal": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "proteinG": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "toTaste": {
+            "description": "Shown as “to taste”; amount is the usual one, so nutrition still counts it",
+            "type": "boolean"
+          },
+          "unit": {
+            "enum": [
+              "g",
+              "ml",
+              "cup",
+              "tbsp",
+              "tsp",
+              "scoop",
+              "piece",
+              "serving"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "toTaste",
+          "guessed",
+          "id",
+          "name",
+          "amount",
+          "unit",
+          "kcal",
+          "proteinG",
+          "carbsG",
+          "fatG",
+          "fiberG"
+        ],
+        "type": "object"
+      },
+      "RecipeIngredientInput": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "examples": [
+              60
+            ],
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "carbsG": {
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fatG": {
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiberG": {
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "kcal": {
+            "examples": [
+              230
+            ],
+            "format": "int32",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "examples": [
+              "Oats"
+            ],
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "proteinG": {
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "toTaste": {
+            "type": "boolean"
+          },
+          "unit": {
+            "enum": [
+              "g",
+              "ml",
+              "cup",
+              "tbsp",
+              "tsp",
+              "scoop",
+              "piece",
+              "serving"
+            ],
+            "examples": [
+              "g"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "amount",
+          "unit"
         ],
         "type": "object"
       },
@@ -1221,7 +1421,7 @@
           },
           "ingredients": {
             "items": {
-              "$ref": "#/components/schemas/ItemInput"
+              "$ref": "#/components/schemas/RecipeIngredientInput"
             },
             "maxItems": 50,
             "minItems": 1,
@@ -1322,6 +1522,9 @@
           "totals": {
             "$ref": "#/components/schemas/Totals",
             "description": "Whole recipe"
+          },
+          "written": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1330,8 +1533,33 @@
           "failure",
           "title",
           "servings",
+          "written",
           "totals",
           "createdAt"
+        ],
+        "type": "object"
+      },
+      "RecipeText": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/RecipeText.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "text": {
+            "description": "The recipe in the person's own words",
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
         ],
         "type": "object"
       },
@@ -1454,6 +1682,28 @@
           },
           "shared": {
             "description": "true pins the meal to the Tavern; false makes it private again",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "shared"
+        ],
+        "type": "object"
+      },
+      "ShareRecipeInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ShareRecipeInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "shared": {
+            "description": "true lets anyone with the link see the recipe; false turns the link off",
             "type": "boolean"
           }
         },
@@ -3256,6 +3506,48 @@
         ]
       }
     },
+    "/recipes/write": {
+      "post": {
+        "description": "Returns right away with status \"processing\"; poll GET /recipes/{id}.",
+        "operationId": "writeRecipe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeText"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Make a recipe from the person's own words",
+        "tags": [
+          "Recipes"
+        ]
+      }
+    },
     "/recipes/{id}": {
       "delete": {
         "operationId": "deleteRecipe",
@@ -3387,6 +3679,118 @@
         ]
       }
     },
+    "/recipes/{id}/photo": {
+      "delete": {
+        "operationId": "deleteRecipePhoto",
+        "parameters": [
+          {
+            "description": "Recipe ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Recipe ID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Remove a written recipe's photo",
+        "tags": [
+          "Recipes"
+        ]
+      },
+      "put": {
+        "description": "Like a meal's photo: up to 15 MB, stored without its metadata.",
+        "operationId": "setRecipePhoto",
+        "parameters": [
+          {
+            "description": "Recipe ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Recipe ID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "photo": {
+                  "contentType": "image/jpeg,image/png,image/webp,application/octet-stream"
+                }
+              },
+              "schema": {
+                "properties": {
+                  "photo": {
+                    "contentEncoding": "binary",
+                    "contentMediaType": "application/octet-stream",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "photo"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set (or replace) a written recipe's photo",
+        "tags": [
+          "Recipes"
+        ]
+      }
+    },
     "/recipes/{id}/retry": {
       "post": {
         "operationId": "retryRecipe",
@@ -3426,6 +3830,114 @@
           }
         },
         "summary": "Try a failed import again",
+        "tags": [
+          "Recipes"
+        ]
+      }
+    },
+    "/recipes/{id}/share": {
+      "put": {
+        "operationId": "shareRecipe",
+        "parameters": [
+          {
+            "description": "Recipe ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Recipe ID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareRecipeInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Turn a written recipe's web page on or off",
+        "tags": [
+          "Recipes"
+        ]
+      }
+    },
+    "/recipes/{id}/text": {
+      "put": {
+        "operationId": "rewriteRecipe",
+        "parameters": [
+          {
+            "description": "Recipe ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Recipe ID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeText"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Try a written recipe again with changed text",
         "tags": [
           "Recipes"
         ]

@@ -13,7 +13,7 @@ import Animated, {
 import type { RecipeSummary } from '@/api/generated/model';
 import { radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
-import { FAILURE_COPY, formatServings } from '@/lib/recipes';
+import { FAILURE_COPY, formatServings, WRITTEN_FAILURE_COPY } from '@/lib/recipes';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -29,13 +29,13 @@ type Props = {
   pending: boolean;
   error: unknown;
   retry: () => void;
-  onImport: () => void;
+  onAdd: () => void;
 };
 
 const THUMB = 44;
 
-/** The Saved tab's recipes: imported from reels, newest first, in one grouped list. */
-export function RecipeList({ recipes, pending, error, retry, onImport }: Props) {
+/** The Saved tab's recipes, newest first, in one grouped list. */
+export function RecipeList({ recipes, pending, error, retry, onAdd }: Props) {
   const styles = useStyles();
   const router = useRouter();
 
@@ -67,8 +67,8 @@ export function RecipeList({ recipes, pending, error, retry, onImport }: Props) 
         plain
         sketch="potato"
         title="No recipes yet"
-        body="Share a cooking reel from Instagram to potatoes, and it becomes a recipe you can save as a meal.">
-        <Button label="Import a recipe" icon="recipe" compact onPress={onImport} />
+        body="Write one the way you’d tell a friend, or share a cooking reel from Instagram to potatoes.">
+        <Button label="New recipe" icon="recipe" compact onPress={onAdd} />
       </GentleError>
     );
   }
@@ -83,7 +83,7 @@ export function RecipeList({ recipes, pending, error, retry, onImport }: Props) 
           }
         />
       ))}
-      <AddRow label="Import a recipe" onPress={onImport} />
+      <AddRow label="New recipe" onPress={onAdd} />
     </ListGroup>
   );
 }
@@ -96,12 +96,14 @@ function RecipeRow({ recipe, onPress }: { recipe: RecipeSummary; onPress: () => 
     ready && recipe.totals.itemsMissingKcal === 0
       ? `${formatNumber(Math.round(recipe.totals.kcal / recipe.servings))} kcal`
       : undefined;
-  const title = ready ? recipe.title : cooking ? 'New recipe' : 'Import paused';
+  const title = ready ? recipe.title : cooking ? 'New recipe' : recipe.written ? 'Unfinished recipe' : 'Import paused';
   const status = cooking
-    ? 'Cooking… about a minute'
+    ? recipe.written
+      ? 'Cooking… a few seconds'
+      : 'Cooking… about a minute'
     : recipe.status === 'failed'
-      ? FAILURE_COPY[recipe.failure ?? 'error'].title
-      : [formatServings(recipe.servings), recipe.source?.author ? `@${recipe.source.author}` : null]
+      ? (recipe.written ? WRITTEN_FAILURE_COPY : FAILURE_COPY)[recipe.failure ?? 'error'].title
+      : [formatServings(recipe.servings), recipe.source?.author ? `@${recipe.source.author}` : recipe.written ? 'by you' : null]
           .filter(Boolean)
           .join(' · ');
 

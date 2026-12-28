@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Recipe } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { DoneTick } from '@/components/done-tick';
 import { FOOD_ICON_WIDTH, FoodIcon } from '@/components/food-icon';
 import { Icon, type IconName } from '@/components/icon';
 import { ListGroup } from '@/components/list-group';
@@ -25,7 +26,7 @@ import { useDeleteAndClose, useSaveAsMeal } from './use-recipe-actions';
 type RecipeTab = 'ingredients' | 'cooking';
 
 /** The finished recipe: nutrition, ingredients scaled to your servings, and the steps. */
-export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
+export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?: boolean }) {
   const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -33,6 +34,7 @@ export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
   const save = useSaveAsMeal(recipe);
   const [tab, setTab] = useState<RecipeTab>('ingredients');
   const [servings, setServings] = useState(recipe.servings);
+  const [celebrating, setCelebrating] = useState(justSaved);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const factor = servings / recipe.servings;
 
@@ -96,7 +98,11 @@ export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
                     <IngredientRow
                       key={item.id}
                       name={item.name}
-                      amount={formatAmount(Math.round(item.amount * factor * 100) / 100, item.unit)}
+                      amount={
+                        item.toTaste
+                          ? 'to taste'
+                          : `${item.guessed ? 'about ' : ''}${formatAmount(Math.round(item.amount * factor * 100) / 100, item.unit)}`
+                      }
                       checked={checked.has(item.id)}
                       onToggle={() => toggle(item.id)}
                     />
@@ -104,7 +110,7 @@ export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
                 </ListGroup>
               </>
             ) : (
-              <CookingSteps steps={recipe.steps} />
+              <CookingSteps recipe={recipe} />
             )}
           </Animated.View>
         </View>
@@ -124,18 +130,34 @@ export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
         ) : null}
 
         <AppText variant="caption" color="textTertiary">
-          Read from the video by AI. Amounts and nutrition are estimates; check them before you rely on them.
+          {recipe.written
+            ? 'Nutrition is estimated by AI, so check it before you rely on it.'
+            : 'Read from the video by AI. Amounts and nutrition are estimates; check them before you rely on them.'}
         </AppText>
       </ScrollView>
 
       <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
         <View style={styles.flex}>
-          {save.saved ? (
+          {recipe.written ? (
+            <Button
+              label="Share"
+              icon="share"
+              onPress={() => router.push({ pathname: '/share-recipe', params: { id: recipe.id } })}
+            />
+          ) : save.saved ? (
             <Button label="Saved · View in Saved" icon="check" variant="secondary" onPress={() => router.push('/saved')} />
           ) : (
             <Button label="Save as meal" icon="bookmark" onPress={save.run} loading={save.pending} />
           )}
         </View>
+        {recipe.written ? (
+          <IconButton
+            icon={save.saved ? 'check' : 'bookmark'}
+            label={save.saved ? 'Saved as a meal. View in Saved' : 'Save as meal'}
+            onPress={save.saved ? () => router.push('/saved') : save.run}
+            disabled={save.pending}
+          />
+        ) : null}
         <IconButton
           icon="edit"
           label="Edit recipe"
@@ -143,16 +165,17 @@ export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
         />
         <IconButton icon="trash" label="Delete recipe" onPress={remove.confirm} disabled={remove.pending} />
       </View>
+      {celebrating ? <DoneTick label="Saved" onGone={() => setCelebrating(false)} /> : null}
     </View>
   );
 }
 
-function CookingSteps({ steps }: { steps: string[] }) {
+function CookingSteps({ recipe: { steps, written } }: { recipe: Recipe }) {
   const styles = useStyles();
   if (steps.length === 0) {
     return (
       <AppText variant="body" color="textSecondary" style={styles.center}>
-        The video didn’t spell out the steps. Add them in Edit.
+        {written ? 'No steps yet. Add them in Edit.' : 'The video didn’t spell out the steps. Add them in Edit.'}
       </AppText>
     );
   }

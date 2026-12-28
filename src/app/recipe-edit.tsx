@@ -1,16 +1,16 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { describeError } from '@/api/client';
-import { getGetRecipeQueryKey, useGetRecipe, useUpdateRecipe } from '@/api/generated/endpoints';
-import type { Recipe } from '@/api/generated/model';
+import { deleteRecipePhoto, getGetRecipeQueryKey, updateRecipe, useGetRecipe } from '@/api/generated/endpoints';
+import type { Recipe, RecipeInput } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { FoodRow } from '@/components/food-row';
-import { photoSource } from '@/components/meal-photo';
+import { MealPhotoField, photoSource } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
 import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
 import { TextField } from '@/components/text-field';
@@ -30,26 +30,50 @@ import {
   type ItemFormValues,
   type RecipeFormValues,
 } from '@/lib/meal-form';
+import { uploadRecipePhoto, type PhotoDraft } from '@/lib/photos';
 import { RECIPES_KEY } from '@/lib/query-client';
 import { themedStyles } from '@/lib/theme';
 import { useConfirmDiscard } from '@/lib/unsaved-changes';
 
-/** Edit an imported recipe: name, servings, ingredients, steps and cover picture. ?id= */
+/**
+ * Edit a recipe: name, servings, ingredients, steps and picture. ?id=, and ?check=1 right after
+ * it was made from what someone wrote, so they can fix anything we got wrong.
+ */
 export default function RecipeEditScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, check } = useLocalSearchParams<{ id: string; check?: string }>();
+  const title = check ? 'Check it' : 'Edit recipe';
   const query = useGetRecipe(id);
-  if (query.isPending) return <LoadingSheet title="Edit recipe" />;
+  if (query.isPending) return <LoadingSheet title={title} />;
   if (query.isError) {
-    return <ErrorSheet title="Edit recipe" message={describeError(query.error)} retry={query.refetch} />;
+    return <ErrorSheet title={title} message={describeError(query.error)} retry={query.refetch} />;
   }
-  return <RecipeEditor key={query.data.updatedAt} recipe={query.data} />;
+  return <RecipeEditor key={query.data.id} recipe={query.data} title={title} checking={!!check} />;
 }
 
-function RecipeEditor({ recipe }: { recipe: Recipe }) {
+type Changes = { data: RecipeInput; photo: PhotoDraft };
+
+/** Saves the recipe, then its photo if that changed. Saving again after a failed photo is safe. */
+function useSaveRecipe(recipe: Recipe) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ data, photo }: Changes) => {
+      const saved = await updateRecipe(recipe.id, data);
+      if (photo?.kind === 'picked') return uploadRecipePhoto(recipe.id, photo.picked);
+      if (recipe.written && recipe.cover && !photo) return deleteRecipePhoto(recipe.id);
+      return saved;
+    },
+    onSuccess: (saved) => {
+      track('recipe_edited');
+      queryClient.setQueryData(getGetRecipeQueryKey(saved.id), saved);
+      void queryClient.invalidateQueries({ queryKey: RECIPES_KEY });
+    },
+  });
+}
+
+function RecipeEditor({ recipe, title, checking }: { recipe: Recipe; title: string; checking: boolean }) {
   const styles = useStyles();
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const update = useUpdateRecipe();
+  const update = useSaveRecipe(recipe);
 
   const [values, setValues] = useState<RecipeFormValues>(() => ({
     title: recipe.title,
@@ -58,12 +82,15 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
     steps: recipe.steps,
   }));
   const [coverId, setCoverId] = useState(recipe.cover?.id);
+  const [photo, setPhoto] = useState<PhotoDraft>(
+    recipe.written && recipe.cover ? { kind: 'saved', photo: recipe.cover } : null,
+  );
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [justAddedKey, setJustAddedKey] = useState<string | null>(null);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
 
-  const allowClosing = useConfirmDiscard({ values, coverId }, update.isPending);
+  const allowClosing = useConfirmDiscard({ values, coverId, photo }, update.isPending);
 
   const { data: parsed, errors } = validateRecipeForm(values);
   const visible = (key: string) => (touched[key] || submitted ? errors[key] : undefined);
@@ -102,7 +129,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
     }
     update.mutate(
       {
-        id: recipe.id,
+        photo,
         data: {
           title: parsed.title,
           servings: parsed.servings,
@@ -112,12 +139,10 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
         },
       },
       {
-        onSuccess: (saved) => {
-          track('recipe_edited');
-          queryClient.setQueryData(getGetRecipeQueryKey(saved.id), saved);
-          void queryClient.invalidateQueries({ queryKey: RECIPES_KEY });
+        onSuccess: () => {
           allowClosing();
-          router.back();
+          if (checking) router.replace({ pathname: '/recipe/[id]', params: { id: recipe.id, saved: '1' } });
+          else router.back();
         },
       },
     );
@@ -125,7 +150,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
 
   return (
     <SheetFrame
-      title="Edit recipe"
+      title={title}
       footer={
         <>
           {update.error ? (
@@ -140,6 +165,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
           <Button label="Save recipe" icon="check" onPress={save} loading={update.isPending} />
         </>
       }>
+      {recipe.written ? <MealPhotoField value={photo} onChange={setPhoto} disabled={update.isPending} /> : null}
       <TextField
         label="Name"
         value={values.title}
@@ -158,7 +184,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
         keyboardType="decimal-pad"
       />
 
-      {recipe.images.length > 1 ? (
+      {!recipe.written && recipe.images.length > 1 ? (
         <View style={styles.section}>
           <AppText variant="label" color="textSecondary">
             Cover picture
@@ -189,6 +215,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
           </AppText>
           <AppText variant="caption" color="textSecondary">
             Amounts and nutrition are for the whole recipe.
+            {values.items.some((it) => it.guessed) ? ' We guessed the ones that say “about”.' : ''}
           </AppText>
         </View>
         {values.items.map((item, index) => (
@@ -205,6 +232,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
             }}
             errorFor={(field) => visible(itemErrorKey(index, field))}
             onRemove={values.items.length > 1 ? () => removeIngredient(index) : undefined}
+            blankAmount="to taste"
             autoFocus={justAddedKey === item.key}
           />
         ))}

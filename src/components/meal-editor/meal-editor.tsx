@@ -19,6 +19,7 @@ import { AddButton } from '@/components/add-button';
 import { fonts, iconSize, radius, size, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import {
+  BLANK_AMOUNT,
   defaultMealName,
   firstInvalidItem,
   itemErrorKey,
@@ -31,7 +32,7 @@ import {
   type ItemFormValues,
   type MealFormValues,
 } from '@/lib/meal-form';
-import { defaultEatenAt, formatNumber, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
+import { defaultEatenAt, formatAmount, formatNumber, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
 import { formTotals } from '@/lib/nutrition';
 import type { PhotoDraft } from '@/lib/photos';
 import { useSession } from '@/lib/session';
@@ -317,7 +318,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
             onBlur={(field) => blurItemField(index, field)}
             errorFor={(field) => visible(itemErrorKey(index, field))}
             onRemove={values.items.length > 1 ? () => removeFood(index) : undefined}
-            amountOptional
+            blankAmount={formatAmount(BLANK_AMOUNT.amount, BLANK_AMOUNT.unit)}
             autoFocus={justAddedKey === item.key}
           />
         ))}

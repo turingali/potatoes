@@ -1,0 +1,103 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useLocalSearchParams } from 'expo-router';
+import { Linking, Share, View } from 'react-native';
+
+import { describeError } from '@/api/client';
+import { getGetRecipeQueryKey, useGetRecipe, useShareRecipe } from '@/api/generated/endpoints';
+import type { Recipe } from '@/api/generated/model';
+import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
+import { showAlert } from '@/components/dialog';
+import { SheetFrame } from '@/components/sheet-frame';
+import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
+import { SwitchRow } from '@/components/switch-row';
+import { card, spacing } from '@/constants/theme';
+import { track } from '@/lib/analytics';
+import { themedStyles } from '@/lib/theme';
+
+const TITLE = 'Share it';
+
+/** Share a recipe you wrote as a web page that opens without the app. ?id= */
+export default function ShareRecipeScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const query = useGetRecipe(id);
+  if (query.isPending) return <LoadingSheet title={TITLE} />;
+  if (query.isError) return <ErrorSheet title={TITLE} message={describeError(query.error)} retry={query.refetch} />;
+  return <ShareRecipe recipe={query.data} />;
+}
+
+function ShareRecipe({ recipe }: { recipe: Recipe }) {
+  const styles = useStyles();
+  const queryClient = useQueryClient();
+  const share = useShareRecipe({
+    mutation: {
+      onSuccess: (saved) => queryClient.setQueryData(getGetRecipeQueryKey(saved.id), saved),
+      onError: (e) => showAlert('That didn’t go through', describeError(e)),
+    },
+  });
+  const link = recipe.shareUrl;
+  // Flips straight away, and flips back if it didn't go through.
+  const on = share.isPending ? share.variables.data.shared : !!link;
+
+  const turn = (shared: boolean) => {
+    if (share.isPending) return;
+    track('recipe_shared', { on: shared });
+    share.mutate({ id: recipe.id, data: { shared } });
+  };
+
+  const message = `${recipe.title}\n${link}`;
+  const sendOnWhatsApp = () => {
+    track('recipe_sent', { to: 'whatsapp' });
+    Linking.openURL(`https://wa.me/?text=${encodeURIComponent(message)}`).catch(() =>
+      showAlert('Couldn’t open WhatsApp', 'Try “More ways to share” instead.'),
+    );
+  };
+  const sendElsewhere = () => {
+    track('recipe_sent', { to: 'other' });
+    Share.share({ message }).catch(() => {});
+  };
+
+  return (
+    <SheetFrame title={TITLE}>
+      <View style={styles.card}>
+        <SwitchRow
+          label="Anyone with the link can see it"
+          description={on ? 'It shows your cook name, and opens without the app.' : 'Off. Only you can see this recipe.'}
+          value={on}
+          onChange={turn}
+        />
+      </View>
+      <View style={styles.actions}>
+        <Button label="Send on WhatsApp" icon="share" onPress={sendOnWhatsApp} disabled={!link || !on} />
+        <Button
+          label="Copy link or share another way"
+          icon="link"
+          variant="secondary"
+          onPress={sendElsewhere}
+          disabled={!link || !on}
+        />
+        {link && on ? (
+          <Button label="See the page" icon="openExternal" variant="ghost" onPress={() => void Linking.openURL(link)} />
+        ) : (
+          <AppText variant="caption" color="textSecondary" style={styles.center}>
+            Turn the link on to send it.
+          </AppText>
+        )}
+      </View>
+    </SheetFrame>
+  );
+}
+
+const useStyles = themedStyles((colors) => ({
+  card: {
+    ...card(colors),
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  actions: {
+    gap: spacing.sm,
+  },
+  center: {
+    textAlign: 'center',
+  },
+}));
