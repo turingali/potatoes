@@ -23,7 +23,7 @@ const STORIES: Story[] = [
     lines: ['Welcome to', 'our little'],
     hand: 'kitchen!',
     body: 'This is potatoes, a cozy place for people who like food. Have fun while you’re here.',
-    art: require('@/assets/pixel-icons/splash.png'),
+    art: require('@/assets/pixel-icons/banana-whole.png'),
   },
   {
     lines: ['Time to', 'eat good'],
