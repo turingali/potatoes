@@ -20,6 +20,7 @@ import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { SupplementsCard } from '@/components/supplements-card';
+import { WhatsNewTitle } from '@/components/whats-new-title';
 import { radius, spacing } from '@/constants/theme';
 import { buffsFor, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from '@/lib/game';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
@@ -27,6 +28,7 @@ import { dayTotals } from '@/lib/nutrition';
 import { dayRange, fromDayParam, MEAL_TYPES, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
 import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
+import { useHasNews } from '@/lib/whats-new';
 
 export default function TodayScreen() {
   const colors = useColors();
@@ -36,6 +38,7 @@ export default function TodayScreen() {
   const tabBarSpace = useTabBarSpace();
   const hideTabBar = useHideTabBarOnScroll();
   const { state: session } = useSession();
+  const hasNews = useHasNews();
   const params = useLocalSearchParams<{ date?: string }>();
   const day = fromDayParam(params.date) ?? startOfToday();
   const dayParam = toDayParam(day);
@@ -82,9 +85,13 @@ export default function TodayScreen() {
         }>
         <View style={styles.header}>
           <View style={styles.headerText}>
-            <AppText variant="title" accessibilityRole="header">
-              {dayTitle(day)}
-            </AppText>
+            {hasNews && isToday(day) ? (
+              <WhatsNewTitle onPress={() => router.push('/whats-new')} />
+            ) : (
+              <AppText variant="title" accessibilityRole="header">
+                {dayTitle(day)}
+              </AppText>
+            )}
             <AppText variant="body" color="textSecondary">
               {format(day, 'EEEE, d MMMM')}
             </AppText>
