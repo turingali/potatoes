@@ -5,6 +5,7 @@ import Animated, { FadeIn, FadeOut, FadeOutUp } from 'react-native-reanimated';
 import type { Meal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { HandFrame, HandText } from '@/components/hand-drawn';
+import { MealIcon } from '@/components/meal-icon';
 import { radius, spacing } from '@/constants/theme';
 import type { HotbarEntry } from '@/lib/game';
 import { toDayParam } from '@/lib/meals';
@@ -13,7 +14,7 @@ import { themedStyles } from '@/lib/theme';
 import { useHotbar } from './use-hotbar';
 
 const HOTBAR_SLOTS = 6;
-const SLOT_SIZE = 76;
+const SLOT_SIZE = 88;
 
 /**
  * Your most-logged meals as slots, for the selected day:
@@ -73,6 +74,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
                       </AppText>
                     </View>
                   ) : null}
+                  <MealIcon meal={entry.latest} size={36} />
                   <AppText variant="caption" numberOfLines={2} style={styles.slotName}>
                     {entry.name}
                   </AppText>
@@ -159,6 +161,7 @@ const useStyles = themedStyles((colors) => ({
     width: SLOT_SIZE,
     height: SLOT_SIZE,
     padding: 6,
+    alignItems: 'center',
     justifyContent: 'center',
   },
   slotPressed: {

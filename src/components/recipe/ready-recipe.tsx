@@ -227,7 +227,7 @@ function IconButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [styles.iconButton, pressed && styles.pressed, disabled && styles.disabled]}>
-      <Icon name={icon} size={20} color="text" />
+      <Icon name={icon} size={20} color="ink" />
     </Pressable>
   );
 }

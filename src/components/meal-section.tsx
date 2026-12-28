@@ -16,6 +16,7 @@ import { usePendingPhoto } from '@/lib/photo-uploads';
 import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
+import { MealIcon } from './meal-icon';
 import { photoSource } from './meal-photo';
 import { PhotoPeek } from './photo-peek';
 import { Sketch } from './hand-drawn';
@@ -109,7 +110,7 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
           {photo ? (
             <Image source={photo.source} style={styles.thumbImage} contentFit="cover" transition={150} />
           ) : (
-            <Sketch name="bowl" size={42} />
+            <MealIcon meal={meal} size={42} />
           )}
           {pending ? (
             <View style={styles.uploading} accessibilityLabel="Photo uploading">

@@ -268,7 +268,7 @@ const useStyles = themedStyles((colors) => ({
     gap: spacing.lg,
     paddingVertical: spacing.lg,
     borderWidth: 1,
-    borderColor: colors.text,
+    borderColor: colors.ink,
   },
   cardError: {
     borderWidth: 1,
