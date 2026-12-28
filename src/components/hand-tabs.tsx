@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   interpolateColor,
@@ -14,13 +14,17 @@ import { faded, fonts, spacing } from '@/constants/theme';
 import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
+import { HandText } from './hand-drawn';
+
+/** `hint` is what a screen reader says for it. */
+type HandAction = { label: string; hint: string; onPress: () => void };
 
 export type HandTab<K extends string> = {
   key: K;
   label: string;
   count?: number;
-  /** A button across from the titles, there only while this tab is open. */
-  action?: ReactElement;
+  /** A handwritten word across from the titles, there only while this tab is open. */
+  action?: HandAction;
 };
 
 type Props<K extends string> = {
@@ -70,19 +74,17 @@ export function HandTabs<K extends string>({ tabs, selected, onSelect, position 
       ))}
       {tabs.map((tab, index) =>
         tab.action ? (
-          <Action key={tab.key} index={index} selected={tab.key === selected} position={position}>
-            {tab.action}
-          </Action>
+          <Action key={tab.key} index={index} selected={tab.key === selected} position={position} action={tab.action} />
         ) : null,
       )}
     </View>
   );
 }
 
-type ActionProps = { index: number; selected: boolean; position: SharedValue<number>; children: ReactElement };
+type ActionProps = { index: number; selected: boolean; position: SharedValue<number>; action: HandAction };
 
 /** Slides in from the edge along with its tab's page. */
-function Action({ index, selected, position, children }: ActionProps) {
+function Action({ index, selected, position, action }: ActionProps) {
   const slide = useAnimatedStyle(() => {
     const open = openness(position.get(), index);
     return { opacity: open, transform: [{ translateX: 48 * (1 - open) }] };
@@ -93,7 +95,16 @@ function Action({ index, selected, position, children }: ActionProps) {
       pointerEvents={selected ? 'auto' : 'none'}
       accessibilityElementsHidden={!selected}
       importantForAccessibility={selected ? 'auto' : 'no-hide-descendants'}>
-      {children}
+      <Pressable
+        onPress={action.onPress}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={action.hint}
+        style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
+        <HandText size={OPEN * CLOSED_SCALE} maxFontSizeMultiplier={1.2} style={styles.actionLabel}>
+          {action.label}
+        </HandText>
+      </Pressable>
     </Animated.View>
   );
 }
@@ -201,7 +212,10 @@ const styles = StyleSheet.create({
   action: {
     position: 'absolute',
     right: spacing.lg,
-    bottom: spacing.md,
+    bottom: spacing.sm,
+  },
+  actionLabel: {
+    lineHeight: 50 * CLOSED_SCALE,
   },
   tab: {
     minHeight: 48,

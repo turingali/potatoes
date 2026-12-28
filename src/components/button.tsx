@@ -4,16 +4,14 @@ import { border, faded, iconSize, radius, size, spacing, type ColorName } from '
 import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
-import { Sketch, type SketchName } from './hand-drawn';
 import { Icon, type IconName } from './icon';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'soft';
+type Variant = 'primary' | 'secondary' | 'ghost';
 
 const VARIANTS: Record<Variant, { bg?: ColorName; pressedBg: ColorName; fg: ColorName; border?: ColorName }> = {
   primary: { bg: 'accentFill', pressedBg: 'accentFillPressed', fg: 'onAccent' },
   secondary: { bg: 'surface', pressedBg: 'surfaceMuted', fg: 'ink', border: 'border' },
   ghost: { pressedBg: 'surfaceMuted', fg: 'accent' },
-  soft: { bg: 'accentSoft', pressedBg: 'surfaceMuted', fg: 'accent', border: 'accent' },
 };
 
 type Props = {
@@ -21,11 +19,6 @@ type Props = {
   onPress: () => void;
   variant?: Variant;
   icon?: IconName;
-  /** A pixel picture in place of the icon. */
-  picture?: SketchName;
-  /** Fully round ends. */
-  pill?: boolean;
-  accessibilityLabel?: string;
   loading?: boolean;
   disabled?: boolean;
   compact?: boolean;
@@ -36,9 +29,6 @@ export function Button({
   onPress,
   variant = 'primary',
   icon,
-  picture,
-  pill,
-  accessibilityLabel,
   loading,
   disabled,
   compact,
@@ -52,14 +42,12 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={inactive}
-      hitSlop={compact ? spacing.xs : undefined}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityLabel={label}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       style={({ pressed }) => [
         styles.base,
         compact && styles.compact,
-        pill && styles.pill,
         {
           backgroundColor: fill(pressed ? v.pressedBg : v.bg),
           borderColor: fill(v.border),
@@ -69,8 +57,6 @@ export function Button({
       <View style={styles.content}>
         {loading ? (
           <ActivityIndicator size="small" color={colors[v.fg]} />
-        ) : picture ? (
-          <Sketch name={picture} size={28} />
         ) : (
           icon && <Icon name={icon} size={iconSize.md} color={v.fg} />
         )}
@@ -93,9 +79,6 @@ const styles = StyleSheet.create({
   compact: {
     minHeight: size.compact,
     paddingHorizontal: spacing.md,
-  },
-  pill: {
-    borderRadius: radius.pill,
   },
   content: {
     flexDirection: 'row',
