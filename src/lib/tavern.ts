@@ -77,6 +77,15 @@ function setLikeState(queryClient: QueryClient, postId: string, like: LikeState)
   }
 }
 
+/** Drops refreshes already under way, so they can't undo a tap. First loads are left to finish. */
+function cancelRefreshes(queryClient: QueryClient) {
+  return Promise.all(
+    [TAVERN_KEY, COOKS_KEY].map((queryKey) =>
+      queryClient.cancelQueries({ queryKey, predicate: (q) => q.state.data !== undefined }, { revert: false }),
+    ),
+  );
+}
+
 /** One tap on a heart. Its direction is set when the tap is queued, from the hearts before it. */
 type LikeTap = { liked?: boolean };
 
@@ -114,16 +123,13 @@ export function useLikePost(postId: string) {
         likeCount: Math.max(0, post.likeCount + (tap.liked ? 1 : -1)),
       });
       // Stop refetches that started before the tap from overwriting it.
-      await Promise.all([
-        queryClient.cancelQueries({ queryKey: TAVERN_KEY }, { revert: false }),
-        queryClient.cancelQueries({ queryKey: COOKS_KEY }, { revert: false }),
-      ]);
+      await cancelRefreshes(queryClient);
     },
     onSuccess: async (like) => {
       confirmedLikes.set(postId, like);
       if (!isLastTap()) return;
       // A live refresh that began before the server had this tap would put the old heart back.
-      await queryClient.cancelQueries({ queryKey: TAVERN_KEY }, { revert: false });
+      await cancelRefreshes(queryClient);
       if (!isLastTap()) return;
       setLikeState(queryClient, postId, like);
       confirmedLikes.delete(postId);

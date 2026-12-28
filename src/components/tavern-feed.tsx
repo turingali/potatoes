@@ -28,7 +28,7 @@ type Props = {
   /** Off while it's on a page swiped out of view: it stops moving and refreshing. */
   active?: boolean;
   header?: ReactElement;
-  /** Pins the yellow "My dishes" note first. */
+  /** Pins the "My dishes" note first. */
   onOpenMine?: () => void;
   empty: { title: string; description: string; action?: { label: string; onPress: () => void } };
   paddingTop?: number;
@@ -89,7 +89,7 @@ export function TavernFeed({ source, active = true, header, onOpenMine, empty, p
       keyExtractor={(n) => (n === 'mine' ? n : n.id)}
       renderItem={({ item, index }) =>
         item === 'mine' ? (
-          <PinnedNote clock={clock} index={index} width={width} yellow>
+          <PinnedNote clock={clock} index={index} width={width}>
             <MyDishesNote live={live} onOpen={() => onOpenMine?.()} />
           </PinnedNote>
         ) : (
@@ -123,8 +123,8 @@ export function TavernFeed({ source, active = true, header, onOpenMine, empty, p
           <ActivityIndicator color={colors.textSecondary} />
         ) : posts.length ? undefined : feed.isPending ? (
           <View style={styles.pair}>
-            <Skeleton width={width} height={230} rounded={5} />
-            <Skeleton width={width} height={210} rounded={5} />
+            <Skeleton width={width} height={230} rounded={16} />
+            <Skeleton width={width} height={210} rounded={16} />
           </View>
         ) : feed.isError ? (
           <StateMessage

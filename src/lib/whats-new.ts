@@ -13,7 +13,7 @@ export const NEWS: { id: string; stories: Story[] } = {
     {
       lines: ['The Tavern', 'just came'],
       hand: 'alive!',
-      body: 'New dishes drop in while you watch. Tap one to see more. Your own are on the yellow note.',
+      body: 'New dishes drop in while you watch. Tap one to see more. Your own are under My dishes.',
       art: require('@/assets/pixel-icons/pin.png'),
       inset: true,
     },

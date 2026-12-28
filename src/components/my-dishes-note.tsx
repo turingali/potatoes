@@ -1,12 +1,14 @@
 import { Image } from 'expo-image';
 import { Pressable, View } from 'react-native';
 
+import { radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { useTavernFeed } from '@/lib/tavern';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { HandText, Sketch } from './hand-drawn';
+import { MarkerLine } from './hand-tabs';
 import { photoSource } from './meal-photo';
 
 const LEFT = { rotate: '-13deg', x: -22 };
@@ -15,7 +17,7 @@ const RIGHT = { rotate: '12deg', x: 22 };
 /** Where each photo lies, back to front, for one, two or three photos. */
 const FANS = [[MIDDLE], [LEFT, RIGHT], [LEFT, MIDDLE, RIGHT]];
 
-/** What's written on the yellow note: your latest photos, and how your dishes are doing. */
+/** What's written on the My dishes note: your latest photos, and how your dishes are doing. */
 export function MyDishesNote({ live, onOpen }: { live: boolean; onOpen: () => void }) {
   const styles = useStyles();
   const feed = useTavernFeed({ who: 'mine' }, { live });
@@ -54,10 +56,11 @@ export function MyDishesNote({ live, onOpen }: { live: boolean; onOpen: () => vo
           <Sketch name="pot" size={88} />
         )}
       </View>
-      <HandText size={27} style={styles.words}>
-        My dishes
-      </HandText>
-      <AppText variant="caption" style={styles.words}>
+      <View style={styles.title}>
+        <HandText size={27}>My dishes</HandText>
+        <MarkerLine />
+      </View>
+      <AppText variant="caption" color="textSecondary">
         {summary}
       </AppText>
     </Pressable>
@@ -75,11 +78,14 @@ const useStyles = themedStyles((colors) => ({
     width: '64%',
     aspectRatio: 1,
     borderWidth: 3,
-    borderRadius: 3,
-    borderColor: colors.onPhoto,
+    borderRadius: radius.sm,
+    borderColor: colors.surface,
+    backgroundColor: colors.surfaceMuted,
   },
-  words: {
-    color: colors.onNote,
+  title: {
+    alignSelf: 'flex-start',
+    paddingBottom: 7,
+    marginBottom: spacing.xs,
   },
   pressed: {
     opacity: 0.7,

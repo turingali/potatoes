@@ -4,19 +4,22 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 
 import { spacing } from '@/constants/theme';
 
+import { AppText } from './app-text';
 import { HandText } from './hand-drawn';
 
+export type HandTab<K extends string> = { key: K; label: string; count?: number };
+
 type Props<K extends string> = {
-  tabs: { key: K; label: string }[];
+  tabs: HandTab<K>[];
   selected: K;
   onSelect: (key: K) => void;
 };
 
-/** Tabs written straight on the board. The open one is bigger, with a marker line under it. */
-export function BoardTabs<K extends string>({ tabs, selected, onSelect }: Props<K>) {
+/** Page titles you can switch between, in handwriting. The open one is bigger, with a marker line under it. */
+export function HandTabs<K extends string>({ tabs, selected, onSelect }: Props<K>) {
   return (
     <View style={styles.row} accessibilityRole="tablist">
-      {tabs.map(({ key, label }) => {
+      {tabs.map(({ key, label, count }) => {
         const active = key === selected;
         return (
           <Pressable
@@ -25,11 +28,16 @@ export function BoardTabs<K extends string>({ tabs, selected, onSelect }: Props<
             hitSlop={8}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={label}
+            accessibilityLabel={count == null ? label : `${label}, ${count}`}
             style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
             <HandText size={active ? 40 : 27} color={active ? 'ink' : 'textTertiary'} maxFontSizeMultiplier={1.2}>
               {label}
             </HandText>
+            {count == null ? null : (
+              <AppText variant="caption" color="textSecondary" tabular style={active ? styles.count : styles.smallCount}>
+                {count}
+              </AppText>
+            )}
             {active ? <MarkerLine /> : null}
           </Pressable>
         );
@@ -39,7 +47,7 @@ export function BoardTabs<K extends string>({ tabs, selected, onSelect }: Props<
 }
 
 /** Draws itself from left to right. */
-function MarkerLine() {
+export function MarkerLine() {
   const reduceMotion = useReducedMotion();
   const [width, setWidth] = useState(0);
   const drawn = useSharedValue(reduceMotion ? 1 : 0);
@@ -70,13 +78,21 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: spacing.xl,
     height: 68,
-    paddingHorizontal: spacing.lg + spacing.xs,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
   },
   tab: {
     minHeight: 48,
-    justifyContent: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.xs,
     paddingBottom: LINE,
+  },
+  count: {
+    marginBottom: 10,
+  },
+  smallCount: {
+    marginBottom: 6,
   },
   line: {
     position: 'absolute',
