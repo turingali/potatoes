@@ -8,7 +8,7 @@ import { AppText } from './app-text';
  * The version people see. Raise it with every update; 1.0.0 is the launch. It's separate from
  * `version` in app.json, which has to match the installed app for updates to reach it.
  */
-const APP_VERSION = '0.1.9';
+const APP_VERSION = '0.1.10';
 
 /** The version, and when the update that's running was made. */
 export function AppVersion() {
