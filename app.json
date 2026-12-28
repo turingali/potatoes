@@ -51,10 +51,12 @@
               "description": "Your month in food photos",
               "ios": null,
               "android": {
-                "minWidth": 150,
-                "minHeight": 170,
+                "minWidth": 110,
+                "minHeight": 110,
                 "targetCellWidth": 2,
-                "targetCellHeight": 2
+                "targetCellHeight": 2,
+                "resizeMode": "none",
+                "initialLayout": "./src/widgets/calendar-widget.tsx"
               }
             }
           ]
