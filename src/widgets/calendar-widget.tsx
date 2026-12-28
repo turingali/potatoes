@@ -20,7 +20,7 @@ const CalendarWidget = (props: CalendarWidgetProps) => {
   return (
     <Box
       contentAlignment="center"
-      modifiers={[fillMaxSize(), background(props.color), cornerRadius(24), openURL('potatoes://')]}>
+      modifiers={[fillMaxSize(), background(props.color), cornerRadius(24), openURL('potatoes://history')]}>
       {props.picture ? (
         <Image
           source={{ uri: props.picture }}

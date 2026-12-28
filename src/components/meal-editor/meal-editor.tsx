@@ -316,6 +316,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
             onBlur={(field) => blurItemField(index, field)}
             errorFor={(field) => visible(itemErrorKey(index, field))}
             onRemove={values.items.length > 1 ? () => removeFood(index) : undefined}
+            amountOptional
             autoFocus={justAddedKey === item.key}
           />
         ))}

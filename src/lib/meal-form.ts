@@ -96,14 +96,20 @@ const mealSchema = z.object({
   items: z.array(itemSchema).min(1, 'Add at least one food').max(50, 'Up to 50 foods per meal'),
 });
 
+/** What a food in a meal counts as when its amount is left blank. Its nutrition stays as typed. */
+export const BLANK_AMOUNT = { amount: 1, unit: 'serving' } as const satisfies { amount: number; unit: Unit };
+
+const fillBlankAmount = (item: ItemFormValues): ItemFormValues =>
+  item.amount.trim() === '' ? { ...item, unit: BLANK_AMOUNT.unit, amount: String(BLANK_AMOUNT.amount) } : item;
+
 export type ParsedMeal = { name: string; mealType: MealType; items: ItemInput[] };
 
 /**
- * Validate the form. `requireName` is for saved meals; logged meals fall back to the
+ * Validate the form. A blank amount means one serving. `requireName` is for saved meals; logged meals fall back to the
  * item names when the meal name is left blank.
  */
 export function validateMealForm(values: MealFormValues, { requireName = false } = {}) {
-  const result = mealSchema.safeParse(values);
+  const result = mealSchema.safeParse({ ...values, items: values.items.map(fillBlankAmount) });
   const errors: FormErrors = {};
 
   if (!result.success) {

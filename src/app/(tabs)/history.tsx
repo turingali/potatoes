@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { addDays, format, isToday, isYesterday, startOfDay, startOfToday, subDays } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
@@ -9,6 +10,7 @@ import { useListMeals, useListSupplementIntakes } from '@/api/generated/endpoint
 import type { Meal, SupplementIntake } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
+import { PhotoCalendar } from '@/components/photo-calendar';
 import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
@@ -16,6 +18,7 @@ import { radius, spacing } from '@/constants/theme';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
 import { dayTotals } from '@/lib/nutrition';
+import { MEALS_LIST_KEY } from '@/lib/query-client';
 import { themedStyles, useColors } from '@/lib/theme';
 
 const HISTORY_DAYS = 14;
@@ -24,6 +27,7 @@ export default function HistoryScreen() {
   const colors = useColors();
   const styles = useStyles();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
   const hideTabBar = useHideTabBarOnScroll();
@@ -59,20 +63,21 @@ export default function HistoryScreen() {
         <RefreshControl
           refreshing={query.isRefetching || intakesQuery.isRefetching}
           onRefresh={() => {
-            void query.refetch();
+            void queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });
             void intakesQuery.refetch();
           }}
           tintColor={colors.textSecondary}
         />
       }>
-      <View>
-        <AppText variant="title" accessibilityRole="header">
-          History
-        </AppText>
-        <AppText variant="body" color="textSecondary">
-          Last {HISTORY_DAYS} days
-        </AppText>
-      </View>
+      <AppText variant="title" accessibilityRole="header">
+        History
+      </AppText>
+
+      <PhotoCalendar onOpenDay={openDay} />
+
+      <AppText variant="heading" accessibilityRole="header">
+        Last {HISTORY_DAYS} days
+      </AppText>
 
       {query.isPending ? (
         <View style={styles.list}>
