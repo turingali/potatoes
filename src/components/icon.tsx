@@ -29,7 +29,6 @@ const ICONS = {
   photo: { ios: 'photo', android: 'image', web: 'image' },
   tavern: { ios: 'mug.fill', android: 'sports_bar', web: 'sports_bar' },
   heart: { ios: 'heart', android: 'favorite_border', web: 'favorite_border' },
-  heartFill: { ios: 'heart.fill', android: 'favorite', web: 'favorite' },
   share: { ios: 'square.and.arrow.up', android: 'share', web: 'share' },
   link: { ios: 'link', android: 'link', web: 'link' },
   video: { ios: 'video', android: 'videocam', web: 'videocam' },

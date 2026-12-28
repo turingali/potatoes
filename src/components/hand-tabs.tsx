@@ -52,7 +52,7 @@ export function MarkerLine() {
   const [width, setWidth] = useState(0);
   const drawn = useSharedValue(reduceMotion ? 1 : 0);
   useEffect(() => {
-    drawn.set(withTiming(1, { duration: 420 }));
+    drawn.set(withTiming(1, { duration: 260 }));
   }, [drawn]);
   const reveal = useAnimatedStyle(() => ({ width: width * drawn.get() }));
   return (

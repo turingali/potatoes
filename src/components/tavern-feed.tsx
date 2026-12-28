@@ -1,5 +1,5 @@
 import { useIsFocused, useRouter } from 'expo-router';
-import { useState, type ReactElement } from 'react';
+import { memo, useState, type ReactElement } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -9,6 +9,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 
 import { describeError } from '@/api/client';
 import type { TavernPost } from '@/api/generated/model';
@@ -21,6 +22,7 @@ import { MyDishesNote } from './my-dishes-note';
 import { PinnedNote, useSwayClock } from './pinned-note';
 import { Skeleton } from './skeleton';
 import { StateMessage } from './state-message';
+import { useSlideToTab } from './swipe-tabs';
 import { TavernNote } from './tavern-note';
 
 type Props = {
@@ -28,8 +30,8 @@ type Props = {
   /** Off while it's on a page swiped out of view: it stops moving and refreshing. */
   active?: boolean;
   header?: ReactElement;
-  /** Pins the "My dishes" note first. */
-  onOpenMine?: () => void;
+  /** Pins the "My dishes" note first. It opens this tab. */
+  mineTab?: string;
   empty: { title: string; description: string; action?: { label: string; onPress: () => void } };
   paddingTop?: number;
   paddingBottom?: number;
@@ -41,11 +43,41 @@ const NEAR_TOP = 80;
 
 const time = (post?: TavernPost) => (post ? Date.parse(post.sharedAt) : 0);
 
+type BoardNoteProps = {
+  post: TavernPost;
+  index: number;
+  width: number;
+  clock: SharedValue<number>;
+  source: TavernSource;
+  dropsIn: boolean;
+  landed: Set<string>;
+};
+
+/** One dish on the board. It redraws only when the dish itself changes, not whenever the board does. */
+const BoardNote = memo(function BoardNote({ post, index, width, clock, source, dropsIn, landed }: BoardNoteProps) {
+  const router = useRouter();
+  const open = () =>
+    router.push({
+      pathname: '/dish/[id]',
+      params: { id: post.id, ...('username' in source ? { username: source.username } : { who: source.who }) },
+    });
+  return (
+    <PinnedNote clock={clock} index={index} width={width} dropsIn={dropsIn} onLanded={() => landed.add(post.id)}>
+      <TavernNote
+        post={post}
+        index={index}
+        showCook={'who' in source && source.who === 'others'}
+        onOpen={open}
+      />
+    </PinnedNote>
+  );
+});
+
 /** A board of pinned dishes, two in a row, loading more as you scroll. New ones drop in at the top. */
-export function TavernFeed({ source, active = true, header, onOpenMine, empty, paddingTop = 0, paddingBottom = 0 }: Props) {
+export function TavernFeed({ source, active = true, header, mineTab, empty, paddingTop = 0, paddingBottom = 0 }: Props) {
   const colors = useColors();
   const styles = useStyles();
-  const router = useRouter();
+  const slideTo = useSlideToTab();
   const visible = useIsFocused() && active;
   const [nearTop, setNearTop] = useState(true);
   const [pulling, setPulling] = useState(false);
@@ -61,19 +93,13 @@ export function TavernFeed({ source, active = true, header, onOpenMine, empty, p
   if (newestAtStart === null && feed.data) setNewestAtStart(time(posts[0]));
   const [landed] = useState(() => new Set<string>());
 
-  const notes: (TavernPost | 'mine')[] = onOpenMine ? ['mine', ...posts] : posts;
+  const notes: (TavernPost | 'mine')[] = mineTab ? ['mine', ...posts] : posts;
 
   const refresh = async () => {
     setPulling(true);
     await feed.refetch();
     setPulling(false);
   };
-
-  const open = (post: TavernPost) =>
-    router.push({
-      pathname: '/dish/[id]',
-      params: { id: post.id, ...('username' in source ? { username: source.username } : { who: source.who }) },
-    });
 
   return (
     <FlatList
@@ -85,27 +111,25 @@ export function TavernFeed({ source, active = true, header, onOpenMine, empty, p
       style={styles.board}
       data={notes}
       numColumns={2}
+      initialNumToRender={4}
+      windowSize={5}
       columnWrapperStyle={styles.pair}
       keyExtractor={(n) => (n === 'mine' ? n : n.id)}
       renderItem={({ item, index }) =>
         item === 'mine' ? (
           <PinnedNote clock={clock} index={index} width={width}>
-            <MyDishesNote live={live} onOpen={() => onOpenMine?.()} />
+            <MyDishesNote live={live} onOpen={() => mineTab && slideTo(mineTab)} />
           </PinnedNote>
         ) : (
-          <PinnedNote
-            clock={clock}
+          <BoardNote
+            post={item}
             index={index}
             width={width}
+            clock={clock}
+            source={source}
             dropsIn={newestAtStart !== null && time(item) > newestAtStart && !landed.has(item.id)}
-            onLanded={() => landed.add(item.id)}>
-            <TavernNote
-              post={item}
-              index={index}
-              showCook={'who' in source && source.who === 'others'}
-              onOpen={() => open(item)}
-            />
-          </PinnedNote>
+            landed={landed}
+          />
         )
       }
       ListHeaderComponent={header}

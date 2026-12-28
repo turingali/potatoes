@@ -52,7 +52,7 @@ export default function TavernScreen() {
             <TavernFeed
               source={{ who: 'others' }}
               active={!mine}
-              onOpenMine={() => show('you')}
+              mineTab="you"
               paddingTop={spacing.xl}
               paddingBottom={tabBarSpace}
               empty={{
