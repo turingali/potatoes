@@ -12,6 +12,7 @@ import {
 } from '@/api/generated/endpoints';
 import { AppIconPicker } from '@/components/app-icon-picker';
 import { AppText } from '@/components/app-text';
+import { AppVersion } from '@/components/app-version';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { CookBadge } from '@/components/cook-badge';
@@ -187,6 +188,8 @@ export default function AccountScreen() {
       ) : null}
 
       <Button label="Sign out" variant="ghost" loading={busy === 'signOut'} onPress={confirmSignOut} />
+
+      <AppVersion />
     </SheetFrame>
   );
 }
