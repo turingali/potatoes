@@ -17,6 +17,7 @@ export * from './createPostInputBodyMealType';
 export * from './devSignInInputBody';
 export * from './errorDetail';
 export * from './errorModel';
+export * from './goals';
 export * from './googleSignInInputBody';
 export * from './healthOutputBody';
 export * from './identitiesOutputBody';

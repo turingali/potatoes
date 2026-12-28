@@ -31,6 +31,7 @@ import type {
   CreatePostInputBody,
   DevSignInInputBody,
   ErrorModel,
+  Goals,
   GoogleSignInInputBody,
   HealthOutputBody,
   IdentitiesOutputBody,
@@ -1034,6 +1035,78 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
 
 
 
+
+export const getSetGoalsUrl = () => {
+
+
+
+
+  return `/me/goals`
+}
+
+/**
+ * @summary Set your daily goals
+ */
+export const setGoals = async (goals: NonReadonly<Goals>, options?: Parameters<typeof customFetch>[1]): Promise<User> => {
+
+  return customFetch<User>(getSetGoalsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(goals)
+  }
+);}
+
+
+
+
+
+export const getSetGoalsMutationKey = () => ['setGoals'] as const;
+
+export const getSetGoalsMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setGoals>>, TError,SetGoalsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setGoals>>, TError,SetGoalsMutationVariables, TContext> => {
+
+const mutationKey = getSetGoalsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setGoals>>, SetGoalsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  setGoals(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetGoalsMutationResult = NonNullable<Awaited<ReturnType<typeof setGoals>>>
+    export type SetGoalsMutationBody = NonReadonly<Goals>
+    export type SetGoalsMutationError = ErrorModel
+    export type SetGoalsMutationVariables = {data: NonReadonly<Goals>}
+
+    /** @summary Set your daily goals */
+export const useSetGoals = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setGoals>>, TError,SetGoalsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setGoals>>,
+        TError,
+        SetGoalsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetGoalsMutationOptions(options), queryClient);
+    }
 
 export const getListIdentitiesUrl = () => {
 

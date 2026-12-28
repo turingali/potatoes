@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
 import { useListMeals, useListSupplementIntakes, useListSupplements } from '@/api/generated/endpoints';
-import type { Meal } from '@/api/generated/model';
+import type { Goals, Meal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
@@ -23,6 +23,7 @@ import { SupplementsCard } from '@/components/supplements-card';
 import { WhatsNewTitle } from '@/components/whats-new-title';
 import { radius, spacing } from '@/constants/theme';
 import { buffsFor, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from '@/lib/game';
+import { useGoals } from '@/lib/goals';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { dayTotals } from '@/lib/nutrition';
 import { dayRange, fromDayParam, MEAL_TYPES, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
@@ -49,9 +50,10 @@ export default function TodayScreen() {
   const intakes = intakesQuery.data?.intakes ?? [];
 
   // The game layer looks at the last 30 days, always counted from the real today.
-  const game = useGameData();
+  const goals = useGoals();
+  const game = useGameData(goals);
   const stack = useListSupplements().data?.supplements ?? [];
-  const buffs = buffsFor(dayTotals(meals, intakes), intakes, stack);
+  const buffs = buffsFor(dayTotals(meals, intakes), intakes, goals, stack);
 
   const selectDay = (d: Date) => router.setParams({ date: toDayParam(d) });
 
@@ -157,7 +159,7 @@ export default function TodayScreen() {
 }
 
 /** Last 30 days of meals and intakes → streak, hotbar and this week's boss. */
-function useGameData() {
+function useGameData(goals: Goals) {
   const today = startOfToday();
   const range = { from: addDays(today, -30).toISOString(), to: addDays(today, 1).toISOString() };
   const meals = useListMeals(range);
@@ -168,7 +170,7 @@ function useGameData() {
   return {
     streak: currentStreak(byDay),
     hotbar: hotbarEntries(meals.data.meals),
-    boss: weeklyBoss(byDay),
+    boss: weeklyBoss(byDay, goals),
   };
 }
 

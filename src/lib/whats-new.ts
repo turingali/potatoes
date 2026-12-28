@@ -8,13 +8,13 @@ import type { Story } from '@/components/stories';
  * `id`: everyone who hasn't opened that id sees "What's new" in place of "Today".
  */
 export const NEWS: { id: string; stories: Story[] } = {
-  id: '2026-12-widget',
+  id: '2026-12-goals',
   stories: [
     {
-      lines: ['Your photos,', 'now on your'],
-      hand: 'phone!',
-      body: 'Hold an empty spot on your home screen, tap Widgets, find potatoes, and drop in your food calendar.',
-      art: require('@/assets/pixel-icons/calendar.png'),
+      lines: ['Your goals,', 'now really'],
+      hand: 'yours!',
+      body: 'Set your own daily calories, protein, carbs, fat and fiber. Tap your picture on Today, then Daily goals.',
+      art: require('@/assets/pixel-icons/target.png'),
       inset: true,
     },
   ],

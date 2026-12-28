@@ -1,20 +1,14 @@
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { Meal, SupplementIntake } from '@/api/generated/model';
-import {
-  DAILY_CARBS_GOAL,
-  DAILY_FAT_GOAL,
-  DAILY_FIBER_GOAL,
-  DAILY_KCAL_GOAL,
-  DAILY_PROTEIN_GOAL,
-} from '@/constants/goals';
 import { radius, spacing } from '@/constants/theme';
+import { useGoals } from '@/lib/goals';
 import { formatNumber } from '@/lib/meals';
 import { dayTotals } from '@/lib/nutrition';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
-import { ArcMeter } from './arc-meter';
+import { BananaMeter } from './banana-meter';
 import { HandText, Sketch, type SketchName } from './hand-drawn';
 
 /** The main card on Today: how many calories are left, and how far along each macro is. */
@@ -28,9 +22,11 @@ export function CalorieCard({
   isToday: boolean;
 }) {
   const styles = useStyles();
-  const meterWidth = Math.min(300, useWindowDimensions().width - 4 * spacing.lg);
+  const goals = useGoals();
+  // Leaves room for a four-digit number beside it.
+  const bananaWidth = Math.min(208, useWindowDimensions().width - 4 * spacing.lg - 116);
   const t = dayTotals(meals, intakes);
-  const left = DAILY_KCAL_GOAL - t.kcal;
+  const left = goals.kcal - t.kcal;
   const amount = formatNumber(Math.abs(left));
   const meaning = left < 0 ? 'over your goal' : isToday ? 'left to eat' : 'under your goal';
   const missing = missingCalories(t.itemsMissingKcal, t.supplementsMissingKcal);
@@ -40,33 +36,34 @@ export function CalorieCard({
       style={styles.card}
       accessible
       accessibilityLabel={
-        `${formatNumber(t.kcal)} of ${formatNumber(DAILY_KCAL_GOAL)} calories, ${amount} ${meaning}. ` +
-        `Protein ${Math.round(t.proteinG)} of ${DAILY_PROTEIN_GOAL} grams, carbs ${Math.round(t.carbsG)} of ${DAILY_CARBS_GOAL}, ` +
-        `fat ${Math.round(t.fatG)} of ${DAILY_FAT_GOAL}, fiber ${Math.round(t.fiberG)} of ${DAILY_FIBER_GOAL}. ${missing}`
+        `${formatNumber(t.kcal)} of ${formatNumber(goals.kcal)} calories, ${amount} ${meaning}. ` +
+        `Protein ${Math.round(t.proteinG)} of ${goals.proteinG} grams, carbs ${Math.round(t.carbsG)} of ${goals.carbsG}, ` +
+        `fat ${Math.round(t.fatG)} of ${goals.fatG}, fiber ${Math.round(t.fiberG)} of ${goals.fiberG}. ${missing}`
       }>
       <View style={styles.top}>
         <AppText variant="label">Calories</AppText>
         <AppText variant="caption" color="textSecondary" tabular>
-          {formatNumber(t.kcal)} / {formatNumber(DAILY_KCAL_GOAL)} kcal
+          {formatNumber(t.kcal)} / {formatNumber(goals.kcal)} kcal
         </AppText>
       </View>
 
       <View style={styles.meter}>
-        <ArcMeter progress={Math.min(1, Math.max(0, t.kcal / DAILY_KCAL_GOAL))} width={meterWidth}>
-          <HandText size={meterWidth / 5} maxFontSizeMultiplier={1.1}>
+        <BananaMeter progress={t.kcal / goals.kcal} width={bananaWidth} />
+        <View style={styles.left}>
+          <HandText size={56} maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit>
             {amount}
           </HandText>
-          <AppText variant="caption" color="textSecondary" maxFontSizeMultiplier={1.1}>
+          <AppText variant="caption" color="textSecondary" maxFontSizeMultiplier={1.1} style={styles.meaning}>
             kcal {meaning}
           </AppText>
-        </ArcMeter>
+        </View>
       </View>
 
       <View style={styles.macros}>
-        <Macro sketch="paneer" label="Protein" grams={t.proteinG} goal={DAILY_PROTEIN_GOAL} />
-        <Macro sketch="bread" label="Carbs" grams={t.carbsG} goal={DAILY_CARBS_GOAL} />
-        <Macro sketch="avocado" label="Fat" grams={t.fatG} goal={DAILY_FAT_GOAL} />
-        <Macro sketch="leaf" label="Fiber" grams={t.fiberG} goal={DAILY_FIBER_GOAL} />
+        <Macro sketch="paneer" label="Protein" grams={t.proteinG} goal={goals.proteinG} />
+        <Macro sketch="bread" label="Carbs" grams={t.carbsG} goal={goals.carbsG} />
+        <Macro sketch="avocado" label="Fat" grams={t.fatG} goal={goals.fatG} />
+        <Macro sketch="leaf" label="Fiber" grams={t.fiberG} goal={goals.fiberG} />
       </View>
 
       {missing ? (
@@ -124,7 +121,17 @@ const useStyles = themedStyles((colors) => ({
     justifyContent: 'space-between',
   },
   meter: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  left: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  meaning: {
+    textAlign: 'center',
   },
   macros: {
     flexDirection: 'row',

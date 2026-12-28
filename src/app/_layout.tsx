@@ -124,6 +124,7 @@ function RootNavigator() {
           <Stack.Screen name="post-dish" options={typingSheetOptions} />
           <Stack.Screen name="account" options={sheetOptions} />
           <Stack.Screen name="cook-name" options={sheetOptions} />
+          <Stack.Screen name="daily-goals" options={sheetOptions} />
           <Stack.Screen name="cook/[username]" options={{ headerBackTitle: 'Back' }} />
           <Stack.Screen name="import-recipe" options={importSheetOptions} />
           <Stack.Screen name="recipe-edit" options={typingSheetOptions} />

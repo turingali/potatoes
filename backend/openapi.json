@@ -319,6 +319,58 @@
         },
         "type": "object"
       },
+      "Goals": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Goals.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "carbsG": {
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "fatG": {
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "fiberG": {
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kcal": {
+            "format": "int32",
+            "maximum": 10000,
+            "minimum": 800,
+            "type": "integer"
+          },
+          "proteinG": {
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kcal",
+          "proteinG",
+          "carbsG",
+          "fatG",
+          "fiberG"
+        ],
+        "type": "object"
+      },
       "GoogleSignInInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -2009,6 +2061,10 @@
               "null"
             ]
           },
+          "goals": {
+            "$ref": "#/components/schemas/Goals",
+            "description": "Daily goals; null until set, and the app uses its standard ones"
+          },
           "id": {
             "type": "string"
           },
@@ -2037,7 +2093,8 @@
           "email",
           "name",
           "username",
-          "pictureUrl"
+          "pictureUrl",
+          "goals"
         ],
         "type": "object"
       }
@@ -2457,6 +2514,47 @@
           }
         },
         "summary": "The signed-in user",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/me/goals": {
+      "put": {
+        "operationId": "setGoals",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Goals"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set your daily goals",
         "tags": [
           "Auth"
         ]

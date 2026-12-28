@@ -180,15 +180,19 @@ type SupplementIntake struct {
 }
 
 type User struct {
-	ID            uuid.UUID `json:"id"`
-	Email         *string   `json:"email"`
-	PasswordHash  *string   `json:"password_hash"`
-	Timezone      string    `json:"timezone"`
-	DailyKcalGoal *int32    `json:"daily_kcal_goal"`
-	CreatedAt     time.Time `json:"created_at"`
-	Name          *string   `json:"name"`
-	PictureUrl    *string   `json:"picture_url"`
-	Username      *string   `json:"username"`
+	ID               uuid.UUID `json:"id"`
+	Email            *string   `json:"email"`
+	PasswordHash     *string   `json:"password_hash"`
+	Timezone         string    `json:"timezone"`
+	DailyKcalGoal    *int32    `json:"daily_kcal_goal"`
+	CreatedAt        time.Time `json:"created_at"`
+	Name             *string   `json:"name"`
+	PictureUrl       *string   `json:"picture_url"`
+	Username         *string   `json:"username"`
+	DailyProteinGoal *int32    `json:"daily_protein_goal"`
+	DailyCarbsGoal   *int32    `json:"daily_carbs_goal"`
+	DailyFatGoal     *int32    `json:"daily_fat_goal"`
+	DailyFiberGoal   *int32    `json:"daily_fiber_goal"`
 }
 
 type UserActivityDay struct {

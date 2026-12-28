@@ -4,12 +4,7 @@
  */
 import { addDays, differenceInMinutes, getISOWeek, isAfter, isSameDay, startOfDay, startOfWeek } from 'date-fns';
 
-import type { Meal, SupplementIntake } from '@/api/generated/model';
-import {
-  DAILY_FIBER_GOAL,
-  DAILY_KCAL_GOAL,
-  DAILY_PROTEIN_GOAL,
-} from '@/constants/goals';
+import type { Goals, Meal, SupplementIntake } from '@/api/generated/model';
 import { formatNumber, toDayParam } from '@/lib/meals';
 import { dayTotals, type DayTotals } from '@/lib/nutrition';
 
@@ -115,17 +110,22 @@ type StackItem = { category: string; categoryName: string };
  * Goal buffs always show; supplement buffs show for types in your stack (or taken that day),
  * faded until taken.
  */
-export function buffsFor(totals: DayTotals, intakes: SupplementIntake[], stack: StackItem[] = []): Buff[] {
-  const low = Math.round(DAILY_KCAL_GOAL * BALANCED_LOW);
-  const high = Math.round(DAILY_KCAL_GOAL * BALANCED_HIGH);
+export function buffsFor(
+  totals: DayTotals,
+  intakes: SupplementIntake[],
+  goals: Goals,
+  stack: StackItem[] = [],
+): Buff[] {
+  const low = Math.round(goals.kcal * BALANCED_LOW);
+  const high = Math.round(goals.kcal * BALANCED_HIGH);
   const kcal = Math.round(totals.kcal);
 
   const protein: Buff = {
     id: 'protein',
     name: 'Protein Up',
     sketch: 'paneer',
-    active: reached(totals.proteinG, DAILY_PROTEIN_GOAL),
-    progress: `${Math.round(totals.proteinG)} / ${DAILY_PROTEIN_GOAL} g protein`,
+    active: reached(totals.proteinG, goals.proteinG),
+    progress: `${Math.round(totals.proteinG)} / ${goals.proteinG} g protein`,
   };
 
   const taken = new Set(intakes.map((i) => i.category));
@@ -149,8 +149,8 @@ export function buffsFor(totals: DayTotals, intakes: SupplementIntake[], stack: 
     id: 'fiber',
     name: 'Gut Guard',
     sketch: 'leaf',
-    active: reached(totals.fiberG, DAILY_FIBER_GOAL),
-    progress: `${Math.round(totals.fiberG)} / ${DAILY_FIBER_GOAL} g fiber`,
+    active: reached(totals.fiberG, goals.fiberG),
+    progress: `${Math.round(totals.fiberG)} / ${goals.fiberG} g fiber`,
   };
 
   const balanced: Buff = {
@@ -224,12 +224,12 @@ export const BOSS_MAX_HP = 5;
 export type BossDay = { date: Date; state: 'hit' | 'miss' | 'today' | 'future' };
 
 /** One boss per week (Mon–Sun). Each day you hit your protein goal deals one hit. */
-export function weeklyBoss(byDay: Map<string, DayTotals>, today = new Date()) {
+export function weeklyBoss(byDay: Map<string, DayTotals>, goals: Goals, today = new Date()) {
   const start = startOfWeek(today, { weekStartsOn: 1 });
   const boss = BOSSES[getISOWeek(today) % BOSSES.length];
   const days: BossDay[] = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(start, i);
-    const hit = reached(byDay.get(toDayParam(date))?.proteinG ?? 0, DAILY_PROTEIN_GOAL);
+    const hit = reached(byDay.get(toDayParam(date))?.proteinG ?? 0, goals.proteinG);
     if (hit) return { date, state: 'hit' };
     if (isSameDay(date, today)) return { date, state: 'today' };
     return { date, state: isAfter(date, today) ? 'future' : 'miss' };

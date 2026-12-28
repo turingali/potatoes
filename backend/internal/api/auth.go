@@ -186,10 +186,11 @@ type User struct {
 	Name       *string   `json:"name"`
 	Username   *string   `json:"username" doc:"Cook name shown in the Tavern; null until chosen"`
 	PictureURL *string   `json:"pictureUrl"`
+	Goals      *Goals    `json:"goals" doc:"Daily goals; null until set, and the app uses its standard ones"`
 }
 
 func (s *Server) toUser(u dbgen.User) User {
-	return User{ID: u.ID, Email: u.Email, Name: u.Name, Username: u.Username, PictureURL: u.PictureUrl}
+	return User{ID: u.ID, Email: u.Email, Name: u.Name, Username: u.Username, PictureURL: u.PictureUrl, Goals: goalsOf(u)}
 }
 
 type SignInOutput struct {
