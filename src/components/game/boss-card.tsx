@@ -5,9 +5,9 @@ import { View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { HandFrame, HandText, SegmentBar, Sketch } from '@/components/hand-drawn';
-import { DAILY_PROTEIN_GOAL } from '@/constants/goals';
 import { radius, spacing } from '@/constants/theme';
 import type { BossDay, weeklyBoss } from '@/lib/game';
+import { useGoals } from '@/lib/goals';
 import { themedStyles, useColors } from '@/lib/theme';
 
 type Boss = ReturnType<typeof weeklyBoss>;
@@ -17,6 +17,7 @@ export function BossCard({ boss }: { boss: Boss }) {
   const colors = useColors();
   const styles = useStyles();
   const router = useRouter();
+  const goals = useGoals();
   return (
     <HandFrame contentStyle={styles.boss}>
       <View
@@ -25,7 +26,7 @@ export function BossCard({ boss }: { boss: Boss }) {
         accessibilityLabel={
           boss.defeated
             ? `Weekly boss ${boss.name}, defeated.`
-            : `Weekly boss ${boss.name}, ${boss.hp} of ${boss.maxHp} HP left. Hit ${DAILY_PROTEIN_GOAL} grams of protein on a day to deal one hit.`
+            : `Weekly boss ${boss.name}, ${boss.hp} of ${boss.maxHp} HP left. Hit ${goals.proteinG} grams of protein on a day to deal one hit.`
         }>
         <View style={[styles.bossSprite, boss.defeated && styles.bossDefeated]}>
           <Sketch name="boss" size={72} />
@@ -57,7 +58,7 @@ export function BossCard({ boss }: { boss: Boss }) {
       <AppText variant="caption" color="textSecondary">
         {boss.defeated
           ? 'Defeated! A new boss shows up on Monday.'
-          : `Hit ${DAILY_PROTEIN_GOAL} g protein on a day to deal a hit. ${boss.hp} more to win.`}
+          : `Hit ${goals.proteinG} g protein on a day to deal a hit. ${boss.hp} more to win.`}
       </AppText>
 
       {!boss.defeated && boss.days.some((d) => d.state === 'today') ? (

@@ -1,14 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { Meal, SupplementIntake } from '@/api/generated/model';
-import {
-  DAILY_CARBS_GOAL,
-  DAILY_FAT_GOAL,
-  DAILY_FIBER_GOAL,
-  DAILY_KCAL_GOAL,
-  DAILY_PROTEIN_GOAL,
-} from '@/constants/goals';
 import { radius, spacing } from '@/constants/theme';
+import { useGoals } from '@/lib/goals';
 import { formatNumber } from '@/lib/meals';
 import { dayTotals } from '@/lib/nutrition';
 import { themedStyles, useColors } from '@/lib/theme';
@@ -20,6 +14,7 @@ import { HandText, SegmentBar } from './hand-drawn';
 export function SummaryCard({ meals, intakes }: { meals: Meal[]; intakes: SupplementIntake[] }) {
   const colors = useColors();
   const styles = useStyles();
+  const goals = useGoals();
   const t = dayTotals(meals, intakes);
 
   return (
@@ -27,7 +22,7 @@ export function SummaryCard({ meals, intakes }: { meals: Meal[]; intakes: Supple
       style={styles.card}
       accessible
       accessibilityLabel={
-        `${formatNumber(t.kcal)} of ${formatNumber(DAILY_KCAL_GOAL)} calories. ` +
+        `${formatNumber(t.kcal)} of ${formatNumber(goals.kcal)} calories. ` +
         `Protein ${Math.round(t.proteinG)} grams, carbs ${Math.round(t.carbsG)} grams, fat ${Math.round(t.fatG)} grams, fiber ${Math.round(t.fiberG)} grams.`
       }>
       <View style={styles.kcalRow}>
@@ -35,23 +30,23 @@ export function SummaryCard({ meals, intakes }: { meals: Meal[]; intakes: Supple
           {formatNumber(t.kcal)}
         </HandText>
         <AppText variant="caption" color="textSecondary" tabular>
-          / {formatNumber(DAILY_KCAL_GOAL)} kcal
+          / {formatNumber(goals.kcal)} kcal
         </AppText>
       </View>
 
       <SegmentBar
         value={t.kcal}
-        max={DAILY_KCAL_GOAL}
+        max={goals.kcal}
         segments={20}
         height={8}
         color={colors.accentFill}
       />
 
       <View style={styles.macros}>
-        <Macro label="Protein" grams={t.proteinG} goal={DAILY_PROTEIN_GOAL} color={colors.protein} />
-        <Macro label="Carbs" grams={t.carbsG} goal={DAILY_CARBS_GOAL} color={colors.carbs} />
-        <Macro label="Fat" grams={t.fatG} goal={DAILY_FAT_GOAL} color={colors.fat} />
-        <Macro label="Fiber" grams={t.fiberG} goal={DAILY_FIBER_GOAL} color={colors.fiber} />
+        <Macro label="Protein" grams={t.proteinG} goal={goals.proteinG} color={colors.protein} />
+        <Macro label="Carbs" grams={t.carbsG} goal={goals.carbsG} color={colors.carbs} />
+        <Macro label="Fat" grams={t.fatG} goal={goals.fatG} color={colors.fat} />
+        <Macro label="Fiber" grams={t.fiberG} goal={goals.fiberG} color={colors.fiber} />
       </View>
     </View>
   );

@@ -30,7 +30,7 @@ func (q *Queries) CreateIdentity(ctx context.Context, arg CreateIdentityParams) 
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, name, picture_url)
 VALUES ($1, $2, $3)
-RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username
+RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username, daily_protein_goal, daily_carbs_goal, daily_fat_goal, daily_fiber_goal
 `
 
 type CreateUserParams struct {
@@ -52,6 +52,10 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Name,
 		&i.PictureUrl,
 		&i.Username,
+		&i.DailyProteinGoal,
+		&i.DailyCarbsGoal,
+		&i.DailyFatGoal,
+		&i.DailyFiberGoal,
 	)
 	return i, err
 }
@@ -84,7 +88,7 @@ UPDATE users SET
     name        = COALESCE(users.name, $2),
     picture_url = COALESCE(users.picture_url, $3)
 WHERE users.id = $4
-RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username
+RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username, daily_protein_goal, daily_carbs_goal, daily_fat_goal, daily_fiber_goal
 `
 
 type FillUserProfileParams struct {
@@ -113,12 +117,16 @@ func (q *Queries) FillUserProfile(ctx context.Context, arg FillUserProfileParams
 		&i.Name,
 		&i.PictureUrl,
 		&i.Username,
+		&i.DailyProteinGoal,
+		&i.DailyCarbsGoal,
+		&i.DailyFatGoal,
+		&i.DailyFiberGoal,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username FROM users WHERE lower(email) = lower($1)
+SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username, daily_protein_goal, daily_carbs_goal, daily_fat_goal, daily_fiber_goal FROM users WHERE lower(email) = lower($1)
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -134,12 +142,16 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Name,
 		&i.PictureUrl,
 		&i.Username,
+		&i.DailyProteinGoal,
+		&i.DailyCarbsGoal,
+		&i.DailyFatGoal,
+		&i.DailyFiberGoal,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username FROM users WHERE id = $1
+SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username, daily_protein_goal, daily_carbs_goal, daily_fat_goal, daily_fiber_goal FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -155,12 +167,16 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Name,
 		&i.PictureUrl,
 		&i.Username,
+		&i.DailyProteinGoal,
+		&i.DailyCarbsGoal,
+		&i.DailyFatGoal,
+		&i.DailyFiberGoal,
 	)
 	return i, err
 }
 
 const getUserByIdentity = `-- name: GetUserByIdentity :one
-SELECT u.id, u.email, u.password_hash, u.timezone, u.daily_kcal_goal, u.created_at, u.name, u.picture_url, u.username FROM users u
+SELECT u.id, u.email, u.password_hash, u.timezone, u.daily_kcal_goal, u.created_at, u.name, u.picture_url, u.username, u.daily_protein_goal, u.daily_carbs_goal, u.daily_fat_goal, u.daily_fiber_goal FROM users u
 JOIN user_identities i ON i.user_id = u.id
 WHERE i.provider = $1 AND i.subject = $2
 `
@@ -183,12 +199,16 @@ func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityPa
 		&i.Name,
 		&i.PictureUrl,
 		&i.Username,
+		&i.DailyProteinGoal,
+		&i.DailyCarbsGoal,
+		&i.DailyFatGoal,
+		&i.DailyFiberGoal,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username FROM users WHERE lower(username) = lower($1)
+SELECT id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username, daily_protein_goal, daily_carbs_goal, daily_fat_goal, daily_fiber_goal FROM users WHERE lower(username) = lower($1)
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -204,6 +224,10 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.Name,
 		&i.PictureUrl,
 		&i.Username,
+		&i.DailyProteinGoal,
+		&i.DailyCarbsGoal,
+		&i.DailyFatGoal,
+		&i.DailyFiberGoal,
 	)
 	return i, err
 }
@@ -253,8 +277,56 @@ func (q *Queries) ListIdentities(ctx context.Context, userID uuid.UUID) ([]ListI
 	return items, nil
 }
 
+const setGoals = `-- name: SetGoals :one
+UPDATE users SET
+    daily_kcal_goal    = $1,
+    daily_protein_goal = $2,
+    daily_carbs_goal   = $3,
+    daily_fat_goal     = $4,
+    daily_fiber_goal   = $5
+WHERE id = $6
+RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username, daily_protein_goal, daily_carbs_goal, daily_fat_goal, daily_fiber_goal
+`
+
+type SetGoalsParams struct {
+	Kcal     *int32    `json:"kcal"`
+	ProteinG *int32    `json:"protein_g"`
+	CarbsG   *int32    `json:"carbs_g"`
+	FatG     *int32    `json:"fat_g"`
+	FiberG   *int32    `json:"fiber_g"`
+	ID       uuid.UUID `json:"id"`
+}
+
+func (q *Queries) SetGoals(ctx context.Context, arg SetGoalsParams) (User, error) {
+	row := q.db.QueryRow(ctx, setGoals,
+		arg.Kcal,
+		arg.ProteinG,
+		arg.CarbsG,
+		arg.FatG,
+		arg.FiberG,
+		arg.ID,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Timezone,
+		&i.DailyKcalGoal,
+		&i.CreatedAt,
+		&i.Name,
+		&i.PictureUrl,
+		&i.Username,
+		&i.DailyProteinGoal,
+		&i.DailyCarbsGoal,
+		&i.DailyFatGoal,
+		&i.DailyFiberGoal,
+	)
+	return i, err
+}
+
 const setUsername = `-- name: SetUsername :one
-UPDATE users SET username = $1 WHERE id = $2 RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username
+UPDATE users SET username = $1 WHERE id = $2 RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username, daily_protein_goal, daily_carbs_goal, daily_fat_goal, daily_fiber_goal
 `
 
 type SetUsernameParams struct {
@@ -275,6 +347,10 @@ func (q *Queries) SetUsername(ctx context.Context, arg SetUsernameParams) (User,
 		&i.Name,
 		&i.PictureUrl,
 		&i.Username,
+		&i.DailyProteinGoal,
+		&i.DailyCarbsGoal,
+		&i.DailyFatGoal,
+		&i.DailyFiberGoal,
 	)
 	return i, err
 }
@@ -282,7 +358,7 @@ func (q *Queries) SetUsername(ctx context.Context, arg SetUsernameParams) (User,
 const setUsernameIfMissing = `-- name: SetUsernameIfMissing :one
 UPDATE users SET username = $1
 WHERE id = $2 AND username IS NULL
-RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username
+RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username, daily_protein_goal, daily_carbs_goal, daily_fat_goal, daily_fiber_goal
 `
 
 type SetUsernameIfMissingParams struct {
@@ -304,6 +380,10 @@ func (q *Queries) SetUsernameIfMissing(ctx context.Context, arg SetUsernameIfMis
 		&i.Name,
 		&i.PictureUrl,
 		&i.Username,
+		&i.DailyProteinGoal,
+		&i.DailyCarbsGoal,
+		&i.DailyFatGoal,
+		&i.DailyFiberGoal,
 	)
 	return i, err
 }
@@ -314,7 +394,7 @@ UPDATE users SET
     name        = COALESCE($2, name),
     picture_url = COALESCE($3, picture_url)
 WHERE users.id = $4
-RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username
+RETURNING id, email, password_hash, timezone, daily_kcal_goal, created_at, name, picture_url, username, daily_protein_goal, daily_carbs_goal, daily_fat_goal, daily_fiber_goal
 `
 
 type UpdateUserProfileParams struct {
@@ -343,6 +423,10 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.Name,
 		&i.PictureUrl,
 		&i.Username,
+		&i.DailyProteinGoal,
+		&i.DailyCarbsGoal,
+		&i.DailyFatGoal,
+		&i.DailyFiberGoal,
 	)
 	return i, err
 }

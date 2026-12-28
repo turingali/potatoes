@@ -93,11 +93,11 @@ const useStyles = themedStyles((colors) => ({
   input: {
     ...typography.body,
     flex: 1,
+    minWidth: 0,
     color: colors.text,
     paddingVertical: spacing.md,
   },
   inputCompact: {
     paddingVertical: spacing.sm,
-    minWidth: 0,
   },
 }));

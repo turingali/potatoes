@@ -60,3 +60,13 @@ SELECT * FROM users WHERE lower(username) = lower(sqlc.arg(username));
 UPDATE users SET username = sqlc.arg(username)
 WHERE id = sqlc.arg(id) AND username IS NULL
 RETURNING *;
+
+-- name: SetGoals :one
+UPDATE users SET
+    daily_kcal_goal    = sqlc.arg(kcal),
+    daily_protein_goal = sqlc.arg(protein_g),
+    daily_carbs_goal   = sqlc.arg(carbs_g),
+    daily_fat_goal     = sqlc.arg(fat_g),
+    daily_fiber_goal   = sqlc.arg(fiber_g)
+WHERE id = sqlc.arg(id)
+RETURNING *;

@@ -5,6 +5,7 @@
  * Food tracking: meals, amounts, nutrition and photos.
  * OpenAPI spec version: 0.1.0
  */
+import type { Goals } from './goals';
 
 export interface User {
   /** A URL to the JSON Schema for this object. */
@@ -14,6 +15,8 @@ export interface User {
      * @nullable
      */
   email: string | null;
+  /** Daily goals; null until set, and the app uses its standard ones */
+  goals: Goals;
   id: string;
   /** @nullable */
   name: string | null;

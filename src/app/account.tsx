@@ -21,6 +21,8 @@ import { SheetFrame } from '@/components/sheet-frame';
 import { Skeleton } from '@/components/skeleton';
 import { ThemePicker } from '@/components/theme-picker';
 import { radius, spacing } from '@/constants/theme';
+import { useGoals } from '@/lib/goals';
+import { formatNumber } from '@/lib/meals';
 import { PROVIDER_LABELS, type BrowserProvider } from '@/lib/oauth';
 import { useSession } from '@/lib/session';
 import { themedStyles } from '@/lib/theme';
@@ -33,6 +35,7 @@ export default function AccountScreen() {
   const { state, signOut, connectProvider } = useSession();
   const queryClient = useQueryClient();
   const router = useRouter();
+  const goals = useGoals();
   const identities = useListIdentities();
   const available = useGetAuthProviders({ query: { staleTime: 5 * 60 * 1000 } }).data;
   const [busy, setBusy] = useState<Provider | 'signOut' | null>(null);
@@ -95,6 +98,26 @@ export default function AccountScreen() {
               {user.email}
             </AppText>
           ) : null}
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <AppText variant="label" color="textSecondary" accessibilityRole="header">
+          Daily goals
+        </AppText>
+        <View style={[styles.list, styles.row]}>
+          <View style={styles.who}>
+            <AppText variant="body">{formatNumber(goals.kcal)} kcal</AppText>
+            <AppText variant="caption" color="textSecondary">
+              Protein {goals.proteinG} g · Carbs {goals.carbsG} g{'\n'}Fat {goals.fatG} g · Fiber {goals.fiberG} g
+            </AppText>
+          </View>
+          <Button
+            label="Change"
+            variant="secondary"
+            compact
+            onPress={() => router.push('/daily-goals')}
+          />
         </View>
       </View>
 

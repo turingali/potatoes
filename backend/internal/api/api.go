@@ -146,6 +146,7 @@ func (s *Server) Register(api huma.API) {
 	})
 
 	s.registerAuth(api)
+	s.registerGoals(api)
 	s.registerOAuth(api)
 	s.registerMeals(api)
 	s.registerMealPhotos(api)
