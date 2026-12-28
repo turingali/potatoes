@@ -20,9 +20,9 @@ type Story = { lines: [string, string]; hand: string; body: string; art: number 
 
 const STORIES: Story[] = [
   {
-    lines: ['Welcome to', 'our little'],
-    hand: 'kitchen!',
-    body: 'This is potatoes, a cozy place for people who like food. Have fun while you’re here.',
+    lines: ['What’s', 'on your'],
+    hand: 'plate?',
+    body: 'Log what you ate, save a recipe for later, or see what everyone else is cooking.',
     art: require('@/assets/pixel-icons/banana-whole.png'),
   },
   {
