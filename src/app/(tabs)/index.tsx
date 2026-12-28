@@ -1,6 +1,6 @@
 import { addDays, format, isToday, isYesterday, startOfToday } from 'date-fns';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
@@ -24,7 +24,7 @@ import { radius, spacing } from '@/constants/theme';
 import { buffsFor, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from '@/lib/game';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { dayTotals } from '@/lib/nutrition';
-import { dayRange, fromDayParam, MEAL_TYPES, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
+import { dayRange, fromDayParam, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
 import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
 
@@ -34,10 +34,13 @@ export default function TodayScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
+  const { width, height } = useWindowDimensions();
   const hideTabBar = useHideTabBarOnScroll();
   const { state: session } = useSession();
   const params = useLocalSearchParams<{ date?: string }>();
   const day = fromDayParam(params.date) ?? startOfToday();
+  const availableHeight = height - insets.top - tabBarSpace - (isToday(day) ? 0 : 46);
+  const scale = Math.min(width / 390, Math.max(0.85, availableHeight / 736), 1.2);
   const dayParam = toDayParam(day);
 
   const query = useListMeals(dayRange(day));
@@ -68,7 +71,7 @@ export default function TodayScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + spacing.lg, paddingBottom: tabBarSpace },
+          { paddingTop: insets.top + 10 * scale, paddingBottom: tabBarSpace },
         ]}
         refreshControl={
           <RefreshControl
@@ -80,6 +83,33 @@ export default function TodayScreen() {
             tintColor={colors.textSecondary}
           />
         }>
+        {query.isPending ? (
+          <LoadingState />
+        ) : query.isError ? (
+          <StateMessage
+            title="Couldn't load your meals"
+            description={describeError(query.error)}
+            action={{ label: 'Try again', icon: 'refresh', onPress: () => query.refetch() }}
+          />
+        ) : (
+          <View style={[styles.overview, { gap: 22 * scale }]}>
+            {!isToday(day) ? (
+              <AppText variant="heading" accessibilityRole="header" style={styles.selectedDate}>
+                {format(day, 'EEEE, d MMMM')}
+              </AppText>
+            ) : null}
+            <CalorieCard meals={meals} intakes={intakes} isToday={isToday(day)} scale={scale} />
+            {meals.length === 0 ? (
+              <StateMessage
+                title={isToday(day) ? 'Nothing logged yet' : 'Nothing logged this day'}
+                description="Add what you ate and how much. Calories are optional."
+                action={{ label: 'Log a meal', icon: 'add', onPress: () => openLog() }}
+              />
+            ) : (
+              <MealSection key={dayParam} meals={meals} onPressMeal={openMeal} scale={scale} />
+            )}
+          </View>
+        )}
         <View style={styles.header}>
           <View style={styles.headerText}>
             <AppText variant="title" accessibilityRole="header">
@@ -112,37 +142,14 @@ export default function TodayScreen() {
 
         <DayStrip selected={day} onSelect={selectDay} />
 
-        {query.isPending ? (
-          <LoadingState />
-        ) : query.isError ? (
-          <StateMessage
-            title="Couldn't load your meals"
-            description={describeError(query.error)}
-            action={{ label: 'Try again', icon: 'refresh', onPress: () => query.refetch() }}
-          />
-        ) : (
+        {query.isSuccess ? (
           <>
-            <CalorieCard meals={meals} intakes={intakes} isToday={isToday(day)} />
             {game ? <Hotbar entries={game.hotbar} day={day} dayMeals={meals} /> : null}
             <BuffBar buffs={buffs} isToday={isToday(day)} />
             <SupplementsCard day={day} intakes={intakes} />
-            {meals.length === 0 ? (
-              <StateMessage
-                title={isToday(day) ? 'Nothing logged yet' : 'Nothing logged this day'}
-                description="Add what you ate and how much. Calories are optional."
-                action={{ label: 'Log a meal', icon: 'add', onPress: () => openLog() }}
-              />
-            ) : (
-              MEAL_TYPES.map((type) => {
-                const ofType = meals.filter((m) => m.mealType === type);
-                return ofType.length > 0 ? (
-                  <MealSection key={type} mealType={type} meals={ofType} onPressMeal={openMeal} />
-                ) : null;
-              })
-            )}
             {game ? <BossCard boss={game.boss} /> : null}
           </>
-        )}
+        ) : null}
       </ScrollView>
 
     </View>
@@ -192,6 +199,12 @@ const useStyles = themedStyles((colors) => ({
   content: {
     paddingHorizontal: spacing.lg,
     gap: spacing.xl,
+  },
+  overview: {
+    marginHorizontal: -spacing.lg,
+  },
+  selectedDate: {
+    textAlign: 'center',
   },
   header: {
     flexDirection: 'row',

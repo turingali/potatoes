@@ -2,82 +2,66 @@ import '@/global.css';
 
 import type { TextStyle } from 'react-native';
 
-/**
- * One blue. Day: blue ink on white paper. Dark: white ink on soft charcoal, with blue buttons.
- * The four nutrients are shades of the blue too. Other colours come from the drawings; red words
- * are only for error messages.
- * Accent and text pass WCAG AA (4.5:1) on every surface in both.
- * Components read these with `useColors` or `themedStyles` from lib/theme.
- */
-const day = {
-  background: '#FFFFFF',
-  surface: '#FFFFFF',
-  surfaceMuted: '#EEF1FB',
-  /** The selected segment, lifted off a muted track. */
-  raised: '#FFFFFF',
-  border: '#B4C0EA',
-  shadow: '#2A42AA',
+function palette(
+  background: string, text: string, surface: string, surfaceMuted: string,
+  secondary: string, accentSoft: string, accentFill = text, onAccent = background,
+) {
+  return {
+    background, text, surface, surfaceMuted, raised: surface, border: accentSoft, shadow: text,
+    textSecondary: secondary, textTertiary: secondary,
+    accent: text, accentPressed: text, accentSoft, accentFill, accentFillPressed: accentFill,
+    onAccent, onPhoto: '#FFFFFF',
+    danger: '#901037', dangerSoft: '#FFD7DE',
+    protein: text, carbs: secondary, fat: '#DE6F32', fiber: '#67932C',
+  };
+}
 
-  text: '#2A42AA',
-  textSecondary: '#4A5FBC',
-  textTertiary: '#5266BC',
-
-  /** Blue words, icons and outlines. */
-  accent: '#2A42AA',
-  /** Blue words on accentSoft. */
-  accentPressed: '#1F3388',
-  accentSoft: '#E3E8FA',
-  /** Solid blue: buttons, the selected day, filled bars. */
-  accentFill: '#2A42AA',
-  accentFillPressed: '#1F3388',
-  /** Text on accentFill. */
-  onAccent: '#FFFFFF',
-  /** Text on photos and cook badges, which look the same in both themes. */
-  onPhoto: '#FFFFFF',
-
-  danger: '#C62828',
-  dangerSoft: '#FDE8E8',
-
-  protein: '#2A42AA',
-  carbs: '#6C82DC',
-  fat: '#9BABEC',
-  fiber: '#1B2A6E',
-};
-
-export type Colors = typeof day;
-export type ColorName = keyof Colors;
-
-const dark: Colors = {
-  background: '#222429',
-  surface: '#2B2E34',
-  surfaceMuted: '#373A42',
-  raised: '#424651',
-  border: '#4A4E59',
-  shadow: '#000000',
-
-  text: '#F4F5F8',
-  textSecondary: '#C8CBD4',
-  textTertiary: '#B0B4BF',
-
-  accent: '#B4C0FF',
-  accentPressed: '#CBD3FF',
-  accentSoft: '#37416F',
-  accentFill: '#4560E0',
-  accentFillPressed: '#3850C6',
-  onAccent: '#FFFFFF',
-  onPhoto: '#FFFFFF',
-
-  danger: '#F6A19A',
-  dangerSoft: '#523236',
-
-  protein: '#F4F5F8',
-  carbs: '#B4C0FF',
-  fat: '#8DA0F8',
-  fiber: '#637CF0',
+const day = palette('#FFD7DE', '#5A0A22', '#FFE9ED', '#FFC3CF', '#80263F', '#FF9FB4', '#6D0F2B');
+const dark = {
+  ...palette('#282228', '#FFE1E7', '#382D36', '#483641', '#EEC1CD', '#653948', '#FF9FB4', '#410E20'),
+  danger: '#FFA9B6', dangerSoft: '#572B3A', fat: '#FFA45C', fiber: '#C3DF51',
 };
 
 export const palettes = { day, dark };
 export type ThemeName = keyof typeof palettes;
+export type Colors = typeof day;
+export type ColorName = keyof Colors;
+
+function night(background: string, text: string, surface: string, muted: string, fill: string) {
+  return {
+    ...palette(background, text, surface, muted, text, muted, fill, background),
+    danger: dark.danger, dangerSoft: dark.dangerSoft, fat: dark.fat, fiber: dark.fiber,
+  };
+}
+
+export const screenPalettes = {
+  today: palettes,
+  log: {
+    day: palette('#FFC928', '#402200', '#FFF3CF', '#FFE28A', '#674000', '#F1A913'),
+    dark: night('#302316', '#FFF0C1', '#44321F', '#624627', '#FFC928'),
+  },
+  tavern: {
+    day: {
+      ...palette('#0C5131', '#EAF7BB', '#14603B', '#1C7046', '#EAF7BB', '#20784C', '#FF8F2B', '#3A1500'),
+      danger: '#FFE5D6', dangerSoft: '#82332E',
+    },
+    dark: night('#10291F', '#EAF7BB', '#16402E', '#22593E', '#FF9E49'),
+  },
+  saved: {
+    day: palette('#FFE9A8', '#23235C', '#FFF4CF', '#FFDB78', '#48416C', '#FFC64F'),
+    dark: night('#222139', '#FFE9A8', '#312F50', '#47446F', '#FFE9A8'),
+  },
+  recipe: {
+    day: palette('#FF5A36', '#3B0700', '#FFD6C4', '#FFAF92', '#491004', '#FF9377', '#0F4A2A', '#C8F0A0'),
+    dark: night('#351E1B', '#FFE2D6', '#492C25', '#6B392D', '#C8F0A0'),
+  },
+  history: {
+    day: palette('#FFE3A1', '#2B1A4A', '#FFF2CD', '#FFDA7C', '#4D375F', '#FFC255'),
+    dark: night('#251D35', '#FFF0CA', '#392C50', '#4C3966', '#FFE3A1'),
+  },
+};
+
+export type ScreenPalette = keyof typeof screenPalettes;
 
 /** 4/8pt spacing scale. */
 export const spacing = {
@@ -97,31 +81,23 @@ export const radius = {
   pill: 999,
 } as const;
 
-/**
- * IBM Plex Sans for text, Lilex (monospace) for numbers, and a marker pen for titles.
- * Each weight is its own family — on Android, fontWeight doesn't select faces of a custom font.
- * Loaded in the root layout; keys must match `FONT_FILES`.
- */
 export const fonts = {
-  sans: 'PlexSans',
-  sansSemiBold: 'PlexSans-SemiBold',
-  mono: 'Lilex',
-  monoBold: 'Lilex-Bold',
-  /** Handwriting: titles, big numbers and short names. Too rough for body text. */
-  hand: 'CoveredByYourGrace',
+  sans: 'RoundedMedium',
+  sansSemiBold: 'RoundedBold',
+  mono: 'RoundedBold',
+  monoBold: 'RoundedBlack',
+  hand: 'RoundedBlack',
 } as const;
 
 export const FONT_FILES = {
-  [fonts.sans]: require('@/assets/fonts/IBMPlexSans-Regular.ttf'),
-  [fonts.sansSemiBold]: require('@/assets/fonts/IBMPlexSans-SemiBold.ttf'),
-  [fonts.mono]: require('@/assets/fonts/Lilex-Regular.ttf'),
-  [fonts.monoBold]: require('@/assets/fonts/Lilex-Bold.ttf'),
-  [fonts.hand]: require('@/assets/fonts/CoveredByYourGrace.ttf'),
+  RoundedMedium: require('@/assets/fonts/RoundedMedium.ttf'),
+  RoundedBold: require('@/assets/fonts/RoundedBold.ttf'),
+  RoundedBlack: require('@/assets/fonts/RoundedBlack.ttf'),
 };
 
 /** Five text styles — keep the hierarchy to these. */
 export const typography = {
-  title: { fontFamily: fonts.hand, fontSize: 40, lineHeight: 50 },
+  title: { fontFamily: fonts.hand, fontSize: 34, lineHeight: 44, letterSpacing: -1.2 },
   heading: { fontFamily: fonts.sansSemiBold, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
   body: { fontFamily: fonts.sans, fontSize: 16, lineHeight: 22 },
   label: { fontFamily: fonts.sansSemiBold, fontSize: 14, lineHeight: 20 },
@@ -130,7 +106,6 @@ export const typography = {
 
 export type TypographyVariant = keyof typeof typography;
 
-/** Monospace (Lilex) counterpart of a text style, for numbers. Titles stay handwritten. */
 export function monoFamily(variant: TypographyVariant): string {
   if (variant === 'title') return fonts.hand;
   return typography[variant].fontFamily === fonts.sansSemiBold ? fonts.monoBold : fonts.mono;

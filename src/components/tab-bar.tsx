@@ -1,21 +1,23 @@
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import type { TabTriggerSlotProps } from 'expo-router/ui';
 import { Children, useEffect, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, useAnimatedStyle } from 'react-native-reanimated';
+import { Pressable, View, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { radius, spacing } from '@/constants/theme';
 import { showTabBar, tabBarHidden, useKeepTabBarForScreenReaders } from '@/lib/hide-on-scroll';
 import { mealTypeForTime, toDayParam } from '@/lib/meals';
-import { themedStyles } from '@/lib/theme';
+import { themedStyles, useColors } from '@/lib/theme';
 
+import { AppText } from './app-text';
+import { CookieShape } from './cookie-shape';
 import { Icon, type IconName } from './icon';
 
 const BAR_HEIGHT = 60;
-/** Space between the bar's edge and the pill or ＋ inside it. */
-const PAD = 5;
-const ITEM_HEIGHT = BAR_HEIGHT - PAD * 2;
+function useItemSize() {
+  return Math.max(44, Math.min(58, Math.floor((useWindowDimensions().width - 44) / 6)));
+}
 
 function useBarBottom() {
   const insets = useSafeAreaInsets();
@@ -60,7 +62,6 @@ export function TabBar({ children }: { children?: ReactNode }) {
 
 type TabButtonProps = TabTriggerSlotProps & { icon: IconName; label: string };
 
-/** An icon, on a soft pill while its tab is open. The label is only read out. */
 export function TabButton({
   icon,
   label,
@@ -70,17 +71,28 @@ export function TabButton({
   ...props
 }: TabButtonProps) {
   const styles = useStyles();
+  const colors = useColors();
+  const size = useItemSize();
+  const symbol = <Icon name={icon} size={22} color={isFocused ? 'onAccent' : 'text'} />;
   return (
     <Pressable
       {...props}
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: !!isFocused }}
-      style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
+      style={({ pressed }) => [isFocused && styles.pill, { height: size }, pressed && styles.pressed]}>
       {isFocused ? (
-        <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={styles.pill} />
-      ) : null}
-      <Icon name={icon} size={26} color={isFocused ? 'text' : 'textSecondary'} />
+        <>
+          {symbol}
+          <AppText color="onAccent" variant="label" adjustsFontSizeToFit numberOfLines={1} style={styles.label}>
+            {label}
+          </AppText>
+        </>
+      ) : (
+        <CookieShape size={size} color={colors.accentSoft} kind={icon === 'bookmark' ? 'clover' : 'scallop'}>
+          {symbol}
+        </CookieShape>
+      )}
     </Pressable>
   );
 }
@@ -88,6 +100,8 @@ export function TabButton({
 /** ＋ does the obvious thing for the tab you're on. */
 function AddButton() {
   const styles = useStyles();
+  const colors = useColors();
+  const size = useItemSize();
   const router = useRouter();
   const pathname = usePathname();
   const { date, tab } = useGlobalSearchParams<{ date?: string; tab?: string }>();
@@ -120,8 +134,10 @@ function AddButton() {
       onPress={action.run}
       accessibilityRole="button"
       accessibilityLabel={action.label}
-      style={({ pressed }) => [styles.add, pressed && styles.addPressed]}>
-      <Icon name="add" size={26} color="onAccent" />
+      style={({ pressed }) => pressed && styles.pressed}>
+      <CookieShape kind="burst" size={size} color={colors.accentSoft}>
+        <Icon name="add" size={26} />
+      </CookieShape>
     </Pressable>
   );
 }
@@ -131,7 +147,7 @@ const useStyles = themedStyles((colors) => ({
     position: 'absolute',
     left: 0,
     right: 0,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
     flexDirection: 'row',
     justifyContent: 'center',
   },
@@ -144,40 +160,24 @@ const useStyles = themedStyles((colors) => ({
   },
   track: {
     flex: 1,
-    maxWidth: 480,
+    maxWidth: 390,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: PAD,
+    gap: 4,
     height: BAR_HEIGHT,
-    padding: PAD,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  item: {
-    flex: 1,
-    height: ITEM_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   pill: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: radius.pill,
-    backgroundColor: colors.accentSoft,
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-  add: {
-    width: ITEM_HEIGHT,
-    height: ITEM_HEIGHT,
-    borderRadius: ITEM_HEIGHT / 2,
-    backgroundColor: colors.accentFill,
+    flex: 1,
+    flexDirection: 'row',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: radius.pill,
+    backgroundColor: colors.accentFill,
   },
-  addPressed: {
-    backgroundColor: colors.accentFillPressed,
+  label: { flexShrink: 1 },
+  pressed: {
+    opacity: 0.6,
   },
 }));

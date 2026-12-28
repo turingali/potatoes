@@ -3,7 +3,7 @@ import * as SystemUI from 'expo-system-ui';
 import { createContext, use, useSyncExternalStore } from 'react';
 import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 
-import { palettes, type Colors, type ThemeName } from '@/constants/theme';
+import { palettes, screenPalettes, type Colors, type ScreenPalette, type ThemeName } from '@/constants/theme';
 
 const KEY = 'potatoes.theme';
 
@@ -47,9 +47,10 @@ export function useChosenTheme(): ThemeName {
 
 /** The theme for everything inside. The root sets the chosen one; wrap a part in it to fix its look. */
 export const ThemeContext = createContext<ThemeName>('day');
+export const ScreenContext = createContext<ScreenPalette>('today');
 
 export function useColors(): Colors {
-  return palettes[use(ThemeContext)];
+  return screenPalettes[use(ScreenContext)][use(ThemeContext)];
 }
 
 /**
@@ -58,8 +59,14 @@ export function useColors(): Colors {
  *   const useStyles = themedStyles((colors) => ({ card: { backgroundColor: colors.surface } }));
  */
 export function themedStyles<T extends Record<string, ViewStyle | TextStyle | ImageStyle>>(styles: (colors: Colors) => T) {
-  const sheets = { day: StyleSheet.create(styles(palettes.day)), dark: StyleSheet.create(styles(palettes.dark)) };
+  const sheets = new Map<Colors, T>();
   return function useStyles() {
-    return sheets[use(ThemeContext)];
+    const colors = useColors();
+    let sheet = sheets.get(colors);
+    if (!sheet) {
+      sheet = StyleSheet.create(styles(colors));
+      sheets.set(colors, sheet);
+    }
+    return sheet;
   };
 }

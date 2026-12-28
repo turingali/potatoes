@@ -51,7 +51,7 @@ export function Button({
         {
           backgroundColor: fill(pressed ? v.pressedBg : v.bg),
           borderColor: fill(v.border),
-          opacity: disabled ? 0.5 : 1,
+          opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
         },
       ]}>
       <View style={styles.content}>
@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
   base: {
     minHeight: 48,
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
+    borderRadius: radius.xl,
     borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
   },

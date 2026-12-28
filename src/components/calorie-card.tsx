@@ -1,4 +1,4 @@
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { Meal, SupplementIntake } from '@/api/generated/model';
 import {
@@ -8,31 +8,32 @@ import {
   DAILY_KCAL_GOAL,
   DAILY_PROTEIN_GOAL,
 } from '@/constants/goals';
-import { radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { dayTotals } from '@/lib/nutrition';
-import { themedStyles } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
-import { ArcMeter } from './arc-meter';
-import { HandText, Sketch, type SketchName } from './hand-drawn';
+import { CookieShape } from './cookie-shape';
+import { FlowerMeter } from './flower-meter';
 
 /** The main card on Today: how many calories are left, and how far along each macro is. */
 export function CalorieCard({
   meals,
   intakes,
   isToday,
+  scale,
 }: {
   meals: Meal[];
   intakes: SupplementIntake[];
   isToday: boolean;
+  scale: number;
 }) {
-  const styles = useStyles();
-  const meterWidth = Math.min(300, useWindowDimensions().width - 4 * spacing.lg);
+  const colors = useColors();
   const t = dayTotals(meals, intakes);
   const left = DAILY_KCAL_GOAL - t.kcal;
-  const amount = formatNumber(Math.abs(left));
-  const meaning = left < 0 ? 'over your goal' : isToday ? 'left to eat' : 'under your goal';
+  const amount = formatNumber(Math.round(Math.abs(left)));
+  const meaning = left < 0 ? 'over' : isToday ? 'left' : 'under';
+  const size = Math.min(148, 444 / amount.length) * scale;
   const missing = missingCalories(t.itemsMissingKcal, t.supplementsMissingKcal);
 
   return (
@@ -44,29 +45,41 @@ export function CalorieCard({
         `Protein ${Math.round(t.proteinG)} of ${DAILY_PROTEIN_GOAL} grams, carbs ${Math.round(t.carbsG)} of ${DAILY_CARBS_GOAL}, ` +
         `fat ${Math.round(t.fatG)} of ${DAILY_FAT_GOAL}, fiber ${Math.round(t.fiberG)} of ${DAILY_FIBER_GOAL}. ${missing}`
       }>
-      <View style={styles.top}>
-        <AppText variant="label">Calories</AppText>
-        <AppText variant="caption" color="textSecondary" tabular>
-          {formatNumber(t.kcal)} / {formatNumber(DAILY_KCAL_GOAL)} kcal
-        </AppText>
-      </View>
-
-      <View style={styles.meter}>
-        <ArcMeter progress={Math.min(1, Math.max(0, t.kcal / DAILY_KCAL_GOAL))} width={meterWidth}>
-          <HandText size={meterWidth / 5} maxFontSizeMultiplier={1.1}>
+      <FlowerMeter progress={t.kcal / DAILY_KCAL_GOAL} scale={scale}>
+        <View style={[styles.center, { width: '98%', height: 160 * scale, top: 52 * scale }]}>
+          <Text
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            maxFontSizeMultiplier={1}
+            style={[
+              styles.number,
+              {
+                color: colors.background,
+                fontSize: size,
+                lineHeight: size * 1.06,
+                letterSpacing: -0.065 * size,
+                paddingRight: size * 0.065,
+              },
+            ]}>
             {amount}
-          </HandText>
-          <AppText variant="caption" color="textSecondary" maxFontSizeMultiplier={1.1}>
-            kcal {meaning}
-          </AppText>
-        </ArcMeter>
-      </View>
-
-      <View style={styles.macros}>
-        <Macro sketch="paneer" label="Protein" grams={t.proteinG} goal={DAILY_PROTEIN_GOAL} />
-        <Macro sketch="bread" label="Carbs" grams={t.carbsG} goal={DAILY_CARBS_GOAL} />
-        <Macro sketch="avocado" label="Fat" grams={t.fatG} goal={DAILY_FAT_GOAL} />
-        <Macro sketch="leaf" label="Fiber" grams={t.fiberG} goal={DAILY_FIBER_GOAL} />
+          </Text>
+        </View>
+        <Text
+          maxFontSizeMultiplier={1.1}
+          style={[styles.subtitle, { color: colors.background, top: 196 * scale, fontSize: 20 * scale, lineHeight: 24 * scale }]}>
+          kcal {meaning}
+        </Text>
+        <Text
+          maxFontSizeMultiplier={1.1}
+          style={[styles.subtitle, { color: colors.background, top: 222 * scale, fontSize: 14 * scale, lineHeight: 18 * scale }]}>
+          {formatNumber(t.kcal)} of {formatNumber(DAILY_KCAL_GOAL)} eaten
+        </Text>
+      </FlowerMeter>
+      <View style={[styles.macros, { marginTop: 6 * scale }]}>
+        <Macro kind="scallop" scale={scale} label="Protein" grams={t.proteinG} goal={DAILY_PROTEIN_GOAL} />
+        <Macro kind="clover" scale={scale} label="Carbs" grams={t.carbsG} goal={DAILY_CARBS_GOAL} />
+        <Macro kind="scallop" scale={scale} label="Fat" grams={t.fatG} goal={DAILY_FAT_GOAL} />
+        <Macro kind="burst" scale={scale} label="Fiber" grams={t.fiberG} goal={DAILY_FIBER_GOAL} />
       </View>
 
       {missing ? (
@@ -78,23 +91,42 @@ export function CalorieCard({
   );
 }
 
-function Macro({ sketch, label, grams, goal }: { sketch: SketchName; label: string; grams: number; goal: number }) {
-  const styles = useStyles();
+type MacroProps = {
+  kind: 'scallop' | 'clover' | 'burst';
+  scale: number;
+  label: string;
+  grams: number;
+  goal: number;
+};
+
+function Macro({ kind, scale, label, grams, goal }: MacroProps) {
+  const size = 92 * scale;
+  const fill = Math.max(0, Math.min(1, grams / goal));
   return (
-    <View style={styles.macro}>
-      <Sketch name={sketch} size={34} />
-      <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+    <View style={styles.card}>
+      <View style={{ width: size, height: size }}>
+        <CookieShape kind={kind} size={size} color="#ffb3c3" />
+        <View style={[styles.fill, { height: size * fill }]}>
+          <CookieShape kind={kind} size={size} color={fill === 1 ? '#b9d63a' : '#ff6f8f'} />
+        </View>
+        <View style={[styles.center, { height: 40 * scale, top: 18 * scale }]}>
+          <Text
+            maxFontSizeMultiplier={1.1}
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            style={[styles.number, { color: '#5a0a22', fontSize: 33 * scale, lineHeight: 36 * scale, letterSpacing: -2 * scale }]}>
+            {Math.round(grams)}
+          </Text>
+        </View>
+        <Text
+          maxFontSizeMultiplier={1.1}
+          style={[styles.subtitle, { color: '#5a0a22', top: 53 * scale, fontSize: 13 * scale, lineHeight: 16 * scale }]}>
+          of {goal} g
+        </Text>
+      </View>
+      <AppText maxFontSizeMultiplier={1.2} style={{ fontSize: 16 * scale, lineHeight: 26 * scale }}>
         {label}
       </AppText>
-      <AppText variant="label" tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-        {Math.round(grams)}
-        <AppText variant="caption" color="textTertiary" tabular>
-          /{goal}g
-        </AppText>
-      </AppText>
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${Math.min(100, (grams / goal) * 100)}%` }]} />
-      </View>
     </View>
   );
 }
@@ -109,44 +141,34 @@ function missingCalories(foods: number, supplements: number) {
     .join(' · ');
 }
 
-const useStyles = themedStyles((colors) => ({
+const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.lg,
-  },
-  top: {
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
   },
-  meter: {
+  center: {
+    position: 'absolute',
+    width: '94%',
+    alignSelf: 'center',
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  number: {
+    fontFamily: 'RoundedBlack',
+    includeFontPadding: false,
+  },
+  subtitle: {
+    position: 'absolute',
+    alignSelf: 'center',
+    fontFamily: 'RoundedBold',
+    includeFontPadding: false,
   },
   macros: {
     flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  macro: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-  },
-  track: {
-    alignSelf: 'stretch',
-    height: 6,
-    marginTop: spacing.xs,
-    marginHorizontal: spacing.xs,
-    borderRadius: 3,
-    overflow: 'hidden',
-    backgroundColor: colors.surfaceMuted,
   },
   fill: {
-    height: '100%',
-    borderRadius: 3,
-    backgroundColor: colors.accentFill,
+    position: 'absolute',
+    bottom: 0,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
   },
-}));
+});

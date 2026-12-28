@@ -1,24 +1,24 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import type { SavedMeal } from '@/api/generated/model';
-import { radius, spacing } from '@/constants/theme';
+import type { RecipeSummary, SavedMeal } from '@/api/generated/model';
+import { spacing } from '@/constants/theme';
 import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
 
 import { Button } from './button';
 import { GentleError } from './gentle-error';
-import { AddRow, ListGroup, ListRow } from './list-group';
-import { Skeleton } from './skeleton';
+import { LoadingGrid, SavedGrid, SavedTile } from './saved-grid';
 
 type Props = {
   meals?: SavedMeal[];
+  recipes?: RecipeSummary[];
   pending: boolean;
   failed: boolean;
   retry: () => void;
 };
 
 /** Your saved meals, with loading, error and empty states. */
-export function SavedMealList({ meals, pending, failed, retry }: Props) {
+export function SavedMealList({ meals, recipes, pending, failed, retry }: Props) {
   const router = useRouter();
 
   const create = () => router.push('/saved-meal');
@@ -32,16 +32,7 @@ export function SavedMealList({ meals, pending, failed, retry }: Props) {
   };
 
   if (pending) {
-    return (
-      <ListGroup>
-        {Array.from({ length: 3 }, (_, i) => (
-          <View key={i} style={styles.skeletonRow}>
-            <Skeleton height={14} width="55%" rounded={radius.sm} />
-            <Skeleton height={12} width="80%" rounded={radius.sm} />
-          </View>
-        ))}
-      </ListGroup>
-    );
+    return <LoadingGrid />;
   }
   if (failed || !meals) {
     return (
@@ -61,38 +52,31 @@ export function SavedMealList({ meals, pending, failed, retry }: Props) {
       </GentleError>
     );
   }
+  const covers = new Map(recipes?.filter((r) => r.cover && r.status === 'ready').map((r) => [r.title, r.cover]));
   return (
-    <ListGroup>
-      {meals.map((s) => (
-        <SavedMealRow key={s.id} saved={s} onLog={() => log(s)} onEdit={() => edit(s)} />
-      ))}
-      <AddRow label="New saved meal" onPress={create} />
-    </ListGroup>
+    <>
+      <SavedGrid>
+        {meals.map((s, index) => {
+          const items = s.items.map((i) => i.name).join(', ');
+          const kcal = s.totals.itemsMissingKcal < s.items.length ? formatNumber(Math.round(s.totals.kcal)) : undefined;
+          return (
+            <SavedTile
+              key={s.id}
+              index={index}
+              title={s.name}
+              photo={covers.get(s.name)}
+              ingredients={items}
+              kcal={kcal}
+              onPress={() => log(s)}
+              onEdit={() => edit(s)}
+              accessibilityLabel={`Log ${s.name}${kcal ? `, ${kcal} kcal` : ''}: ${items}`}
+            />
+          );
+        })}
+      </SavedGrid>
+      <View style={{ padding: spacing.lg }}>
+        <Button label="New saved meal" icon="add" onPress={create} />
+      </View>
+    </>
   );
 }
-
-/** A saved meal: tap to log it now; the pencil edits it. */
-function SavedMealRow({ saved, onLog, onEdit }: { saved: SavedMeal; onLog: () => void; onEdit: () => void }) {
-  const items = saved.items.map((i) => i.name).join(', ');
-  const hasKcal = saved.totals.itemsMissingKcal < saved.items.length;
-  const kcal = hasKcal ? `${formatNumber(Math.round(saved.totals.kcal))} kcal` : undefined;
-  return (
-    <ListRow
-      title={saved.name}
-      subtitle={items}
-      value={kcal}
-      onPress={onLog}
-      accessibilityLabel={`Log ${saved.name}${kcal ? `, ${kcal}` : ''}: ${items}`}
-      accessibilityHint="Opens it ready to log"
-      action={{ icon: 'edit', label: `Edit ${saved.name}`, onPress: onEdit }}
-    />
-  );
-}
-
-const styles = StyleSheet.create({
-  skeletonRow: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-  },
-});

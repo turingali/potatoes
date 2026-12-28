@@ -1,21 +1,21 @@
 import { format, isToday, isYesterday } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 
 import type { Meal, SavedMeal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { showAlert } from '@/components/dialog';
-import { Dropdown } from '@/components/dropdown';
+import { CookieShape } from '@/components/cookie-shape';
 import { ErrorBanner } from '@/components/error-banner';
 import { FoodRow } from '@/components/food-row';
 import { Icon } from '@/components/icon';
-import { MacroLine } from '@/components/macro-line';
+import { macroA11y } from '@/components/macro-line';
 import { MealPhotoField } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
 import { SwitchRow } from '@/components/switch-row';
-import { fonts, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import {
   defaultMealName,
@@ -31,13 +31,14 @@ import {
   type MealFormValues,
 } from '@/lib/meal-form';
 import { defaultEatenAt, formatNumber, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
-import { formTotals } from '@/lib/nutrition';
+import { formTotals, parseNumber } from '@/lib/nutrition';
 import type { PhotoDraft } from '@/lib/photos';
 import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
 import { useConfirmDiscard } from '@/lib/unsaved-changes';
 
-import { CompositionBar, swatchFor } from './composition-bar';
+import { CompositionBar } from './composition-bar';
+import { MealAction } from './meal-action';
 import { SavedMealPicker } from './saved-meal-picker';
 import { useLoggedMealActions, useSavedMealActions, type SavedMealRef } from './use-meal-actions';
 
@@ -57,6 +58,7 @@ type Props = {
 export function MealEditor({ mode, initial, fromSaved }: Props) {
   const colors = useColors();
   const styles = useStyles();
+  const { width } = useWindowDimensions();
   const router = useRouter();
 
   const isLog = mode.kind === 'log';
@@ -110,6 +112,10 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const { data: parsed, errors } = validateMealForm(values, { requireName: !isLog });
   const visible = (key: string) => (touched[key] || submitted ? errors[key] : undefined);
   const totals = formTotals(values.items);
+  const calories = values.items.map((item) => Math.max(0, parseNumber(item.kcal) ?? 0));
+  const min = Math.min(...calories);
+  const max = Math.max(...calories);
+  const totalSize = Math.min(width * 0.33, 142);
   const autoName = defaultMealName(values.items);
 
   // ---- Updates ----
@@ -225,25 +231,11 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
           {visible('name')}
         </AppText>
       ) : null}
-      <View style={styles.metaRow}>
-        {mode.kind === 'log' ? (
-          <>
-            <Dropdown<MealType>
-              value={values.mealType}
-              options={MEAL_TYPES.map((t) => ({ value: t, label: MEAL_TYPE_LABELS[t] }))}
-              onChange={(t) => setValues((v) => ({ ...v, mealType: t }))}
-              accessibilityLabel="Meal"
-            />
-            <AppText variant="caption" color="textSecondary">
-              {whenText(mode, values.mealType)}
-            </AppText>
-          </>
-        ) : (
-          <AppText variant="caption" color="textSecondary">
-            Saved meal · log it in one tap from the Saved tab
-          </AppText>
-        )}
-      </View>
+      {!isLog ? (
+        <AppText variant="caption" color="textSecondary">
+          Saved meal · log it in one tap from the Saved tab
+        </AppText>
+      ) : null}
     </View>
   );
 
@@ -256,13 +248,26 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
         <View
           style={styles.flex}
           accessible
-          accessibilityLabel={`Total ${totals.kcal} calories, protein ${Math.round(totals.proteinG)} grams, carbs ${Math.round(totals.carbsG)} grams, fat ${Math.round(totals.fatG)} grams, fiber ${Math.round(totals.fiberG)} grams`}>
-          <AppText variant="heading" tabular>
+          accessibilityLabel={`Total ${totals.kcal} calories, ${macroA11y(totals)}`}>
+          <AppText variant="heading" numberOfLines={1} adjustsFontSizeToFit>
             {formatNumber(totals.kcal)} kcal
           </AppText>
-          <MacroLine grams={totals} />
+          <AppText variant="label" numberOfLines={1} adjustsFontSizeToFit>
+            P {Math.round(totals.proteinG)}   C {Math.round(totals.carbsG)}
+          </AppText>
+          <AppText variant="label" numberOfLines={1} adjustsFontSizeToFit>
+            F {Math.round(totals.fatG)}   Fiber {Math.round(totals.fiberG)}
+          </AppText>
         </View>
-        <Button
+        <Pressable
+          onPress={addFood}
+          accessibilityRole="button"
+          accessibilityLabel="Add another food"
+          style={({ pressed }) => [styles.addCard, pressed && styles.addCardPressed]}>
+          <Icon name="add" size={16} color="text" />
+          <AppText variant="label">Add</AppText>
+        </Pressable>
+        <MealAction
           label={saveLabel(mode)}
           onPress={save}
           loading={saving}
@@ -274,6 +279,31 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
 
   return (
     <SheetFrame header={header} footer={footer}>
+      <View style={styles.section}>
+        {mode.kind === 'log' ? (
+          <MealPhotoField
+            value={photo}
+            onChange={setPhoto}
+            disabled={saving || deleting}
+            badge={
+              <MealBadge
+                value={values.mealType}
+                when={whenText(mode, values.mealType)}
+                onChange={(mealType) => setValues((v) => ({ ...v, mealType }))}
+              />
+            }
+          />
+        ) : null}
+        <View style={styles.totalRow} accessible accessibilityLabel={`Total ${totals.kcal} calories`}>
+          <AppText variant="heading" style={styles.unit}>kcal</AppText>
+          <AppText
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[styles.total, { fontSize: totalSize, lineHeight: totalSize * 1.05 }]}>
+            {formatNumber(totals.kcal)}
+          </AppText>
+        </View>
+      </View>
       {isNewLog && !pickedSaved ? <SavedMealPicker onPick={applySavedMeal} /> : null}
 
       {pickedSaved ? (
@@ -287,28 +317,15 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
         </View>
       ) : null}
 
-      {isLog ? <MealPhotoField value={photo} onChange={setPhoto} disabled={saving || deleting} /> : null}
-
       <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <AppText variant="heading" accessibilityRole="header">
-            Made of
-          </AppText>
-          <AppText variant="caption" color="textSecondary">
-            {values.items.length} {values.items.length === 1 ? 'food' : 'foods'}
-            {totals.missingKcal > 0 && values.items.length > 1
-              ? ` · ${totals.missingKcal} without calories`
-              : ''}
-          </AppText>
-        </View>
-
-        <CompositionBar items={values.items} />
-
         {values.items.map((item, index) => (
           <FoodRow
             key={item.key}
             item={item}
-            swatch={values.items.length > 1 ? swatchFor(index, colors) : undefined}
+            pill={{
+              width: max === min ? 100 : 70 + 30 * ((calories[index] - min) / (max - min)),
+              alternate: index % 2 === 1,
+            }}
             expanded={expandedKey === item.key}
             onExpand={() => setExpandedKey(item.key)}
             onCollapse={() => setExpandedKey(null)}
@@ -320,16 +337,13 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
           />
         ))}
 
-        <Pressable
-          onPress={addFood}
-          accessibilityRole="button"
-          accessibilityLabel="Add another food"
-          style={({ pressed }) => [styles.addCard, pressed && styles.addCardPressed]}>
-          <Icon name="add" size={18} color="accent" />
-          <AppText variant="label" color="accent">
-            Add another food
+        {values.items.length > 1 ? (
+          <AppText variant="caption" color="textSecondary">
+            {values.items.length} foods
+            {totals.missingKcal > 0 ? ` · ${totals.missingKcal} without calories` : ''}
           </AppText>
-        </Pressable>
+        ) : null}
+        <CompositionBar items={values.items} />
 
         {visible('items') ? (
           <AppText variant="caption" color="danger">
@@ -387,6 +401,29 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   );
 }
 
+function MealBadge({ value, when, onChange }: { value: MealType; when: string; onChange: (type: MealType) => void }) {
+  const styles = useStyles();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Meal: ${MEAL_TYPE_LABELS[value]}, ${when}`}
+      accessibilityHint="Change meal type"
+      onPress={() => showAlert('Meal type', when, [
+        ...MEAL_TYPES.map((type) => ({ text: MEAL_TYPE_LABELS[type], onPress: () => onChange(type) })),
+        { text: 'Cancel', style: 'cancel' },
+      ])}>
+      <CookieShape kind="burst" color="#d1460f" size={112}>
+        <AppText variant="caption" style={styles.badgeLabel} numberOfLines={1} adjustsFontSizeToFit>
+          {MEAL_TYPE_LABELS[value]} ▾
+        </AppText>
+        <AppText variant="caption" style={styles.badgeLabel} numberOfLines={2} adjustsFontSizeToFit>
+          {when === 'Today · now' ? 'now' : when.replace(' · ', '\n')}
+        </AppText>
+      </CookieShape>
+    </Pressable>
+  );
+}
+
 function saveLabel(mode: MealEditorMode) {
   if (mode.kind === 'log') return mode.meal ? 'Save changes' : 'Save meal';
   return mode.saved ? 'Save changes' : 'Create saved meal';
@@ -408,8 +445,8 @@ const useStyles = themedStyles((colors) => ({
   },
   titleInput: {
     // No lineHeight: on Android a TextInput with a tight line height clips the top of its text.
-    fontFamily: fonts.sansSemiBold,
-    fontSize: 24,
+    fontFamily: 'RoundedBlack',
+    fontSize: 28,
     letterSpacing: -0.6,
     color: colors.text,
     minHeight: 36,
@@ -417,19 +454,32 @@ const useStyles = themedStyles((colors) => ({
     paddingHorizontal: 0,
     textAlignVertical: 'center',
   },
-  metaRow: {
+  totalRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+  },
+  unit: {
+    paddingBottom: spacing.lg,
+    paddingLeft: spacing.sm,
+    width: '25%',
+    fontSize: 24,
+    lineHeight: 30,
+  },
+  total: {
+    fontFamily: 'RoundedBlack',
+    flex: 1,
+    textAlign: 'right',
+    letterSpacing: -4,
+    includeFontPadding: false,
+  },
+  badgeLabel: {
+    color: '#fff3cf',
+    width: 85,
+    textAlign: 'center',
   },
   section: {
-    gap: spacing.md,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
+    gap: 6,
   },
   notice: {
     flexDirection: 'row',
@@ -443,12 +493,12 @@ const useStyles = themedStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sm,
-    minHeight: 52,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.accent,
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    minHeight: 46,
+    borderRadius: radius.pill,
+    borderWidth: 2.5,
+    borderColor: colors.text,
   },
   addCardPressed: {
     backgroundColor: colors.accentSoft,
@@ -459,6 +509,6 @@ const useStyles = themedStyles((colors) => ({
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.lg,
+    gap: spacing.sm,
   },
 }));

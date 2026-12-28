@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 
+import { withScreenTheme } from '@/components/screen-theme';
 import { describeError } from '@/api/client';
 import { useGetSavedMeal } from '@/api/generated/endpoints';
 import { MealEditor } from '@/components/meal-editor/meal-editor';
@@ -11,7 +12,7 @@ import { emptyMealForm, savedMealToForm } from '@/lib/meal-form';
  *   (no params)  create a saved meal
  *   ?id=         edit a saved meal
  */
-export default function SavedMealScreen() {
+function SavedMealScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   if (id) return <EditSavedMeal id={id} />;
   // Meal type isn't stored on saved meals; the form just needs a value.
@@ -34,3 +35,5 @@ function EditSavedMeal({ id }: { id: string }) {
     />
   );
 }
+
+export default withScreenTheme(SavedMealScreen);

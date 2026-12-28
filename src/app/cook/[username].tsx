@@ -3,20 +3,22 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { withScreenTheme } from '@/components/screen-theme';
 import { describeError } from '@/api/client';
 import { useGetCook } from '@/api/generated/endpoints';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { CookBadge } from '@/components/cook-badge';
-import { HandText } from '@/components/hand-drawn';
+import { CookieShape } from '@/components/cookie-shape';
 import { Skeleton } from '@/components/skeleton';
 import { TavernFeed } from '@/components/tavern-feed';
 import { spacing } from '@/constants/theme';
-import { themedStyles } from '@/lib/theme';
+import { themedStyles, useColors } from '@/lib/theme';
 
 /** A cook's character card and the dishes they've pinned. */
-export default function CookScreen() {
+function CookScreen() {
   const styles = useStyles();
+  const colors = useColors();
   const { username } = useLocalSearchParams<{ username: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -24,11 +26,13 @@ export default function CookScreen() {
 
   const header = (
     <View style={styles.card}>
-      <CookBadge username={username} pictureUrl={cook.data?.cook.pictureUrl} size={64} />
+      <CookieShape size={86} color={colors.accentFill} kind="scallop">
+        <CookBadge username={username} pictureUrl={cook.data?.cook.pictureUrl} size={64} />
+      </CookieShape>
       <View style={styles.text}>
-        <HandText size={26} numberOfLines={1}>
+        <AppText variant="heading" style={styles.username} numberOfLines={1} adjustsFontSizeToFit>
           @{username}
-        </HandText>
+        </AppText>
         {cook.isPending ? (
           <Skeleton width={160} height={16} />
         ) : cook.isError ? (
@@ -53,7 +57,7 @@ export default function CookScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: `@${username}` }} />
+      <Stack.Screen options={{ title: 'Tavern', headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
       <TavernFeed
         source={{ username }}
         header={header}
@@ -71,10 +75,14 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     gap: spacing.lg,
     padding: spacing.lg,
-    borderRadius: 12,
+    borderRadius: 32,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+  },
+  username: {
+    fontFamily: 'RoundedBlack',
+    fontSize: 28,
+    lineHeight: 32,
+    letterSpacing: -1,
   },
   text: {
     flex: 1,
@@ -85,3 +93,5 @@ const useStyles = themedStyles((colors) => ({
     marginTop: spacing.xs,
   },
 }));
+
+export default withScreenTheme(CookScreen);

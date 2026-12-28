@@ -1,17 +1,10 @@
-import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import type { Meal } from '@/api/generated/model';
-import { radius, spacing } from '@/constants/theme';
-import {
-  formatAmount,
-  formatNumber,
-  formatTime,
-  MEAL_TYPE_LABELS,
-  type MealType,
-} from '@/lib/meals';
-import { mealHasKcal, sumMeals } from '@/lib/nutrition';
+import { CookiePhoto, CookieShape, DishIllustration } from '@/components/cookie-shape';
+import { formatAmount, formatNumber, formatTime, MEAL_TYPE_LABELS } from '@/lib/meals';
+import { mealHasKcal } from '@/lib/nutrition';
 import { usePendingPhoto } from '@/lib/photo-uploads';
 import { themedStyles, useColors } from '@/lib/theme';
 
@@ -21,41 +14,41 @@ import { PhotoPeek } from './photo-peek';
 import { Sketch } from './hand-drawn';
 
 type Props = {
-  mealType: MealType;
+  scale: number;
   meals: Meal[];
   onPressMeal: (meal: Meal) => void;
 };
 
-/** One meal slot (e.g. Lunch) with its entries and subtotal. Only rendered when it has meals. */
-export function MealSection({ mealType, meals, onPressMeal }: Props) {
-  const styles = useStyles();
-  const label = MEAL_TYPE_LABELS[mealType];
-  const { kcal } = sumMeals(meals);
-  const hasKcal = meals.some(mealHasKcal);
+const shapes = ['scallop', 'clover', 'burst'] as const;
 
+export function MealSection({ scale, meals, onPressMeal }: Props) {
+  const ordered = [...meals].sort((a, b) => Date.parse(a.eatenAt) - Date.parse(b.eatenAt));
   return (
-    <View style={styles.section}>
-      <View style={styles.header}>
-        <AppText variant="heading" accessibilityRole="header">
-          {label}
-        </AppText>
-        {hasKcal ? (
-          <AppText variant="label" color="textSecondary" tabular>
-            {formatNumber(kcal)} kcal
-          </AppText>
-        ) : null}
-      </View>
-
-      <View style={styles.card}>
-        {meals.map((meal, i) => (
-          <MealRow key={meal.id} meal={meal} onPress={() => onPressMeal(meal)} divider={i > 0} />
-        ))}
-      </View>
-    </View>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 6 * scale }}>
+      {ordered.map((meal, index) => (
+        <MealTile
+          key={meal.id}
+          meal={meal}
+          onPress={() => onPressMeal(meal)}
+          scale={scale}
+          kind={shapes[index % shapes.length]}
+        />
+      ))}
+    </ScrollView>
   );
 }
 
-function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; divider: boolean }) {
+type TileProps = {
+  meal: Meal;
+  onPress: () => void;
+  scale: number;
+  kind: (typeof shapes)[number];
+};
+
+function MealTile({ meal, onPress, scale, kind }: TileProps) {
   const colors = useColors();
   const styles = useStyles();
   const time = formatTime(meal.eatenAt);
@@ -65,7 +58,9 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
     single && single.name === meal.name
       ? formatAmount(single.amount, single.unit)
       : meal.items.map((i) => i.name).join(', ');
-  const kcal = mealHasKcal(meal) ? `${formatNumber(meal.totals.kcal)} kcal` : '—';
+  const amount = mealHasKcal(meal) ? formatNumber(meal.totals.kcal) : '—';
+  const kcal = mealHasKcal(meal) ? `${amount} kcal` : 'no calories';
+  const size = (kind === 'scallop' ? 120 : 124) * scale;
 
   // A photo still uploading shows from the phone until the server has it.
   const pending = usePendingPhoto(meal.id);
@@ -97,19 +92,20 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
           if (peeking && Date.now() - peekOpenedAt.current > 250) setPeeking(false);
         }}
         accessibilityRole="button"
-        accessibilityLabel={`${meal.name}, ${detail}, ${time}, ${mealHasKcal(meal) ? kcal : 'no calories'}`}
+        accessibilityLabel={`${MEAL_TYPE_LABELS[meal.mealType]}, ${meal.name}, ${detail}, ${time}, ${kcal}`}
         accessibilityHint={photo ? 'Opens the meal to edit. Hold to see the photo.' : 'Opens the meal to edit'}
         accessibilityActions={photo ? [{ name: 'longpress', label: 'See photo' }] : undefined}
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === 'longpress') setPeeking(true);
         }}
-        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
-        {divider ? <View style={styles.divider} /> : null}
-        <View style={styles.thumb}>
+        style={({ pressed }) => [styles.tile, { width: 126 * scale, opacity: pressed ? 0.7 : 1 }]}>
+        <View style={[styles.thumb, { height: 124 * scale }]}>
           {photo ? (
-            <Image source={photo.source} style={styles.thumbImage} contentFit="cover" transition={150} />
+            <CookiePhoto uri={photo.source.uri} cacheKey={pending ? undefined : meal.photo?.id} kind={kind} size={size} background={colors.background} />
           ) : (
-            <Sketch name="bowl" size={42} />
+            <CookieShape kind={kind} size={size} color="#ff9fb4">
+              <DishIllustration name={`${meal.name} ${detail}`} size={size * 0.65} />
+            </CookieShape>
           )}
           {pending ? (
             <View style={styles.uploading} accessibilityLabel="Photo uploading">
@@ -117,23 +113,27 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
             </View>
           ) : null}
         </View>
-        <View style={styles.rowText}>
-          <View style={styles.nameRow}>
-            <AppText variant="body" numberOfLines={1} style={styles.flexShrink}>
-              {meal.name}
-            </AppText>
-            {meal.sharedAt ? (
-              <View accessible accessibilityLabel="Pinned to the Tavern">
-                <Sketch name="pin" size={20} />
-              </View>
-            ) : null}
-          </View>
-          <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-            {detail} · {time}
-          </AppText>
+        <View style={[styles.badge, { height: 38 * scale, marginTop: -31 * scale, paddingHorizontal: 12 * scale }]}>
+          <Text
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            maxFontSizeMultiplier={1}
+            style={[styles.kcal, { fontSize: 29 * scale, lineHeight: 35 * scale }]}>
+            {amount}
+          </Text>
         </View>
-        <AppText variant="label" color={mealHasKcal(meal) ? 'text' : 'textTertiary'} tabular>
-          {kcal}
+        <View style={[styles.nameRow, { marginTop: 10 * scale }]}>
+          <AppText numberOfLines={2} style={[styles.name, { fontSize: 15 * scale, lineHeight: 18 * scale }]}>
+            {meal.name}
+          </AppText>
+          {meal.sharedAt ? (
+            <View accessible accessibilityLabel="Pinned to the Tavern">
+              <Sketch name="pin" size={18} />
+            </View>
+          ) : null}
+        </View>
+        <AppText variant="caption" style={{ fontSize: 13 * scale, lineHeight: 16 * scale }}>
+          {time}
         </AppText>
       </Pressable>
       {photo ? (
@@ -152,67 +152,38 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
 }
 
 const useStyles = themedStyles((colors) => ({
-  section: {
-    gap: spacing.sm,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    overflow: 'hidden',
-  },
-  row: {
-    flexDirection: 'row',
+  tile: {
     alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.md,
   },
-  rowPressed: {
-    backgroundColor: colors.surfaceMuted,
+  badge: {
+    maxWidth: '95%',
+    backgroundColor: colors.text,
+    justifyContent: 'center',
+    borderRadius: 40,
   },
-  divider: {
-    position: 'absolute',
-    top: 0,
-    left: spacing.md + 56 + spacing.md,
-    right: 0,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
+  kcal: {
+    fontFamily: 'RoundedBlack',
+    color: colors.background,
+    includeFontPadding: false,
+    letterSpacing: -1.2,
   },
   thumb: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  thumbImage: {
-    width: '100%',
-    height: '100%',
   },
   uploading: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
+    position: 'absolute',
+    padding: 8,
+    borderRadius: 40,
     backgroundColor: 'rgba(0,0,0,0.35)',
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    paddingHorizontal: 3,
   },
-  flexShrink: {
+  name: {
     flexShrink: 1,
-  },
-  rowText: {
-    flex: 1,
-    gap: 2,
+    textAlign: 'center',
   },
 }));

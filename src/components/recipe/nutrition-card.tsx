@@ -1,9 +1,9 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { Recipe } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { macroA11y } from '@/components/macro-line';
-import { radius, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
 import { themedStyles, useColors } from '@/lib/theme';
 
@@ -40,14 +40,11 @@ export function NutritionCard({ recipe }: { recipe: Recipe }) {
       accessible
       accessibilityLabel={`Per serving: ${hasKcal ? `${Math.round(kcal)} calories, ` : 'calories unknown, '}${macroA11y(g)}`}>
       <View style={styles.kcalRow}>
-        <AppText variant="title" tabular>
+        <AppText variant="title" style={styles.kcal}>
           {hasKcal ? formatNumber(Math.round(kcal)) : '–'}
         </AppText>
-        <AppText variant="label" color="textSecondary" style={styles.flex}>
-          kcal
-        </AppText>
-        <AppText variant="caption" color="textTertiary">
-          per serving
+        <AppText variant="label" style={styles.flex}>
+          kcal per serving
         </AppText>
       </View>
 
@@ -89,12 +86,14 @@ const useStyles = themedStyles((colors) => ({
     flex: 1,
   },
   nutrition: {
-    gap: spacing.md,
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  kcal: {
+    fontSize: 42,
+    lineHeight: 48,
+    letterSpacing: -2,
+    fontFamily: 'RoundedBlack',
   },
   kcalRow: {
     flexDirection: 'row',

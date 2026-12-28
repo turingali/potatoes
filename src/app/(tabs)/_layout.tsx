@@ -1,12 +1,26 @@
+import { usePathname } from 'expo-router';
 import { TabList, Tabs, TabSlot, TabTrigger } from 'expo-router/ui';
+import { useState } from 'react';
 
 import { TabBar, TabButton } from '@/components/tab-bar';
 import { useRecipeShares } from '@/lib/incoming-share';
-import { themedStyles } from '@/lib/theme';
+import { ScreenContext, themedStyles } from '@/lib/theme';
 
 export default function TabsLayout() {
-  const styles = useStyles();
   useRecipeShares();
+  const tab = usePathname().slice(1);
+  const [last, setLast] = useState<'today' | 'saved' | 'tavern' | 'history'>('today');
+  const palette = tab === 'saved' || tab === 'tavern' || tab === 'history' ? tab : tab === '' ? 'today' : last;
+  if (palette !== last) setLast(palette);
+  return (
+    <ScreenContext value={palette}>
+      <ThemedTabs />
+    </ScreenContext>
+  );
+}
+
+function ThemedTabs() {
+  const styles = useStyles();
   return (
     <Tabs style={styles.root}>
       <TabSlot />

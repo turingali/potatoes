@@ -1,21 +1,19 @@
-import { addDays, format, isToday, isYesterday, startOfDay, startOfToday, subDays } from 'date-fns';
+import { addDays, format, isSameMonth, startOfDay, startOfToday, subDays } from 'date-fns';
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
 import { useListMeals, useListSupplementIntakes } from '@/api/generated/endpoints';
 import type { Meal, SupplementIntake } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
-import { Icon } from '@/components/icon';
+import { HistoryCluster } from '@/components/history-cluster';
 import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { radius, spacing } from '@/constants/theme';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
-import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
-import { dayTotals } from '@/lib/nutrition';
+import { mealTypeForTime, toDayParam } from '@/lib/meals';
 import { themedStyles, useColors } from '@/lib/theme';
 
 const HISTORY_DAYS = 14;
@@ -28,21 +26,21 @@ export default function HistoryScreen() {
   const tabBarSpace = useTabBarSpace();
   const hideTabBar = useHideTabBarOnScroll();
 
-  const range = useMemo(() => {
-    const today = startOfToday();
-    return {
-      from: subDays(today, HISTORY_DAYS - 1).toISOString(),
-      to: addDays(today, 1).toISOString(),
-    };
-  }, []);
+  const today = startOfToday();
+  const first = subDays(today, HISTORY_DAYS - 1);
+  const range = { from: first.toISOString(), to: addDays(today, 1).toISOString() };
+  const months = isSameMonth(first, today)
+    ? format(today, 'MMMM')
+    : `${format(first, 'MMM')} – ${format(today, 'MMM')}`;
 
   const query = useListMeals(range);
   const intakesQuery = useListSupplementIntakes(range);
-  const days = useMemo(
-    () => groupByDay(query.data?.meals ?? [], intakesQuery.data?.intakes ?? []),
-    [query.data, intakesQuery.data],
-  );
+  const days = groupByDay(first, query.data?.meals ?? [], intakesQuery.data?.intakes ?? []);
 
+  const refresh = () => {
+    void query.refetch();
+    void intakesQuery.refetch();
+  };
   const openDay = (day: Date) =>
     router.navigate({ pathname: '/', params: { date: toDayParam(day) } });
 
@@ -58,35 +56,35 @@ export default function HistoryScreen() {
       refreshControl={
         <RefreshControl
           refreshing={query.isRefetching || intakesQuery.isRefetching}
-          onRefresh={() => {
-            void query.refetch();
-            void intakesQuery.refetch();
-          }}
+          onRefresh={refresh}
           tintColor={colors.textSecondary}
         />
       }>
-      <View>
-        <AppText variant="title" accessibilityRole="header">
-          History
+      <View style={styles.header}>
+        <AppText
+          accessibilityRole="header"
+          accessibilityLabel={`History, ${format(first, 'd MMMM')} to ${format(today, 'd MMMM')}`}
+          style={styles.title}>
+          {format(first, 'd')} to {format(today, 'd')}
         </AppText>
-        <AppText variant="body" color="textSecondary">
-          Last {HISTORY_DAYS} days
+        <AppText style={styles.subtitle}>
+          {months}. Bigger shape, bigger day.
         </AppText>
       </View>
 
-      {query.isPending ? (
+      {query.isPending || intakesQuery.isPending ? (
         <View style={styles.list}>
           {Array.from({ length: 4 }, (_, i) => (
             <Skeleton key={i} height={84} rounded={radius.lg} />
           ))}
         </View>
-      ) : query.isError ? (
+      ) : query.isError || intakesQuery.isError ? (
         <StateMessage
           title="Couldn't load your history"
-          description={describeError(query.error)}
-          action={{ label: 'Try again', icon: 'refresh', onPress: () => query.refetch() }}
+          description={describeError(query.error ?? intakesQuery.error)}
+          action={{ label: 'Try again', icon: 'refresh', onPress: refresh }}
         />
-      ) : days.length === 0 ? (
+      ) : days.every(({ meals, intakes }) => !meals.length && !intakes.length) ? (
         <StateMessage
           title="Nothing logged in the last two weeks"
           description="Meals you log show up here, grouped by day."
@@ -101,87 +99,23 @@ export default function HistoryScreen() {
           }}
         />
       ) : (
-        <View style={styles.list}>
-          {days.map(({ day, meals, intakes }) => (
-            <DayCard
-              key={day.toISOString()}
-              day={day}
-              meals={meals}
-              intakes={intakes}
-              onPress={() => openDay(day)}
-            />
-          ))}
-        </View>
+        <HistoryCluster days={days} onOpenDay={openDay} />
       )}
     </ScrollView>
   );
 }
 
-function DayCard({
-  day,
-  meals,
-  intakes,
-  onPress,
-}: {
-  day: Date;
-  meals: Meal[];
-  intakes: SupplementIntake[];
-  onPress: () => void;
-}) {
-  const styles = useStyles();
-  const { kcal, hasKcal } = dayTotals(meals, intakes);
-  const title = isToday(day) ? 'Today' : isYesterday(day) ? 'Yesterday' : format(day, 'EEEE, d MMM');
-  const counts = [
-    meals.length ? `${meals.length} ${meals.length === 1 ? 'meal' : 'meals'}` : null,
-    intakes.length ? `${intakes.length} ${intakes.length === 1 ? 'supplement' : 'supplements'}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const kcalText = hasKcal ? `${formatNumber(kcal)} kcal` : null;
-  const names = meals.map((m) => m.name).join(', ');
-
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${counts}${kcalText ? `, ${kcalText}` : ''}${names ? `: ${names}` : ''}`}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
-      <View style={styles.cardText}>
-        <View style={styles.cardTitleRow}>
-          <AppText variant="heading">{title}</AppText>
-          {kcalText ? (
-            <AppText variant="label" tabular>
-              {kcalText}
-            </AppText>
-          ) : null}
-        </View>
-        <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-          {counts}
-          {names ? ` · ${names}` : ''}
-        </AppText>
-      </View>
-      <Icon name="chevronRight" size={14} color="textTertiary" />
-    </Pressable>
-  );
-}
-
-/** Newest day first; only days with meals or supplements. */
-function groupByDay(meals: Meal[], intakes: SupplementIntake[]) {
-  const byDay = new Map<number, { meals: Meal[]; intakes: SupplementIntake[] }>();
-  const bucket = (iso: string) => {
-    const key = startOfDay(new Date(iso)).getTime();
-    let b = byDay.get(key);
-    if (!b) {
-      b = { meals: [], intakes: [] };
-      byDay.set(key, b);
-    }
-    return b;
-  };
-  for (const m of meals) bucket(m.eatenAt).meals.push(m);
-  for (const i of intakes) bucket(i.takenAt).intakes.push(i);
-  return [...byDay.entries()]
-    .sort(([a], [b]) => b - a)
-    .map(([key, b]) => ({ day: new Date(key), ...b }));
+function groupByDay(first: Date, meals: Meal[], intakes: SupplementIntake[]) {
+  const days = Array.from({ length: HISTORY_DAYS }, (_, index) => ({
+    day: addDays(first, index),
+    meals: [] as Meal[],
+    intakes: [] as SupplementIntake[],
+  }));
+  const byDay = new Map(days.map((entry) => [entry.day.getTime(), entry]));
+  const bucket = (iso: string) => byDay.get(startOfDay(new Date(iso)).getTime());
+  for (const meal of meals) bucket(meal.eatenAt)?.meals.push(meal);
+  for (const intake of intakes) bucket(intake.takenAt)?.intakes.push(intake);
+  return days;
 }
 
 const useStyles = themedStyles((colors) => ({
@@ -190,33 +124,26 @@ const useStyles = themedStyles((colors) => ({
     backgroundColor: colors.background,
   },
   content: {
+    width: '100%',
+    maxWidth: 500,
+    alignSelf: 'center',
+    gap: spacing.md,
+  },
+  header: {
     paddingHorizontal: spacing.lg,
-    gap: spacing.xl,
+  },
+  title: {
+    fontFamily: 'RoundedBlack',
+    fontSize: 54,
+    lineHeight: 58,
+    letterSpacing: -2,
+  },
+  subtitle: {
+    fontFamily: 'RoundedBold',
+    fontSize: 17,
   },
   list: {
+    paddingHorizontal: spacing.lg,
     gap: spacing.md,
-  },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  cardPressed: {
-    backgroundColor: colors.surfaceMuted,
-  },
-  cardText: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  cardTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
   },
 }));

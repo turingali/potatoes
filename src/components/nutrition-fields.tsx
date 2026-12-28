@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { spacing, type ColorName } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
@@ -31,6 +31,8 @@ export const MACROS: { field: Exclude<NutritionField, 'kcal'>; label: string; sh
 /** Like a nutrition label: calories on top, then the four macros side by side. */
 export function NutritionFields({ values, onChange, onBlur, errorFor }: Props) {
   const colors = useColors();
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width < 396 * fontScale;
   return (
     <View style={styles.grid}>
       <TextField
@@ -45,19 +47,20 @@ export function NutritionFields({ values, onChange, onBlur, errorFor }: Props) {
       />
       <View style={styles.row}>
         {MACROS.map(({ field, label, color }) => (
-          <TextField
-            key={field}
-            compact
-            dotColor={colors[color]}
-            label={label}
-            value={values[field]}
-            onChangeText={(t) => onChange(field, t)}
-            onBlur={() => onBlur(field)}
-            error={errorFor(field)}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            suffix="g"
-          />
+          <View key={field} style={[styles.cell, stacked && styles.half]}>
+            <TextField
+              compact
+              dotColor={colors[color]}
+              label={label}
+              value={values[field]}
+              onChangeText={(t) => onChange(field, t)}
+              onBlur={() => onBlur(field)}
+              error={errorFor(field)}
+              keyboardType="decimal-pad"
+              placeholder="0"
+              suffix="g"
+            />
+          </View>
         ))}
       </View>
       <EnergyHint values={values} onUseEstimate={(kcal) => onChange('kcal', String(kcal))} />
@@ -100,7 +103,16 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  cell: {
+    flexDirection: 'row',
+    flexGrow: 1,
+    flexBasis: 0,
+  },
+  half: {
+    flexBasis: '46%',
   },
   hint: {
     gap: spacing.sm,

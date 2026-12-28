@@ -1,28 +1,25 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { type ComponentRef, useRef, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Recipe } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { FOOD_ICON_WIDTH, FoodIcon } from '@/components/food-icon';
+import { CookieShape } from '@/components/cookie-shape';
+import { FoodIcon } from '@/components/food-icon';
 import { Icon, type IconName } from '@/components/icon';
-import { ListGroup } from '@/components/list-group';
 import { photoSource } from '@/components/meal-photo';
-import { SegmentedControl } from '@/components/segmented-control';
 import { radius, spacing } from '@/constants/theme';
 import { formatAmount } from '@/lib/meals';
-import { themedStyles } from '@/lib/theme';
+import { themedStyles, useColors } from '@/lib/theme';
 
 import { NutritionCard } from './nutrition-card';
+import { RecipeHero } from './recipe-hero';
 import { ServingsStepper } from './servings-stepper';
 import { SourceLink } from './source-link';
 import { useDeleteAndClose, useSaveAsMeal } from './use-recipe-actions';
-
-type RecipeTab = 'ingredients' | 'cooking';
 
 /** The finished recipe: nutrition, ingredients scaled to your servings, and the steps. */
 export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
@@ -31,7 +28,9 @@ export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
   const insets = useSafeAreaInsets();
   const remove = useDeleteAndClose(recipe);
   const save = useSaveAsMeal(recipe);
-  const [tab, setTab] = useState<RecipeTab>('ingredients');
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [selected, select] = useState(0);
+  const index = Math.min(selected, Math.max(0, recipe.steps.length - 1));
   const [servings, setServings] = useState(recipe.servings);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const factor = servings / recipe.servings;
@@ -48,66 +47,70 @@ export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
     });
 
   return (
-    <View style={styles.screen}>
-      <ScrollView contentContainerStyle={[styles.content, styles.readyContent]}>
-        {cover ? (
-          <Image
-            source={photoSource(cover)}
-            style={[styles.cover, { aspectRatio: clampRatio(cover.width, cover.height) }]}
-            contentFit="cover"
-            transition={150}
-            accessibilityIgnoresInvertColors
-            accessible={false}
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <ScrollView ref={scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.hero}>
+          <RecipeHero
+            key={`${index}:${recipe.steps[index]}`}
+            uri={cover?.url}
+            step={recipe.steps[index]}
+            index={index}
+            count={recipe.steps.length}
+            servings={servings}
           />
+        </View>
+        <AppText variant="title" style={styles.title} accessibilityRole="header">
+          {recipe.title}
+        </AppText>
+        {recipe.steps.length ? (
+          <View style={styles.row}>
+            <AppText style={styles.flex} accessibilityLiveRegion="polite">
+              Step {index + 1} of {recipe.steps.length}. {recipe.steps[index]}
+            </AppText>
+            {index > 0 ? <IconButton icon="chevronLeft" label="Previous step" onPress={() => select(index - 1)} /> : null}
+            {index < recipe.steps.length - 1 ? (
+              <IconButton icon="chevronRight" label="Next step" onPress={() => select(index + 1)} />
+            ) : null}
+          </View>
         ) : null}
-
-        <View style={styles.titleBlock}>
-          <AppText variant="title" accessibilityRole="header">
-            {recipe.title}
+        <View style={styles.ingredients}>
+          {recipe.ingredients.map((item) => (
+            <IngredientRow
+              key={item.id}
+              name={item.name}
+              amount={formatAmount(Math.round(item.amount * factor * 100) / 100, item.unit)}
+              checked={checked.has(item.id)}
+              onToggle={() => toggle(item.id)}
+            />
+          ))}
+        </View>
+        <View style={styles.row}>
+          <AppText variant="caption" style={styles.flex}>
+            {checked.size > 0
+              ? `${checked.size} of ${recipe.ingredients.length} ready`
+              : 'Tap to tick off what you have'}
           </AppText>
-          <SourceLink recipe={recipe} />
+          <ServingsStepper value={servings} onChange={setServings} />
         </View>
-
         <NutritionCard recipe={recipe} />
-
-        <View style={styles.section}>
-          <SegmentedControl<RecipeTab>
-            segments={[
-              { key: 'ingredients', label: 'Ingredients', count: recipe.ingredients.length },
-              { key: 'cooking', label: 'Cooking', count: recipe.steps.length },
-            ]}
-            selected={tab}
-            onSelect={setTab}
-          />
-
-          <Animated.View key={tab} entering={FadeIn.duration(160)} style={styles.section}>
-            {tab === 'ingredients' ? (
-              <>
-                <View style={styles.servingsRow}>
-                  <AppText variant="caption" color="textSecondary" style={styles.flex}>
-                    {checked.size > 0
-                      ? `${checked.size} of ${recipe.ingredients.length} ready`
-                      : 'Tap to tick off what you have'}
-                  </AppText>
-                  <ServingsStepper value={servings} onChange={setServings} />
-                </View>
-                <ListGroup inset={spacing.lg + 22 + spacing.md + FOOD_ICON_WIDTH + spacing.md}>
-                  {recipe.ingredients.map((item) => (
-                    <IngredientRow
-                      key={item.id}
-                      name={item.name}
-                      amount={formatAmount(Math.round(item.amount * factor * 100) / 100, item.unit)}
-                      checked={checked.has(item.id)}
-                      onToggle={() => toggle(item.id)}
-                    />
-                  ))}
-                </ListGroup>
-              </>
-            ) : (
-              <CookingSteps steps={recipe.steps} />
-            )}
-          </Animated.View>
-        </View>
+        <AppText variant="heading" accessibilityRole="header">Cooking</AppText>
+        {recipe.steps.length === 0 ? (
+          <AppText>The video didn’t spell out the steps. Add them in Edit.</AppText>
+        ) : recipe.steps.map((step, i) => (
+          <Pressable
+            key={i}
+            accessibilityRole="button"
+            accessibilityState={{ selected: i === index }}
+            onPress={() => {
+              select(i);
+              scroll.current?.scrollTo({ y: 0 });
+            }}
+            style={[styles.step, index === i && styles.active]}>
+            <AppText variant="heading" color={index === i ? 'onAccent' : 'text'}>{i + 1}</AppText>
+            <AppText style={styles.flex} color={index === i ? 'onAccent' : 'text'}>{step}</AppText>
+          </Pressable>
+        ))}
+        <SourceLink recipe={recipe} />
 
         {others.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
@@ -128,6 +131,16 @@ export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
         </AppText>
       </ScrollView>
 
+      <View style={[styles.back, { top: insets.top + spacing.sm }]}>
+        <IconButton
+          icon="chevronLeft"
+          label="Back"
+          onPress={() => {
+            if (router.canGoBack()) router.back();
+            else router.replace({ pathname: '/saved', params: { tab: 'recipes' } });
+          }}
+        />
+      </View>
       <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
         <View style={styles.flex}>
           {save.saved ? (
@@ -144,31 +157,6 @@ export function ReadyRecipe({ recipe }: { recipe: Recipe }) {
         <IconButton icon="trash" label="Delete recipe" onPress={remove.confirm} disabled={remove.pending} />
       </View>
     </View>
-  );
-}
-
-function CookingSteps({ steps }: { steps: string[] }) {
-  const styles = useStyles();
-  if (steps.length === 0) {
-    return (
-      <AppText variant="body" color="textSecondary" style={styles.center}>
-        The video didn’t spell out the steps. Add them in Edit.
-      </AppText>
-    );
-  }
-  return (
-    <ListGroup inset={spacing.lg}>
-      {steps.map((step, i) => (
-        <View key={i} style={styles.step}>
-          <AppText variant="caption" color="textTertiary" tabular style={styles.stepNumber}>
-            {String(i + 1).padStart(2, '0')}
-          </AppText>
-          <AppText variant="body" style={styles.flex}>
-            {step}
-          </AppText>
-        </View>
-      ))}
-    </ListGroup>
   );
 }
 
@@ -190,18 +178,11 @@ function IngredientRow({
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       accessibilityLabel={`${name}, ${amount}`}
-      style={({ pressed }) => [styles.ingredient, pressed && styles.pressed]}>
-      <Icon name={checked ? 'checkCircle' : 'circle'} size={22} color={checked ? 'accent' : 'textTertiary'} />
+      style={({ pressed }) => [styles.ingredient, checked && styles.checked, pressed && styles.pressed]}>
       <FoodIcon name={name} checked={checked} />
-      <AppText
-        variant="body"
-        color={checked ? 'textTertiary' : 'text'}
-        style={[styles.flex, checked && styles.struck]}
-        numberOfLines={2}>
-        {name}
-      </AppText>
-      <AppText variant="label" color={checked ? 'textTertiary' : 'textSecondary'} tabular>
-        {amount}
+      {checked ? <Icon name="check" size={16} color="text" /> : null}
+      <AppText variant="label" color={checked ? 'text' : 'onAccent'} style={styles.pillText}>
+        {name} {amount}
       </AppText>
     </Pressable>
   );
@@ -219,6 +200,7 @@ function IconButton({
   disabled?: boolean;
 }) {
   const styles = useStyles();
+  const colors = useColors();
   return (
     <Pressable
       onPress={onPress}
@@ -226,8 +208,10 @@ function IconButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => [styles.iconButton, pressed && styles.pressed, disabled && styles.disabled]}>
-      <Icon name={icon} size={20} color="text" />
+      style={({ pressed }) => [pressed && styles.pressed, disabled && styles.disabled]}>
+      <CookieShape kind="scallop" size={48} color={colors.surface}>
+        <Icon name={icon} size={20} color="text" />
+      </CookieShape>
     </Pressable>
   );
 }
@@ -243,57 +227,69 @@ const useStyles = themedStyles((colors) => ({
     flex: 1,
     backgroundColor: colors.background,
   },
+  back: {
+    position: 'absolute',
+    left: spacing.md,
+  },
   flex: {
     flex: 1,
   },
-  center: {
-    textAlign: 'center',
-  },
   content: {
-    padding: spacing.lg,
-    gap: spacing.xl,
-  },
-  readyContent: {
+    width: '100%',
+    overflow: 'hidden',
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
-  },
-  section: {
     gap: spacing.md,
   },
-  titleBlock: {
-    gap: spacing.xs,
+  hero: {
+    marginHorizontal: -spacing.lg,
+    overflow: 'hidden',
   },
-  cover: {
-    width: '100%',
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceMuted,
+  title: {
+    fontFamily: 'RoundedBlack',
+    fontSize: 56,
+    lineHeight: 54,
+    letterSpacing: -2.8,
   },
-  // Ingredients
-  servingsRow: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
+  },
+  ingredients: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
   },
   ingredient: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    minHeight: 52,
-    paddingHorizontal: spacing.lg,
+    maxWidth: '100%',
+    gap: spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: 13,
     paddingVertical: spacing.sm,
+    borderRadius: 22,
+    backgroundColor: colors.accentFill,
   },
-  struck: {
-    textDecorationLine: 'line-through',
+  pillText: {
+    flexShrink: 1,
+    fontSize: 15.5,
+  },
+  checked: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
   },
   // Cooking
   step: {
     flexDirection: 'row',
     gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    padding: spacing.lg,
+    borderRadius: 24,
+    backgroundColor: colors.surface,
   },
-  stepNumber: {
-    width: 20,
-    paddingTop: 3,
+  active: {
+    backgroundColor: colors.accentFill,
   },
   strip: {
     gap: spacing.sm,
@@ -310,22 +306,10 @@ const useStyles = themedStyles((colors) => ({
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    backgroundColor: colors.surface,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  iconButton: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    backgroundColor: colors.background,
   },
   pressed: {
-    backgroundColor: colors.surfaceMuted,
+    opacity: 0.65,
   },
   disabled: {
     opacity: 0.4,

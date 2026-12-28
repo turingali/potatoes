@@ -8,59 +8,61 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/app-text';
 import { HandText } from '@/components/hand-drawn';
 import { Icon } from '@/components/icon';
-import { fonts, palettes, spacing } from '@/constants/theme';
-import { ThemeContext } from '@/lib/theme';
+import { fonts, spacing, type ScreenPalette } from '@/constants/theme';
+import { ScreenContext, ThemeContext, useColors } from '@/lib/theme';
 import { finishWelcome } from '@/lib/welcome';
 
-const BLUE = palettes.day.accent;
-const WHITE = palettes.day.onAccent;
-
-/** The headline steps to the right line by line and ends in handwriting. */
-type Story = { lines: [string, string]; hand: string; body: string; art: number };
+type Story = { lines: [string, string]; hand: string; body: string; art: number; palette: ScreenPalette };
 
 const STORIES: Story[] = [
   {
     lines: ['Welcome to', 'our little'],
+    palette: 'today',
     hand: 'kitchen!',
     body: 'This is potatoes, a cozy place for people who like food. Have fun while you’re here.',
     art: require('@/assets/sketches/splash.png'),
   },
   {
     lines: ['Time to', 'eat good'],
+    palette: 'log',
     hand: 'things!',
     body: 'Log what you eat in a few taps, and watch good days add up.',
     art: require('@/assets/sketches/feast.png'),
   },
   {
     lines: ['Cook', 'straight from'],
+    palette: 'recipe',
     hand: 'reels!',
     body: 'Share a cooking reel from Instagram and we’ll turn it into a recipe.',
     art: require('@/assets/sketches/reel.png'),
   },
   {
     lines: ['Pull up a chair', 'at the'],
+    palette: 'tavern',
     hand: 'Tavern!',
     body: 'Show off your dishes and see what other cooks are making.',
     art: require('@/assets/sketches/mug.png'),
   },
 ];
 
-/** The first thing a new person sees. Always white on blue, so it stays in the day theme. */
 export default function WelcomeScreen() {
+  const [index, setIndex] = useState(0);
   return (
     <ThemeContext value="day">
-      <Stories />
+      <ScreenContext value={STORIES[index].palette}>
+        <Stories index={index} setIndex={setIndex} />
+      </ScreenContext>
     </ThemeContext>
   );
 }
 
 /** Four stories. Tap for the next one, or the left edge to go back. */
-function Stories() {
+function Stories({ index, setIndex }: { index: number; setIndex: (index: number) => void }) {
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   // Drawn for a 390-point phone; the headline shrinks on narrower ones.
   const scale = Math.min(1, useWindowDimensions().width / 390);
-  const [index, setIndex] = useState(0);
   const story = STORIES[index];
   const last = index === STORIES.length - 1;
   const plain = { fontSize: 38 * scale, lineHeight: 46 * scale };
@@ -69,8 +71,8 @@ function Stories() {
   const back = () => setIndex(Math.max(0, index - 1));
 
   return (
-    <View style={styles.screen}>
-      <StatusBar style="light" />
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <StatusBar style={story.palette === 'tavern' ? 'light' : 'dark'} />
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={next}
@@ -89,7 +91,7 @@ function Stories() {
       <View pointerEvents="none" style={[styles.content, { paddingTop: insets.top + spacing.md }]}>
         <View style={styles.progress} accessibilityLabel={`Story ${index + 1} of ${STORIES.length}`}>
           {STORIES.map((s, i) => (
-            <View key={s.hand} style={[styles.segment, i <= index && styles.segmentDone]} />
+            <View key={s.hand} style={[styles.segment, { backgroundColor: colors.text, opacity: i <= index ? 1 : 0.24 }]} />
           ))}
         </View>
 
@@ -101,16 +103,16 @@ function Stories() {
           <AppText style={[styles.plain, plain]} maxFontSizeMultiplier={1.1}>
             {story.lines[0]}
           </AppText>
-          <AppText style={[styles.plain, plain, { marginLeft: 84 * scale }]} maxFontSizeMultiplier={1.1}>
+          <AppText style={[styles.plain, plain]} maxFontSizeMultiplier={1.1}>
             {story.lines[1]}
           </AppText>
-          <HandText size={76 * scale} color="onAccent" style={{ marginLeft: 116 * scale }} maxFontSizeMultiplier={1.1}>
+          <HandText size={76 * scale} adjustsFontSizeToFit numberOfLines={1} maxFontSizeMultiplier={1.1}>
             {story.hand}
           </HandText>
-          <HandText size={24} color="onAccent" style={styles.body} maxFontSizeMultiplier={1.3}>
+          <HandText size={24} style={styles.body} maxFontSizeMultiplier={1.3}>
             {story.body}
           </HandText>
-          <Image source={story.art} tintColor={WHITE} contentFit="contain" contentPosition="bottom right" style={styles.art} />
+          <Image source={story.art} tintColor={colors.text} contentFit="contain" contentPosition="bottom right" style={styles.art} />
         </Animated.View>
       </View>
 
@@ -118,8 +120,8 @@ function Stories() {
       <Pressable
         onPress={next}
         accessible={false}
-        style={({ pressed }) => [styles.go, { bottom: insets.bottom + spacing.xl }, pressed && styles.pressed]}>
-        <Icon name={last ? 'check' : 'chevronRight'} size={22} color="accent" />
+        style={({ pressed }) => [styles.go, { backgroundColor: colors.accentFill, bottom: insets.bottom + spacing.xl }, pressed && styles.pressed]}>
+        <Icon name={last ? 'check' : 'chevronRight'} size={22} color="onAccent" />
       </Pressable>
 
       {last ? null : (
@@ -129,7 +131,7 @@ function Stories() {
           accessibilityRole="button"
           accessibilityLabel="Skip the introduction"
           style={({ pressed }) => [styles.skip, { top: insets.top + spacing.xl }, pressed && styles.pressed]}>
-          <AppText variant="label" color="onAccent">
+          <AppText variant="label">
             Skip
           </AppText>
         </Pressable>
@@ -142,7 +144,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     overflow: 'hidden',
-    backgroundColor: BLUE,
   },
   back: {
     position: 'absolute',
@@ -163,19 +164,14 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 3,
     borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.3)',
-  },
-  segmentDone: {
-    backgroundColor: WHITE,
   },
   story: {
     flex: 1,
     paddingTop: 52,
   },
   plain: {
-    fontFamily: fonts.sans,
+    fontFamily: fonts.hand,
     letterSpacing: -1,
-    color: WHITE,
   },
   body: {
     maxWidth: 270,
@@ -196,7 +192,6 @@ const styles = StyleSheet.create({
     borderRadius: 27,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: WHITE,
   },
   skip: {
     position: 'absolute',

@@ -1,21 +1,21 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
+import { withScreenTheme } from '@/components/screen-theme';
 import { describeError } from '@/api/client';
 import { getGetRecipeQueryKey, useGetRecipe, useUpdateRecipe } from '@/api/generated/endpoints';
 import type { Recipe } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { CookiePhoto } from '@/components/cookie-shape';
 import { FoodRow } from '@/components/food-row';
 import { Icon } from '@/components/icon';
-import { photoSource } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
 import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
 import { TextField } from '@/components/text-field';
-import { radius, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import {
   firstInvalidItem,
@@ -30,11 +30,11 @@ import {
   type RecipeFormValues,
 } from '@/lib/meal-form';
 import { RECIPES_KEY } from '@/lib/query-client';
-import { themedStyles } from '@/lib/theme';
+import { themedStyles, useColors } from '@/lib/theme';
 import { useConfirmDiscard } from '@/lib/unsaved-changes';
 
 /** Edit an imported recipe: name, servings, ingredients, steps and cover picture. ?id= */
-export default function RecipeEditScreen() {
+function RecipeEditScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useGetRecipe(id);
   if (query.isPending) return <LoadingSheet title="Edit recipe" />;
@@ -46,6 +46,7 @@ export default function RecipeEditScreen() {
 
 function RecipeEditor({ recipe }: { recipe: Recipe }) {
   const styles = useStyles();
+  const colors = useColors();
   const router = useRouter();
   const queryClient = useQueryClient();
   const update = useUpdateRecipe();
@@ -173,7 +174,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
                   accessibilityLabel={`Picture ${i + 1}`}
                   accessibilityState={{ selected }}
                   style={[styles.thumb, selected && styles.thumbSelected]}>
-                  <Image source={photoSource(img)} style={styles.thumbImage} contentFit="cover" accessible={false} />
+                  <CookiePhoto uri={img.url} size={84} kind="scallop" background={selected ? colors.accentFill : colors.background} />
                 </Pressable>
               );
             })}
@@ -274,19 +275,12 @@ const useStyles = themedStyles((colors) => ({
     gap: spacing.sm,
   },
   thumb: {
-    borderRadius: radius.md,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    padding: 2,
+    borderRadius: 46,
+    overflow: 'hidden',
+    padding: 4,
   },
   thumbSelected: {
-    borderColor: colors.accent,
-  },
-  thumbImage: {
-    width: 72,
-    height: 96,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.accentFill,
   },
   stepRow: {
     flexDirection: 'row',
@@ -302,10 +296,8 @@ const useStyles = themedStyles((colors) => ({
     justifyContent: 'center',
     gap: spacing.sm,
     padding: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.border,
+    borderRadius: 28,
+    backgroundColor: colors.surface,
   },
   addPressed: {
     backgroundColor: colors.surfaceMuted,
@@ -314,3 +306,5 @@ const useStyles = themedStyles((colors) => ({
     opacity: 0.4,
   },
 }));
+
+export default withScreenTheme(RecipeEditScreen);

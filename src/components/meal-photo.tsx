@@ -1,5 +1,4 @@
-import { Image } from 'expo-image';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Photo } from '@/api/generated/model';
@@ -8,7 +7,7 @@ import { pickPhoto, type PhotoDraft } from '@/lib/photos';
 import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
-import { Button } from './button';
+import { CookiePhoto, CookieShape } from './cookie-shape';
 import { showAlert } from './dialog';
 import { Icon, type IconName } from './icon';
 
@@ -16,14 +15,16 @@ type Props = {
   value: PhotoDraft;
   onChange: (value: PhotoDraft) => void;
   disabled?: boolean;
+  badge?: ReactNode;
 };
 
 /** The photo section of the meal sheet. Changes are kept here until the meal is saved. */
-export function MealPhotoField({ value, onChange, disabled }: Props) {
+export function MealPhotoField({ value, onChange, disabled, badge }: Props) {
   const colors = useColors();
   const styles = useStyles();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [width, setWidth] = useState(0);
 
   const pick = async (source: 'camera' | 'library') => {
     setBusy(true);
@@ -42,44 +43,47 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
     showAlert('Change photo', 'Take or choose a photo, then crop it to fit.', [
       { text: 'Take photo', onPress: () => pick('camera') },
       { text: 'Choose photo', onPress: () => pick('library') },
+      { text: 'Remove photo', style: 'destructive', onPress: () => onChange(null) },
       { text: 'Cancel', style: 'cancel' },
     ]);
 
   return (
     <View style={styles.section}>
-      {value ? (
-        <>
-          <View>
-            <Image
-              source={value.kind === 'saved' ? photoSource(value.photo) : { uri: value.picked.uri }}
-              style={[styles.preview, { aspectRatio: previewRatio(value) }]}
-              contentFit="cover"
-              transition={150}
-              accessibilityLabel="Meal photo"
-            />
-            {busy ? (
-              <View style={styles.busyOverlay}>
-                <ActivityIndicator color={colors.onPhoto} />
-              </View>
+      <View style={styles.stage} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {value ? (
+          <Pressable
+            onPress={replace}
+            disabled={busy || disabled}
+            accessibilityRole="button"
+            accessibilityLabel="Change or remove meal photo"
+            style={styles.preview}>
+            {width > 0 ? (
+              <CookiePhoto
+                kind="clover"
+                uri={value.kind === 'saved' ? value.photo.url : value.picked.uri}
+                cacheKey={value.kind === 'saved' ? value.photo.id : undefined}
+                size={width}
+                background={colors.background}
+              />
             ) : null}
-          </View>
-          <View style={styles.actions}>
-            <Button label="Change photo" variant="secondary" compact icon="camera" onPress={replace} disabled={busy || disabled} />
-            <Button label="Remove photo" variant="ghost" compact onPress={() => onChange(null)} disabled={busy || disabled} />
-          </View>
-        </>
-      ) : (
-        <View style={styles.empty}>
-          <PickButton icon="camera" label="Take photo" onPress={() => pick('camera')} disabled={busy || disabled} />
-          <View style={styles.emptyDivider} />
-          <PickButton icon="photo" label="Choose photo" onPress={() => pick('library')} disabled={busy || disabled} />
-          {busy ? (
-            <View style={[styles.busyOverlay, styles.busyLight]}>
-              <ActivityIndicator color={colors.accent} />
+            <View style={styles.edit}>
+              <Icon name="camera" size={19} color="text" />
+              <AppText variant="label">Change</AppText>
             </View>
-          ) : null}
-        </View>
-      )}
+          </Pressable>
+        ) : (
+          <View style={[styles.empty, !!badge && styles.withBadge]}>
+            <PickButton icon="camera" label="Take photo" onPress={() => pick('camera')} disabled={busy || disabled} />
+            <PickButton icon="photo" label="Choose photo" onPress={() => pick('library')} disabled={busy || disabled} />
+          </View>
+        )}
+        {badge ? <View style={[styles.badge, !!value && styles.overPhoto]}>{badge}</View> : null}
+        {busy ? (
+          <View style={styles.busyOverlay}>
+            <ActivityIndicator color={colors.onPhoto} />
+          </View>
+        ) : null}
+      </View>
       {error ? (
         <AppText variant="caption" color="danger" accessibilityLiveRegion="polite">
           {error}
@@ -91,6 +95,7 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
 
 function PickButton({ icon, label, onPress, disabled }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean }) {
   const styles = useStyles();
+  const colors = useColors();
   return (
     <Pressable
       onPress={onPress}
@@ -98,8 +103,10 @@ function PickButton({ icon, label, onPress, disabled }: { icon: IconName; label:
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ pressed }) => [styles.pick, pressed && styles.pickPressed]}>
-      <Icon name={icon} size={22} color="accent" />
-      <AppText variant="label" color="accent">
+      <CookieShape kind={icon === 'camera' ? 'scallop' : 'clover'} color={colors.surface} size={54}>
+        <Icon name={icon} size={24} color="text" />
+      </CookieShape>
+      <AppText variant="label" color="text" style={styles.pickLabel}>
         {label}
       </AppText>
     </Pressable>
@@ -111,20 +118,28 @@ export function photoSource(photo: Photo) {
   return { uri: photo.url, cacheKey: photo.id };
 }
 
-function previewRatio(value: NonNullable<PhotoDraft>) {
-  const { width, height } = value.kind === 'saved' ? value.photo : value.picked;
-  const ratio = width && height ? width / height : 4 / 3;
-  return Math.min(Math.max(ratio, 0.8), 1.8); // keep very tall or wide photos reasonable
-}
-
 const useStyles = themedStyles((colors) => ({
   section: {
     gap: spacing.sm,
   },
-  preview: {
+  stage: {
     width: '100%',
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceMuted,
+    maxWidth: 440,
+    alignSelf: 'center',
+  },
+  preview: {
+    aspectRatio: 1.16,
+    width: '100%',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  badge: {
+    position: 'absolute',
+    left: -6,
+    bottom: 0,
+  },
+  overPhoto: {
+    bottom: -14,
   },
   busyOverlay: {
     ...StyleSheet.absoluteFill,
@@ -133,34 +148,39 @@ const useStyles = themedStyles((colors) => ({
     borderRadius: radius.lg,
     backgroundColor: 'rgba(0,0,0,0.35)',
   },
-  busyLight: {
-    backgroundColor: `${colors.surface}B3`,
-  },
-  actions: {
+  edit: {
+    position: 'absolute',
+    right: spacing.xs,
+    bottom: spacing.md,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surface,
     flexDirection: 'row',
     gap: spacing.sm,
   },
   empty: {
     flexDirection: 'row',
-    minHeight: 88,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.accent,
-    overflow: 'hidden',
+    minHeight: 112,
+    borderRadius: 56,
+    backgroundColor: colors.surfaceMuted,
+    paddingHorizontal: spacing.sm,
   },
-  emptyDivider: {
-    width: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-    marginVertical: spacing.md,
+  withBadge: {
+    paddingLeft: 105,
   },
   pick: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
+    borderRadius: 48,
   },
   pickPressed: {
     backgroundColor: colors.accentSoft,
+  },
+  pickLabel: {
+    textAlign: 'center',
   },
 }));

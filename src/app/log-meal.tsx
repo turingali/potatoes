@@ -1,6 +1,7 @@
 import { startOfToday } from 'date-fns';
 import { useLocalSearchParams } from 'expo-router';
 
+import { withScreenTheme } from '@/components/screen-theme';
 import { describeError } from '@/api/client';
 import { useGetMeal, useGetRecipe, useGetSavedMeal } from '@/api/generated/endpoints';
 import { MealEditor } from '@/components/meal-editor/meal-editor';
@@ -17,7 +18,7 @@ type Params = { id?: string; savedId?: string; recipeId?: string; date?: string;
  *   ?recipeId=&date=&mealType=  new meal pre-filled with one serving of a recipe
  *   ?id=                        edit an existing meal
  */
-export default function LogMealScreen() {
+function LogMealScreen() {
   const { id, savedId, recipeId, date, mealType } = useLocalSearchParams<Params>();
   const day = fromDayParam(date) ?? startOfToday();
   const type = isMealType(mealType) ? mealType : mealTypeForTime(new Date());
@@ -71,3 +72,5 @@ function LogFromRecipe({ recipeId, day, mealType }: { recipeId: string; day: Dat
 function isMealType(v: string | undefined): v is MealType {
   return !!v && (MEAL_TYPES as string[]).includes(v);
 }
+
+export default withScreenTheme(LogMealScreen);

@@ -6,6 +6,7 @@ import { describeError } from '@/api/client';
 import { useGetAuthProviders } from '@/api/generated/endpoints';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { CookieShape } from '@/components/cookie-shape';
 import { HandText, Sketch } from '@/components/hand-drawn';
 import { ProviderButton } from '@/components/provider-button';
 import { TextField } from '@/components/text-field';
@@ -44,7 +45,9 @@ export default function SignInScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xl }]}>
       <View style={styles.hero}>
-        <Sketch name="banana" size={150} />
+        <CookieShape size={164} color="#BDD943">
+          <Sketch name="bananaWhole" size={120} />
+        </CookieShape>
         <HandText size={64}>
           potatoes
         </HandText>

@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { withScreenTheme } from '@/components/screen-theme';
 import { getGetRecipeQueryKey, useImportRecipe } from '@/api/generated/endpoints';
 import type { Recipe } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
@@ -22,7 +23,7 @@ import { findReelUrl, importErrorCopy, importFromVideo, pickVideo } from '@/lib/
  * (?shared=<shared text>, see useRecipeShares), or upload the video. A shared reel starts
  * right away, with no extra tap.
  */
-export default function ImportRecipeScreen() {
+function ImportRecipeScreen() {
   const { shared, id } = useLocalSearchParams<{ shared?: string; id?: string }>();
   const [recipeId, setRecipeId] = useState(id);
   const queryClient = useQueryClient();
@@ -135,3 +136,5 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
 });
+
+export default withScreenTheme(ImportRecipeScreen);

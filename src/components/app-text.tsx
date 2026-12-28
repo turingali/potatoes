@@ -6,7 +6,6 @@ import { useColors } from '@/lib/theme';
 type Props = TextProps & {
   variant?: TypographyVariant;
   color?: ColorName;
-  /** Numbers: set in Lilex (monospace) so digits line up and don't jiggle when they change. */
   tabular?: boolean;
 };
 
@@ -18,7 +17,7 @@ export function AppText({ variant = 'body', color = 'text', tabular, style, ...p
       style={[
         typography[variant],
         { color: colors[color] },
-        tabular && { fontFamily: monoFamily(variant), letterSpacing: -0.2 },
+        tabular && { fontFamily: monoFamily(variant), fontVariant: ['tabular-nums'], letterSpacing: -0.2 },
         style,
       ]}
     />

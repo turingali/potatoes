@@ -36,8 +36,7 @@ export function TavernFeed({ source, header, empty, paddingTop = 0, paddingBotto
       renderItem={({ item, index }) => <TavernCard post={item} index={index} showCook={'who' in source && source.who === 'others'} />}
       ListHeaderComponent={header}
       ListHeaderComponentStyle={header ? styles.header : undefined}
-      ItemSeparatorComponent={() => <View style={styles.gap} />}
-      contentContainerStyle={[styles.content, { paddingTop, paddingBottom }]}
+      contentContainerStyle={{ paddingTop, paddingBottom }}
       onEndReached={() => {
         if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage();
       }}
@@ -81,16 +80,12 @@ const useStyles = themedStyles((colors) => ({
     flex: 1,
     backgroundColor: colors.background,
   },
-  content: {
-    paddingHorizontal: spacing.lg,
-  },
   header: {
+    marginHorizontal: spacing.lg,
     marginBottom: spacing.xl,
   },
-  gap: {
-    height: spacing.xl,
-  },
   loading: {
+    marginHorizontal: spacing.lg,
     gap: spacing.xl,
   },
   more: {

@@ -1,10 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import { Button } from '@/components/button';
 import { SwipeTabs } from '@/components/swipe-tabs';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { TavernFeed } from '@/components/tavern-feed';
-import { spacing } from '@/constants/theme';
 
 type TavernTab = 'cooks' | 'you';
 
@@ -19,7 +17,8 @@ export default function TavernScreen() {
     <SwipeTabs<TavernTab>
       selected={tab === 'you' ? 'you' : 'cooks'}
       onSelect={(key) => router.setParams({ tab: key === 'you' ? 'you' : undefined })}
-      action={<Button label="Post" icon="add" compact onPress={post} />}
+      variant="pills"
+      action={{ label: '+ Post', onPress: post }}
       tabs={[
         {
           key: 'cooks',
@@ -27,7 +26,6 @@ export default function TavernScreen() {
           page: (
             <TavernFeed
               source={{ who: 'others' }}
-              paddingTop={spacing.lg}
               paddingBottom={tabBarSpace}
               empty={{
                 title: 'No dishes from others yet',
@@ -42,7 +40,6 @@ export default function TavernScreen() {
           page: (
             <TavernFeed
               source={{ who: 'mine' }}
-              paddingTop={spacing.lg}
               paddingBottom={tabBarSpace}
               empty={{
                 title: 'You haven’t posted yet',

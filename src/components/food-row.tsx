@@ -4,7 +4,7 @@ import { radius, spacing } from '@/constants/theme';
 import type { ItemField, ItemFormValues } from '@/lib/meal-form';
 import { AMOUNT_STEP, formatAmount, formatNumber, UNIT_LABELS, UNITS, type Unit } from '@/lib/meals';
 import { checkEnergy, parseNutrients, parseNumber } from '@/lib/nutrition';
-import { themedStyles } from '@/lib/theme';
+import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Button } from './button';
@@ -28,6 +28,7 @@ type Props = {
   autoFocus?: boolean;
   /** Colour of this food in the meal's "Made of" bar. */
   swatch?: string;
+  pill?: { width: number; alternate: boolean };
 };
 
 const FIELDS: ItemField[] = ['name', 'amount', 'unit', 'kcal', 'proteinG', 'carbsG', 'fatG', 'fiberG'];
@@ -45,8 +46,10 @@ export function FoodRow({
   onRemove,
   autoFocus,
   swatch,
+  pill,
 }: Props) {
   const styles = useStyles();
+  const colors = useColors();
   const name = item.name.trim();
   const hasError = FIELDS.some((f) => errorFor(f));
   const amount = parseAmount(item.amount);
@@ -76,27 +79,52 @@ export function FoodRow({
           .filter(Boolean)
           .join(', ')}
         accessibilityHint="Opens this food to edit"
-        style={({ pressed }) => [styles.card, hasError && styles.cardError, pressed && styles.pressed]}>
-        <View style={styles.topLine}>
-          {swatch ? <View style={[styles.swatch, { backgroundColor: swatch }]} /> : null}
-          <AppText variant="label" color={name ? 'text' : 'textTertiary'} numberOfLines={1} style={styles.flex}>
-            {name || 'Unnamed food'}
-          </AppText>
-          <AppText variant="label" color="textSecondary" tabular>
-            {amountText ?? 'Add amount'}
-          </AppText>
-          <Icon name="edit" size={14} color="textTertiary" />
-        </View>
+        style={({ pressed }) => [
+          styles.card,
+          pill && styles.pill,
+          pill && {
+            width: `${pill.width}%`,
+            backgroundColor: pill.alternate ? colors.surface : colors.surfaceMuted,
+          },
+          hasError && styles.cardError,
+          pressed && styles.pressed,
+        ]}>
+        {pill ? (
+          <View style={styles.topLine}>
+            <View style={styles.flex}>
+              <AppText style={styles.foodName} numberOfLines={1}>{name || 'Unnamed food'}</AppText>
+              <AppText variant="caption">{amountText ?? 'Add amount'}</AppText>
+            </View>
+            <AppText style={styles.calories} numberOfLines={1} adjustsFontSizeToFit>
+              {item.kcal.trim() ? formatNumber(num(item.kcal)) : '—'}
+            </AppText>
+          </View>
+        ) : (
+          <View style={styles.topLine}>
+            {swatch ? <View style={[styles.swatch, { backgroundColor: swatch }]} /> : null}
+            <AppText variant="label" color={name ? 'text' : 'textTertiary'} numberOfLines={1} style={styles.flex}>
+              {name || 'Unnamed food'}
+            </AppText>
+            <AppText variant="label" color="textSecondary" tabular>
+              {amountText ?? 'Add amount'}
+            </AppText>
+            <Icon name="edit" size={14} color="textTertiary" />
+          </View>
+        )}
         {hasError ? (
           <AppText variant="caption" color="danger">
             Needs attention — tap to fix
           </AppText>
         ) : hasNutrition ? (
           <View style={styles.nutritionLine}>
-            <AppText variant="caption" tabular>
-              {item.kcal.trim() ? `${formatNumber(num(item.kcal))} kcal` : '— kcal'}
-            </AppText>
-            <MacroLine grams={grams} />
+            {!pill ? (
+              <>
+                <AppText variant="caption" tabular>
+                  {item.kcal.trim() ? `${formatNumber(num(item.kcal))} kcal` : '— kcal'}
+                </AppText>
+                <MacroLine grams={grams} />
+              </>
+            ) : null}
             {energy.kind !== 'ok' ? (
               <AppText variant="caption" color="danger">
                 {energy.kind === 'missing' ? 'No calories yet' : 'Calories don’t match the macros'} · tap to check
@@ -124,7 +152,7 @@ export function FoodRow({
   };
 
   return (
-    <View style={[styles.card, styles.cardOpen]}>
+    <View style={[styles.card, styles.cardOpen, pill && styles.roundedEditor]}>
       <View style={styles.nameRow}>
         <TextField
           label="Food"
@@ -261,6 +289,31 @@ const useStyles = themedStyles((colors) => ({
     paddingVertical: spacing.lg,
     borderWidth: 1,
     borderColor: colors.text,
+  },
+  roundedEditor: {
+    borderRadius: 32,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 0,
+  },
+  pill: {
+    borderRadius: 32,
+    borderWidth: 0,
+    minHeight: 56,
+    justifyContent: 'center',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: 20,
+    gap: 0,
+  },
+  foodName: {
+    fontSize: 18,
+    lineHeight: 22,
+  },
+  calories: {
+    maxWidth: '45%',
+    fontFamily: 'RoundedBlack',
+    fontSize: 36,
+    lineHeight: 40,
+    letterSpacing: -1,
   },
   cardError: {
     borderWidth: 1,

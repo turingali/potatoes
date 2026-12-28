@@ -1,6 +1,7 @@
 import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { withScreenTheme } from '@/components/screen-theme';
 import { describeError } from '@/api/client';
 import { useGetRecipe } from '@/api/generated/endpoints';
 import { ReadyRecipe } from '@/components/recipe/ready-recipe';
@@ -8,7 +9,7 @@ import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { radius, spacing } from '@/constants/theme';
 
-export default function RecipeScreen() {
+function RecipeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useGetRecipe(id, {
     query: { refetchOnMount: (q) => (q.state.data?.status === 'ready' ? true : 'always') },
@@ -17,7 +18,7 @@ export default function RecipeScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: recipe?.status === 'ready' ? recipe.title : 'Recipe' }} />
+      <Stack.Screen options={{ title: 'Recipe', headerShown: recipe?.status !== 'ready' || query.isError }} />
       {query.isPending || (query.isFetching && recipe?.status !== 'ready') ? (
         <Loading />
       ) : query.isError ? (
@@ -51,3 +52,5 @@ const styles = StyleSheet.create({
     gap: spacing.xl,
   },
 });
+
+export default withScreenTheme(RecipeScreen);

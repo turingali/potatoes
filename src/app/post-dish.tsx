@@ -4,11 +4,13 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 
+import { withScreenTheme } from '@/components/screen-theme';
 import { createPost } from '@/api/generated/endpoints';
 import type { CreatePostInputBody } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { ErrorBanner } from '@/components/error-banner';
+import { MealAction } from '@/components/meal-editor/meal-action';
 import { MealPhotoField } from '@/components/meal-photo';
 import { NUTRITION_FIELDS, NutritionFields } from '@/components/nutrition-fields';
 import { SheetFrame } from '@/components/sheet-frame';
@@ -20,6 +22,7 @@ import { nutrientSchema } from '@/lib/nutrition';
 import { startPhotoUpload } from '@/lib/photo-uploads';
 import type { PhotoDraft } from '@/lib/photos';
 import { COOKS_KEY, TAVERN_KEY } from '@/lib/query-client';
+import { themedStyles } from '@/lib/theme';
 import { useConfirmDiscard } from '@/lib/unsaved-changes';
 
 const postSchema = z.object({
@@ -65,7 +68,8 @@ function usePostDish() {
 }
 
 /** Post a dish straight to the Tavern. Only the name is required, and it isn't added to the food log. */
-export default function PostDishScreen() {
+function PostDishScreen() {
+  const themed = useStyles();
   const router = useRouter();
   const postDish = usePostDish();
   const [values, setValues] = useState(EMPTY);
@@ -100,11 +104,16 @@ export default function PostDishScreen() {
 
   return (
     <SheetFrame
-      title="Post a dish"
+      header={<AppText accessibilityRole="header" style={styles.title}>Post a dish</AppText>}
       footer={
         <>
           {postDish.error ? <ErrorBanner title="Couldn’t post" error={postDish.error} /> : null}
-          <Button label="Post to the Tavern" onPress={submit} loading={postDish.isPending} />
+          <View style={styles.footer}>
+            <AppText variant="label" style={styles.disclosure}>
+              Everyone in the Tavern can see this. It isn’t added to your food log.
+            </AppText>
+            <MealAction label="Post to the Tavern" onPress={submit} loading={postDish.isPending} />
+          </View>
         </>
       }>
       <MealPhotoField value={photo} onChange={setPhoto} disabled={postDish.isPending} />
@@ -131,7 +140,7 @@ export default function PostDishScreen() {
         maxLength={500}
       />
       {showNutrition ? (
-        <View style={styles.nutrition}>
+        <View style={themed.nutrition}>
           <AppText variant="label" color="textSecondary">
             Nutrition (optional)
           </AppText>
@@ -148,18 +157,37 @@ export default function PostDishScreen() {
           />
         </View>
       )}
-      <AppText variant="caption" color="textSecondary">
-        Everyone in the Tavern can see this. It isn’t added to your food log.
-      </AppText>
     </SheetFrame>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   nutrition: {
+    padding: spacing.lg,
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: 32,
     gap: spacing.md,
+  },
+}));
+
+const styles = StyleSheet.create({
+  title: {
+    fontFamily: 'RoundedBlack',
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -1,
+  },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+  },
+  disclosure: {
+    flex: 1,
   },
   addNutrition: {
     alignItems: 'flex-start',
   },
 });
+
+export default withScreenTheme(PostDishScreen);

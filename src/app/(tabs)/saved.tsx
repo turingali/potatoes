@@ -7,7 +7,6 @@ import { RecipeList } from '@/components/recipe-list';
 import { SavedMealList } from '@/components/saved-meal-list';
 import { SwipeTabs } from '@/components/swipe-tabs';
 import { useTabBarSpace } from '@/components/tab-bar';
-import { spacing } from '@/constants/theme';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { useColors } from '@/lib/theme';
 
@@ -23,6 +22,7 @@ const POLL_MS = 5000;
 export default function SavedScreen() {
   const router = useRouter();
   const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const onImport = () => router.push('/import-recipe');
 
   const meals = useListSavedMeals();
   const recipes = useListRecipes({
@@ -33,6 +33,8 @@ export default function SavedScreen() {
 
   return (
     <SwipeTabs<SavedTab>
+      variant="headings"
+      action={{ label: 'Import a reel', onPress: onImport }}
       selected={tab === 'recipes' ? 'recipes' : 'meals'}
       onSelect={(key) => router.setParams({ tab: key === 'recipes' ? 'recipes' : undefined })}
       tabs={[
@@ -44,6 +46,7 @@ export default function SavedScreen() {
             <Page refreshing={meals.isRefetching} onRefresh={() => void meals.refetch()}>
               <SavedMealList
                 meals={meals.data?.savedMeals}
+                recipes={recipes.data?.recipes}
                 pending={meals.isPending}
                 failed={meals.isError}
                 retry={() => void meals.refetch()}
@@ -62,7 +65,7 @@ export default function SavedScreen() {
                 pending={recipes.isPending}
                 error={recipes.error}
                 retry={() => void recipes.refetch()}
-                onImport={() => router.push('/import-recipe')}
+                onImport={onImport}
               />
             </Page>
           ),
@@ -81,7 +84,7 @@ function Page({ children, refreshing, onRefresh }: { children: ReactNode; refres
     <ScrollView
       {...hideTabBar}
       style={styles.page}
-      contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}
+      contentContainerStyle={{ paddingBottom: tabBarSpace }}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textSecondary} />
       }>
@@ -93,9 +96,5 @@ function Page({ children, refreshing, onRefresh }: { children: ReactNode; refres
 const styles = StyleSheet.create({
   page: {
     flex: 1,
-  },
-  content: {
-    paddingTop: spacing.lg,
-    paddingHorizontal: spacing.lg,
   },
 });

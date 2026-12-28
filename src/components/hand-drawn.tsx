@@ -1,6 +1,3 @@
-/**
- * The hand-drawn look: marker-pen words, wobbly boxes and coloured-in sketches.
- */
 import type { ReactNode } from 'react';
 import { Image, Text, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
 
@@ -11,14 +8,13 @@ import { themedStyles, useColors } from '@/lib/theme';
 
 type HandTextProps = TextProps & { size: number; color?: ColorName };
 
-/** Handwriting, for a few words at a time. It runs small: 16 looks like 13 in the text font. */
 export function HandText({ size, color = 'text', style, ...props }: HandTextProps) {
   const colors = useColors();
   return (
     <Text
       {...props}
       style={[
-        { fontFamily: fonts.hand, fontSize: size, lineHeight: Math.round(size * 1.25), color: colors[color] },
+        { fontFamily: fonts.hand, fontSize: Math.round(size * 0.84), letterSpacing: -size * 0.03, lineHeight: Math.round(size * 1.15), color: colors[color] },
         style,
       ]}
     />

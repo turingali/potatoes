@@ -1,13 +1,14 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { use, useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { routePalette } from '@/components/screen-theme';
 import { DialogHost } from '@/components/dialog';
-import { FONT_FILES, fonts, radius } from '@/constants/theme';
+import { FONT_FILES, fonts, radius, screenPalettes } from '@/constants/theme';
 import { useAnalytics } from '@/lib/analytics';
 import { queryClient } from '@/lib/query-client';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -69,6 +70,8 @@ export default function RootLayout() {
 /** Colours the parts we don't draw ourselves: screen headers, transitions and the status bar. */
 function ThemedApp() {
   const dark = use(ThemeContext) === 'dark';
+  const path = usePathname();
+  const lightStatus = dark || path === '/tavern' || path.startsWith('/cook/') || path === '/welcome';
   const colors = useColors();
   const navTheme = {
     dark,
@@ -84,7 +87,7 @@ function ThemedApp() {
   };
   return (
     <ThemeProvider value={navTheme}>
-      <StatusBar style={dark ? 'light' : 'dark'} />
+      <StatusBar style={lightStatus ? 'light' : 'dark'} />
       <RootNavigator />
       <DialogHost />
     </ThemeProvider>
@@ -93,7 +96,7 @@ function ThemedApp() {
 
 /** Signed out: the welcome stories once, then sign-in. Signed in: the app. */
 function RootNavigator() {
-  const colors = useColors();
+  const theme = use(ThemeContext);
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   const fontsReady = fontsLoaded || !!fontError; // On error, fall back to the system font rather than hang.
   const { state } = useSession();
@@ -109,7 +112,15 @@ function RootNavigator() {
   if (!ready) return null;
 
   return (
-    <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
+    <Stack screenOptions={({ route }) => {
+      const colors = screenPalettes[routePalette(route.name)][theme];
+      return {
+        contentStyle: { backgroundColor: colors.background },
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.text,
+        headerShadowVisible: false,
+      };
+    }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="log-meal" options={typingSheetOptions} />
