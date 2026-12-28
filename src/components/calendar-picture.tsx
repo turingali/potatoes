@@ -8,6 +8,8 @@ import { themedStyles } from '@/lib/theme';
 
 export const CALENDAR_WIDTH = 360;
 export const CALENDAR_HEIGHT = 406;
+/** The widget's words and numbers are black, not the app's blue. */
+export const CALENDAR_INK = '#000000';
 
 const PHOTO_WIDTH = 49;
 /** Taller than wide, to fill the page. A month that spans six weeks has less room. */
@@ -78,7 +80,7 @@ const useStyles = themedStyles((colors) => ({
     lineHeight: 42,
     marginBottom: 6,
     textAlign: 'center',
-    color: colors.text,
+    color: CALENDAR_INK,
   },
   weeks: {
     flex: 1,
@@ -95,16 +97,15 @@ const useStyles = themedStyles((colors) => ({
   day: {
     fontFamily: fonts.hand,
     fontSize: 26,
-    color: colors.text,
+    color: CALENDAR_INK,
   },
   later: {
-    color: colors.textTertiary,
-    opacity: 0.55,
+    opacity: 0.4,
   },
   photo: {
     width: PHOTO_WIDTH,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderColor: '#D9D9D9',
   },
 }));

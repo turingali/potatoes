@@ -10,7 +10,7 @@ import { deleteCalendarPictures, deleteFile, deleteThumbnails, saveCalendarPictu
 import { ThemeContext, useColors } from '@/lib/theme';
 import CalendarWidget from '@/widgets/calendar-widget';
 
-import { CALENDAR_HEIGHT, CALENDAR_WIDTH, CalendarPicture } from './calendar-picture';
+import { CALENDAR_HEIGHT, CALENDAR_INK, CALENDAR_WIDTH, CalendarPicture } from './calendar-picture';
 
 /** Sharp at any widget size, and under the million pixels a widget picture may have. */
 const EXPORT_WIDTH = 900;
@@ -26,7 +26,7 @@ function CalendarClearer() {
   const colors = useColors();
   useEffect(() => {
     try {
-      CalendarWidget.updateSnapshot({ picture: '', color: colors.surface, textColor: colors.text });
+      CalendarWidget.updateSnapshot({ picture: '', color: colors.surface, textColor: CALENDAR_INK });
       deleteCalendarPictures(widgetsDirectory!, 0);
       deleteThumbnails();
     } catch (e) {
@@ -98,7 +98,7 @@ function CalendarDrawer() {
         return;
       }
       const picture = saveCalendarPicture(shot, widgetsDirectory!);
-      CalendarWidget.updateSnapshot({ picture, color: colors.surface, textColor: colors.text });
+      CalendarWidget.updateSnapshot({ picture, color: colors.surface, textColor: CALENDAR_INK });
       deleteCalendarPictures(widgetsDirectory!, 2);
     } catch (e) {
       // The widget keeps its last picture.
