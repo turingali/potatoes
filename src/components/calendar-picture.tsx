@@ -9,7 +9,7 @@ import { themedStyles } from '@/lib/theme';
 export const CALENDAR_WIDTH = 360;
 export const CALENDAR_HEIGHT = 406;
 
-const PHOTO = 43;
+const PHOTO = 48;
 
 type Props = {
   today: Date;
@@ -69,7 +69,7 @@ const useStyles = themedStyles((colors) => ({
   page: {
     width: CALENDAR_WIDTH,
     height: CALENDAR_HEIGHT,
-    paddingHorizontal: 16,
+    paddingHorizontal: 8,
     paddingTop: 20,
     paddingBottom: 14,
     backgroundColor: colors.surface,
@@ -114,7 +114,7 @@ const useStyles = themedStyles((colors) => ({
   photo: {
     width: PHOTO,
     height: PHOTO,
-    borderRadius: 13,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
