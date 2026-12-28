@@ -109,6 +109,8 @@ export const fonts = {
   monoBold: 'Lilex-Bold',
   /** Handwriting: titles, big numbers and short names. Too rough for body text. */
   hand: 'CoveredByYourGrace',
+  /** The same handwriting, thinner, for the home screen widget. Only digits and month names; see scripts/make-light-hand.py. */
+  handLight: 'CoveredByYourGrace-Light',
 } as const;
 
 export const FONT_FILES = {
@@ -117,6 +119,7 @@ export const FONT_FILES = {
   [fonts.mono]: require('@/assets/fonts/Lilex-Regular.ttf'),
   [fonts.monoBold]: require('@/assets/fonts/Lilex-Bold.ttf'),
   [fonts.hand]: require('@/assets/fonts/CoveredByYourGrace.ttf'),
+  [fonts.handLight]: require('@/assets/fonts/CoveredByYourGrace-Light.ttf'),
 };
 
 /** Five text styles — keep the hierarchy to these. */

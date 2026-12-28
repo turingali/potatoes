@@ -75,7 +75,7 @@ const useStyles = themedStyles((colors) => ({
     backgroundColor: colors.surface,
   },
   title: {
-    fontFamily: fonts.hand,
+    fontFamily: fonts.handLight,
     fontSize: 33,
     lineHeight: 42,
     marginBottom: 6,
@@ -95,12 +95,12 @@ const useStyles = themedStyles((colors) => ({
     justifyContent: 'center',
   },
   day: {
-    fontFamily: fonts.hand,
+    fontFamily: fonts.handLight,
     fontSize: 26,
     color: CALENDAR_INK,
   },
   later: {
-    opacity: 0.4,
+    opacity: 0.5,
   },
   photo: {
     width: PHOTO_WIDTH,
