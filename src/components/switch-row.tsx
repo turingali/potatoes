@@ -29,7 +29,7 @@ export function SwitchRow({ label, description, value, onChange, accessibilityLa
         onValueChange={onChange}
         accessibilityLabel={accessibilityLabel}
         trackColor={{ true: colors.accentFill, false: colors.border }}
-        thumbColor={colors.surface}
+        thumbColor={colors.onAccent}
         ios_backgroundColor={colors.border}
       />
     </View>

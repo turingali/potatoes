@@ -152,7 +152,9 @@ function DayRow({
       style={({ pressed }) => [styles.day, pressed && styles.dayPressed]}>
       <View style={styles.dayText}>
         <View style={styles.dayTitleRow}>
-          <AppText variant="heading">{title}</AppText>
+          <AppText variant="heading" numberOfLines={1} style={styles.dayTitle}>
+            {title}
+          </AppText>
           {kcalText ? (
             <AppText variant="label" tabular>
               {kcalText}
@@ -213,6 +215,9 @@ const useStyles = themedStyles((colors) => ({
   dayText: {
     flex: 1,
     gap: spacing.xs,
+  },
+  dayTitle: {
+    flexShrink: 1,
   },
   dayTitleRow: {
     flexDirection: 'row',
