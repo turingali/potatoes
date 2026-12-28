@@ -16,9 +16,9 @@ import { CALENDAR_HEIGHT, CALENDAR_WIDTH, CalendarPicture } from './calendar-pic
 const EXPORT_WIDTH = 900;
 const EXPORT_HEIGHT = Math.round((EXPORT_WIDTH * CALENDAR_HEIGHT) / CALENDAR_WIDTH);
 
-/** Keeps the home screen widget showing this month's photos while the app is open. */
+/** Keeps the home screen widget showing this month's photos while the app is open. It's white in both themes. */
 export function CalendarUpdater({ signedIn }: { signedIn: boolean }) {
-  return signedIn ? <CalendarDrawer /> : <CalendarClearer />;
+  return <ThemeContext value="day">{signedIn ? <CalendarDrawer /> : <CalendarClearer />}</ThemeContext>;
 }
 
 /** Signed out: the photos leave the home screen, and this phone. */
