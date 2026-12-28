@@ -15,11 +15,10 @@ const WIDTH = 300;
 const HEIGHT = 166;
 const CENTER = WIDTH / 2;
 const RADIUS = 126;
-const THICKNESS = 24;
-const BANANA = 56;
+const BANANA = 32;
 
 /**
- * A hand-drawn half circle that fills from left to right, with a banana riding the end of it.
+ * A pixel arc that fills from left to right, with a banana riding the end of it.
  * `progress` runs from 0 to 1; children sit in the middle. It slides on every change, or jumps
  * there under Reduce Motion.
  *
@@ -53,7 +52,6 @@ export function ArcMeter({ progress, width, children }: { progress: number; widt
       <View style={[styles.drawing, { transform: [{ scale }] }]} importantForAccessibility="no-hide-descendants">
         <Image source={RING} style={styles.paint} tintColor={colors.surfaceMuted} fadeDuration={0} />
         <Image source={TICKS} style={styles.paint} tintColor={colors.border} fadeDuration={0} />
-        {progress > 0 ? <View style={[styles.start, { backgroundColor: colors.accentFill }]} /> : null}
         <View style={styles.window}>
           <Animated.View style={[styles.circle, turned]}>
             <View style={styles.window}>
@@ -88,15 +86,6 @@ const styles = StyleSheet.create({
   },
   shine: {
     opacity: 0.35,
-  },
-  // The arc's round left end, which the window would cut off.
-  start: {
-    position: 'absolute',
-    left: CENTER - RADIUS - THICKNESS / 2,
-    top: CENTER - THICKNESS / 2,
-    width: THICKNESS,
-    height: THICKNESS,
-    borderRadius: THICKNESS / 2,
   },
   circle: {
     position: 'absolute',

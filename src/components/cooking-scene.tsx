@@ -71,7 +71,7 @@ export function CookingScene() {
         </Animated.View>
       </View>
       <Animated.View style={[styles.layer, styles.pot, { left: POT.x, top: POT.y }, pot]}>
-        <Image source={{ uri: art.POT }} style={styles.potSize} fadeDuration={0} />
+        <Image source={{ uri: art.CAULDRON }} style={styles.potSize} fadeDuration={0} />
       </Animated.View>
       {!reduceMotion && (
         <View style={[styles.layer, styles.clip, { left: 0, top: 0, width: WIDTH, height: SOUP_Y }]}>

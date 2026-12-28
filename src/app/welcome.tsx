@@ -20,28 +20,28 @@ type Story = { lines: [string, string]; hand: string; body: string; art: number 
 
 const STORIES: Story[] = [
   {
-    lines: ['Welcome to', 'our little'],
-    hand: 'kitchen!',
-    body: 'This is potatoes, a cozy place for people who like food. Have fun while you’re here.',
-    art: require('@/assets/sketches/splash.png'),
+    lines: ['What’s', 'on your'],
+    hand: 'plate?',
+    body: 'Log what you ate, save a recipe for later, or see what everyone else is cooking.',
+    art: require('@/assets/pixel-icons/banana-whole.png'),
   },
   {
     lines: ['Time to', 'eat good'],
     hand: 'things!',
     body: 'Log what you eat in a few taps, and watch good days add up.',
-    art: require('@/assets/sketches/feast.png'),
+    art: require('@/assets/pixel-icons/feast.png'),
   },
   {
     lines: ['Cook', 'straight from'],
     hand: 'reels!',
     body: 'Share a cooking reel from Instagram and we’ll turn it into a recipe.',
-    art: require('@/assets/sketches/reel.png'),
+    art: require('@/assets/pixel-icons/reel.png'),
   },
   {
     lines: ['Pull up a chair', 'at the'],
     hand: 'Tavern!',
     body: 'Show off your dishes and see what other cooks are making.',
-    art: require('@/assets/sketches/mug.png'),
+    art: require('@/assets/pixel-icons/mug.png'),
   },
 ];
 
@@ -110,7 +110,7 @@ function Stories() {
           <HandText size={24} color="onAccent" style={styles.body} maxFontSizeMultiplier={1.3}>
             {story.body}
           </HandText>
-          <Image source={story.art} tintColor={WHITE} contentFit="contain" contentPosition="bottom right" style={styles.art} />
+          <Image source={story.art} contentFit="contain" contentPosition="bottom right" style={[styles.art, index === 0 && styles.banana]} />
         </Animated.View>
       </View>
 
@@ -187,6 +187,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     marginRight: -spacing.xl * 2,
     marginBottom: -spacing.md,
+  },
+  banana: {
+    width: '64%',
+    alignSelf: 'flex-end',
+    marginRight: 0,
+    marginBottom: spacing.xl * 2,
   },
   go: {
     position: 'absolute',
