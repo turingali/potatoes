@@ -57,6 +57,7 @@ export default function SavedScreen() {
           key: 'recipes',
           label: 'Recipes',
           count: recipes.data?.recipes.length,
+          action: { label: 'Add', hint: 'New recipe', onPress: () => router.push('/write-recipe') },
           page: (
             <Page refreshing={recipes.isRefetching} onRefresh={() => void recipes.refetch()}>
               <RecipeList

@@ -14,8 +14,18 @@ import { faded, fonts, spacing } from '@/constants/theme';
 import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
+import { HandText } from './hand-drawn';
 
-export type HandTab<K extends string> = { key: K; label: string; count?: number };
+/** `hint` is what a screen reader says for it. */
+type HandAction = { label: string; hint: string; onPress: () => void };
+
+export type HandTab<K extends string> = {
+  key: K;
+  label: string;
+  count?: number;
+  /** A handwritten word across from the titles, there only while this tab is open. */
+  action?: HandAction;
+};
 
 type Props<K extends string> = {
   tabs: HandTab<K>[];
@@ -62,7 +72,40 @@ export function HandTabs<K extends string>({ tabs, selected, onSelect, position 
           onMeasure={(width) => setWidths((all) => Object.assign([...all], { [index]: width }))}
         />
       ))}
+      {tabs.map((tab, index) =>
+        tab.action ? (
+          <Action key={tab.key} index={index} selected={tab.key === selected} position={position} action={tab.action} />
+        ) : null,
+      )}
     </View>
+  );
+}
+
+type ActionProps = { index: number; selected: boolean; position: SharedValue<number>; action: HandAction };
+
+/** Slides in from the edge along with its tab's page. */
+function Action({ index, selected, position, action }: ActionProps) {
+  const slide = useAnimatedStyle(() => {
+    const open = openness(position.get(), index);
+    return { opacity: open, transform: [{ translateX: 48 * (1 - open) }] };
+  });
+  return (
+    <Animated.View
+      style={[styles.action, slide]}
+      pointerEvents={selected ? 'auto' : 'none'}
+      accessibilityElementsHidden={!selected}
+      importantForAccessibility={selected ? 'auto' : 'no-hide-descendants'}>
+      <Pressable
+        onPress={action.onPress}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={action.hint}
+        style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
+        <HandText size={OPEN * CLOSED_SCALE} maxFontSizeMultiplier={1.2} style={styles.actionLabel}>
+          {action.label}
+        </HandText>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -165,6 +208,14 @@ const styles = StyleSheet.create({
   },
   place: {
     flexShrink: 0,
+  },
+  action: {
+    position: 'absolute',
+    right: spacing.lg,
+    bottom: spacing.sm,
+  },
+  actionLabel: {
+    lineHeight: 50 * CLOSED_SCALE,
   },
   tab: {
     minHeight: 48,
