@@ -26,7 +26,7 @@ import { buffsFor, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from 
 import { useGoals } from '@/lib/goals';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { dayTotals } from '@/lib/nutrition';
-import { dayRange, fromDayParam, MEAL_TYPES, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
+import { dayRange, fromDayParam, MEAL_TYPE_LABELS, MEAL_TYPES, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
 import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
 import { useHasNews } from '@/lib/whats-new';
@@ -143,7 +143,7 @@ export default function TodayScreen() {
               MEAL_TYPES.map((type) => {
                 const ofType = meals.filter((m) => m.mealType === type);
                 return ofType.length > 0 ? (
-                  <MealSection key={type} mealType={type} meals={ofType} onPressMeal={openMeal} />
+                  <MealSection key={type} title={MEAL_TYPE_LABELS[type]} meals={ofType} onPressMeal={openMeal} />
                 ) : null;
               })
             )}

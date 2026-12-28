@@ -8,8 +8,6 @@ import {
   formatAmount,
   formatNumber,
   formatTime,
-  MEAL_TYPE_LABELS,
-  type MealType,
 } from '@/lib/meals';
 import { mealHasKcal, sumMeals } from '@/lib/nutrition';
 import { usePendingPhoto } from '@/lib/photo-uploads';
@@ -22,15 +20,15 @@ import { PhotoPeek } from './photo-peek';
 import { Sketch } from './hand-drawn';
 
 type Props = {
-  mealType: MealType;
+  /** A meal type, or a day. */
+  title: string;
   meals: Meal[];
   onPressMeal: (meal: Meal) => void;
 };
 
-/** One meal slot (e.g. Lunch) with its entries and subtotal. Only rendered when it has meals. */
-export function MealSection({ mealType, meals, onPressMeal }: Props) {
+/** Meals under one heading, like Lunch or a day, with their subtotal. Only rendered when it has meals. */
+export function MealSection({ title, meals, onPressMeal }: Props) {
   const styles = useStyles();
-  const label = MEAL_TYPE_LABELS[mealType];
   const { kcal } = sumMeals(meals);
   const hasKcal = meals.some(mealHasKcal);
 
@@ -38,7 +36,7 @@ export function MealSection({ mealType, meals, onPressMeal }: Props) {
     <View style={styles.section}>
       <View style={styles.header}>
         <AppText variant="heading" accessibilityRole="header">
-          {label}
+          {title}
         </AppText>
         {hasKcal ? (
           <AppText variant="label" color="textSecondary">
