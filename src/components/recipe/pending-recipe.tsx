@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Redirect } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { describeError } from '@/api/client';
@@ -12,18 +12,27 @@ import { GentleError } from '@/components/gentle-error';
 import { SheetFrame } from '@/components/sheet-frame';
 import { track } from '@/lib/analytics';
 import { RECIPES_KEY } from '@/lib/query-client';
-import { FAILURE_COPY, pickVideo, retryWithVideo } from '@/lib/recipes';
+import { FAILURE_COPY, pickVideo, retryWithVideo, WRITTEN_FAILURE_COPY } from '@/lib/recipes';
 
 import { SourceLink } from './source-link';
 import { useDeleteAndClose } from './use-recipe-actions';
 
-/** Still importing, or the import failed. */
-export function PendingRecipe({ id }: { id: string }) {
+type Props = {
+  id: string;
+  /** Goes back to what the person wrote, when no recipe could be found in it. */
+  onRewrite?: () => void;
+};
+
+/** How often to look again. Reading what someone wrote takes seconds; a video takes a minute. */
+const pollEvery = (recipe: Recipe) => (recipe.written ? 1000 : 3000);
+
+/** Still being made, or it failed. */
+export function PendingRecipe({ id, onRewrite }: Props) {
   const queryClient = useQueryClient();
   const query = useGetRecipe(id, {
     query: {
       staleTime: 0,
-      refetchInterval: (q) => (q.state.data?.status === 'processing' ? 3000 : false),
+      refetchInterval: (q) => (q.state.data?.status === 'processing' ? pollEvery(q.state.data) : false),
     },
   });
   const recipe = query.data;
@@ -46,12 +55,19 @@ export function PendingRecipe({ id }: { id: string }) {
       </SheetFrame>
     );
   }
-  if (!recipe || recipe.status === 'processing') return <CookingLoader />;
-  if (recipe.status === 'ready') return <Redirect href={{ pathname: '/recipe/[id]', params: { id } }} />;
-  return <FailedRecipe recipe={recipe} />;
+  if (!recipe || recipe.status === 'processing') return <CookingLoader written={recipe?.written} />;
+  if (recipe.status === 'ready') {
+    return recipe.written ? (
+      <Redirect href={{ pathname: '/recipe-edit', params: { id, check: '1' } }} />
+    ) : (
+      <Redirect href={{ pathname: '/recipe/[id]', params: { id } }} />
+    );
+  }
+  return <FailedRecipe recipe={recipe} onRewrite={onRewrite} />;
 }
 
-function FailedRecipe({ recipe }: { recipe: Recipe }) {
+function FailedRecipe({ recipe, onRewrite }: { recipe: Recipe; onRewrite?: () => void }) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
   const remove = useDeleteAndClose(recipe);
@@ -83,6 +99,20 @@ function FailedRecipe({ recipe }: { recipe: Recipe }) {
       { onError: (e) => showAlert('That didn’t go through', `${describeError(e)} Give it another try in a moment.`) },
     );
   };
+
+  if (recipe.written) {
+    const { title, body } = WRITTEN_FAILURE_COPY[recipe.failure ?? 'error'];
+    const rewrite = () =>
+      onRewrite ? onRewrite() : router.replace({ pathname: '/write-recipe', params: { id: recipe.id } });
+    return (
+      <SheetFrame title="New recipe">
+        <GentleError title={title} body={body}>
+          <Button label="Go back to what I wrote" icon="edit" onPress={rewrite} disabled={remove.pending} />
+          <Button label="Delete it" icon="trash" variant="ghost" onPress={remove.confirm} disabled={remove.pending} />
+        </GentleError>
+      </SheetFrame>
+    );
+  }
 
   const copy = FAILURE_COPY[recipe.failure ?? 'error'];
   const busy = uploading || retry.isPending || remove.pending;

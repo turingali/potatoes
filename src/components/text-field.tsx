@@ -15,12 +15,14 @@ type Props = Omit<TextInputProps, 'style'> & {
   compact?: boolean;
   /** Colour dot before the label — ties a field to its macro colour. */
   dotColor?: string;
+  /** A page to write on. Use with `multiline`. */
+  tall?: boolean;
   /** Takes an equal share of a row. */
   grow?: boolean;
   ref?: Ref<TextInputInstance>;
 };
 
-export function TextField({ label, suffix, error, compact, dotColor, grow, ref, ...inputProps }: Props) {
+export function TextField({ label, suffix, error, compact, dotColor, tall, grow, ref, ...inputProps }: Props) {
   const colors = useColors();
   const styles = useStyles();
   const id = useId();
@@ -33,7 +35,7 @@ export function TextField({ label, suffix, error, compact, dotColor, grow, ref, 
           {label}
         </AppText>
       </View>
-      <View style={[styles.field, compact && styles.fieldCompact, error ? styles.fieldError : null]}>
+      <View style={[styles.field, compact && styles.fieldCompact, tall && styles.fieldTall, error ? styles.fieldError : null]}>
         <TextInput
           ref={ref}
           {...inputProps}
@@ -41,7 +43,7 @@ export function TextField({ label, suffix, error, compact, dotColor, grow, ref, 
           accessibilityLabelledBy={id}
           keyboardAppearance={use(ThemeContext) === 'dark' ? 'dark' : 'light'}
           placeholderTextColor={colors.textTertiary}
-          style={[styles.input, compact && styles.inputCompact]}
+          style={[styles.input, compact && styles.inputCompact, tall && styles.inputTall]}
         />
         {suffix ? (
           <AppText variant="body" color="textSecondary">
@@ -90,6 +92,15 @@ const useStyles = themedStyles((colors) => ({
     minHeight: 44,
     paddingHorizontal: spacing.sm,
     gap: spacing.xs,
+  },
+  fieldTall: {
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.lg,
+  },
+  inputTall: {
+    minHeight: 260,
+    textAlignVertical: 'top',
+    paddingVertical: spacing.lg,
   },
   fieldError: {
     borderColor: colors.danger,

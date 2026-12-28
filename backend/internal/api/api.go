@@ -53,8 +53,8 @@ type Options struct {
 	PublicURL    string
 	// ShareURL is the address on shared recipe links; PublicURL if empty.
 	ShareURL string
-	Photos       PhotoStore
-	DevAuth      bool
+	Photos   PhotoStore
+	DevAuth  bool
 	// AdminEmails can sign in to the admin site (/admin).
 	AdminEmails []string
 	// AdminPasswordHash is the bcrypt hash of the admin site's password (ADMIN_PASSWORD_HASH).

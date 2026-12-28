@@ -56,12 +56,15 @@ import type {
   ProvidersOutputBody,
   Recipe,
   RecipeInput,
+  RecipeText,
   RetryRecipeWithVideoBody,
   SavedMeal,
   SavedMealInput,
   SetMealPhotoBody,
+  SetRecipePhotoBody,
   SetUsernameInputBody,
   ShareMealInputBody,
+  ShareRecipeInputBody,
   SignInOutputBody,
   Supplement,
   SupplementInput,
@@ -2366,6 +2369,82 @@ export const useUploadRecipe = <TError = ErrorModel,
       return useMutation(getUploadRecipeMutationOptions(options), queryClient);
     }
 
+export const getWriteRecipeUrl = () => {
+
+
+
+
+  return `/recipes/write`
+}
+
+/**
+ * Returns right away with status "processing"; poll GET /recipes/{id}.
+ * @summary Make a recipe from the person's own words
+ */
+export const writeRecipe = async (recipeText: NonReadonly<RecipeText>, options?: Parameters<typeof customFetch>[1]): Promise<Recipe> => {
+
+  return customFetch<Recipe>(getWriteRecipeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(recipeText)
+  }
+);}
+
+
+
+
+
+export const getWriteRecipeMutationKey = () => ['writeRecipe'] as const;
+
+export const getWriteRecipeMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeRecipe>>, TError,WriteRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof writeRecipe>>, TError,WriteRecipeMutationVariables, TContext> => {
+
+const mutationKey = getWriteRecipeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof writeRecipe>>, WriteRecipeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  writeRecipe(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WriteRecipeMutationResult = NonNullable<Awaited<ReturnType<typeof writeRecipe>>>
+    export type WriteRecipeMutationBody = NonReadonly<RecipeText>
+    export type WriteRecipeMutationError = ErrorModel
+    export type WriteRecipeMutationVariables = {data: NonReadonly<RecipeText>}
+
+    /**
+ * Returns right away with status "processing"; poll GET /recipes/{id}.
+ * @summary Make a recipe from the person's own words
+ */
+export const useWriteRecipe = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeRecipe>>, TError,WriteRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof writeRecipe>>,
+        TError,
+        WriteRecipeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getWriteRecipeMutationOptions(options), queryClient);
+    }
+
 export const getDeleteRecipeUrl = (id: string,) => {
 
 
@@ -2612,6 +2691,168 @@ export const useUpdateRecipe = <TError = ErrorModel,
       return useMutation(getUpdateRecipeMutationOptions(options), queryClient);
     }
 
+export const getDeleteRecipePhotoUrl = (id: string,) => {
+
+
+
+
+  return `/recipes/${id}/photo`
+}
+
+/**
+ * @summary Remove a written recipe's photo
+ */
+export const deleteRecipePhoto = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Recipe> => {
+
+  return customFetch<Recipe>(getDeleteRecipePhotoUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteRecipePhotoMutationKey = () => ['deleteRecipePhoto'] as const;
+
+export const getDeleteRecipePhotoMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRecipePhoto>>, TError,DeleteRecipePhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteRecipePhoto>>, TError,DeleteRecipePhotoMutationVariables, TContext> => {
+
+const mutationKey = getDeleteRecipePhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteRecipePhoto>>, DeleteRecipePhotoMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteRecipePhoto(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteRecipePhotoMutationResult = NonNullable<Awaited<ReturnType<typeof deleteRecipePhoto>>>
+
+    export type DeleteRecipePhotoMutationError = ErrorModel
+    export type DeleteRecipePhotoMutationVariables = {id: string}
+
+    /** @summary Remove a written recipe's photo */
+export const useDeleteRecipePhoto = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRecipePhoto>>, TError,DeleteRecipePhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteRecipePhoto>>,
+        TError,
+        DeleteRecipePhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteRecipePhotoMutationOptions(options), queryClient);
+    }
+
+export const getSetRecipePhotoUrl = (id: string,) => {
+
+
+
+
+  return `/recipes/${id}/photo`
+}
+
+/**
+ * Like a meal's photo: up to 15 MB, stored without its metadata.
+ * @summary Set (or replace) a written recipe's photo
+ */
+export const setRecipePhoto = async (id: string,
+    setRecipePhotoBody?: SetRecipePhotoBody, options?: Parameters<typeof customFetch>[1]): Promise<Recipe> => {
+    const formData = setRecipePhotoBody === undefined ? undefined : (() => {
+const formData = new FormData();
+if(setRecipePhotoBody?.photo !== undefined) {
+ formData.append(`photo`, setRecipePhotoBody.photo);
+ }
+return formData;
+})();
+
+  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof customFetch>[1]> = {
+    ...options,
+    method: 'PUT'
+
+
+  };
+  if (formData === undefined) {
+    delete requestInit.body;
+  } else {
+    requestInit.body = formData;
+  }
+  return customFetch<Recipe>(getSetRecipePhotoUrl(id),
+  requestInit
+);}
+
+
+
+
+
+export const getSetRecipePhotoMutationKey = () => ['setRecipePhoto'] as const;
+
+export const getSetRecipePhotoMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setRecipePhoto>>, TError,SetRecipePhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setRecipePhoto>>, TError,SetRecipePhotoMutationVariables, TContext> => {
+
+const mutationKey = getSetRecipePhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setRecipePhoto>>, SetRecipePhotoMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setRecipePhoto(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetRecipePhotoMutationResult = NonNullable<Awaited<ReturnType<typeof setRecipePhoto>>>
+    export type SetRecipePhotoMutationBody = SetRecipePhotoBody | undefined
+    export type SetRecipePhotoMutationError = ErrorModel
+    export type SetRecipePhotoMutationVariables = {id: string;data?: SetRecipePhotoBody}
+
+    /**
+ * Like a meal's photo: up to 15 MB, stored without its metadata.
+ * @summary Set (or replace) a written recipe's photo
+ */
+export const useSetRecipePhoto = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setRecipePhoto>>, TError,SetRecipePhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setRecipePhoto>>,
+        TError,
+        SetRecipePhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetRecipePhotoMutationOptions(options), queryClient);
+    }
+
 export const getRetryRecipeUrl = (id: string,) => {
 
 
@@ -2682,6 +2923,152 @@ export const useRetryRecipe = <TError = ErrorModel,
         TContext
       > => {
       return useMutation(getRetryRecipeMutationOptions(options), queryClient);
+    }
+
+export const getShareRecipeUrl = (id: string,) => {
+
+
+
+
+  return `/recipes/${id}/share`
+}
+
+/**
+ * @summary Turn a written recipe's web page on or off
+ */
+export const shareRecipe = async (id: string,
+    shareRecipeInputBody: NonReadonly<ShareRecipeInputBody>, options?: Parameters<typeof customFetch>[1]): Promise<Recipe> => {
+
+  return customFetch<Recipe>(getShareRecipeUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(shareRecipeInputBody)
+  }
+);}
+
+
+
+
+
+export const getShareRecipeMutationKey = () => ['shareRecipe'] as const;
+
+export const getShareRecipeMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareRecipe>>, TError,ShareRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof shareRecipe>>, TError,ShareRecipeMutationVariables, TContext> => {
+
+const mutationKey = getShareRecipeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof shareRecipe>>, ShareRecipeMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  shareRecipe(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ShareRecipeMutationResult = NonNullable<Awaited<ReturnType<typeof shareRecipe>>>
+    export type ShareRecipeMutationBody = NonReadonly<ShareRecipeInputBody>
+    export type ShareRecipeMutationError = ErrorModel
+    export type ShareRecipeMutationVariables = {id: string;data: NonReadonly<ShareRecipeInputBody>}
+
+    /** @summary Turn a written recipe's web page on or off */
+export const useShareRecipe = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareRecipe>>, TError,ShareRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof shareRecipe>>,
+        TError,
+        ShareRecipeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getShareRecipeMutationOptions(options), queryClient);
+    }
+
+export const getRewriteRecipeUrl = (id: string,) => {
+
+
+
+
+  return `/recipes/${id}/text`
+}
+
+/**
+ * @summary Try a written recipe again with changed text
+ */
+export const rewriteRecipe = async (id: string,
+    recipeText: NonReadonly<RecipeText>, options?: Parameters<typeof customFetch>[1]): Promise<Recipe> => {
+
+  return customFetch<Recipe>(getRewriteRecipeUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(recipeText)
+  }
+);}
+
+
+
+
+
+export const getRewriteRecipeMutationKey = () => ['rewriteRecipe'] as const;
+
+export const getRewriteRecipeMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rewriteRecipe>>, TError,RewriteRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rewriteRecipe>>, TError,RewriteRecipeMutationVariables, TContext> => {
+
+const mutationKey = getRewriteRecipeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rewriteRecipe>>, RewriteRecipeMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  rewriteRecipe(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RewriteRecipeMutationResult = NonNullable<Awaited<ReturnType<typeof rewriteRecipe>>>
+    export type RewriteRecipeMutationBody = NonReadonly<RecipeText>
+    export type RewriteRecipeMutationError = ErrorModel
+    export type RewriteRecipeMutationVariables = {id: string;data: NonReadonly<RecipeText>}
+
+    /** @summary Try a written recipe again with changed text */
+export const useRewriteRecipe = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rewriteRecipe>>, TError,RewriteRecipeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rewriteRecipe>>,
+        TError,
+        RewriteRecipeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRewriteRecipeMutationOptions(options), queryClient);
     }
 
 export const getRetryRecipeWithVideoUrl = (id: string,) => {

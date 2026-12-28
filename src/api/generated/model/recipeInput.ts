@@ -5,7 +5,7 @@
  * Food tracking: meals, amounts, nutrition and photos.
  * OpenAPI spec version: 0.1.0
  */
-import type { ItemInput } from './itemInput';
+import type { RecipeIngredientInput } from './recipeIngredientInput';
 
 export interface RecipeInput {
   /** A URL to the JSON Schema for this object. */
@@ -19,7 +19,7 @@ export interface RecipeInput {
      * @minItems 1
      * @maxItems 50
      */
-  ingredients: ItemInput[];
+  ingredients: RecipeIngredientInput[];
   /**
      * @maximum 100
      * @exclusiveMinimum 0

@@ -76,7 +76,7 @@ func oatsDraft() *api.RecipeDraft {
 			api.ItemInput{Name: "Rolled oats", Amount: 100, Unit: "g", Kcal: ptr[int32](380), ProteinG: ptr(13.0), CarbsG: ptr(67.0), FatG: ptr(7.0), FiberG: ptr(10.0)},
 			api.ItemInput{Name: "Milk", Amount: 400, Unit: "ml", Kcal: ptr[int32](250), ProteinG: ptr(13.0), CarbsG: ptr(19.0), FatG: ptr(13.0), FiberG: ptr(0.0)},
 			// Bad model output the server must clean up:
-			api.ItemInput{Name: "  ", Amount: 1, Unit: "g"}, // no name → dropped
+			api.ItemInput{Name: "  ", Amount: 1, Unit: "g"},                                                          // no name → dropped
 			api.ItemInput{Name: "Whey", Amount: 30, Unit: "handful", Kcal: ptr[int32](99999), ProteinG: ptr(5000.0)}, // unit + numbers clamped
 		),
 		Steps: []string{"Soak the oats.", "  ", "Stir in the whey."},

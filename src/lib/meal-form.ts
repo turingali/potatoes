@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { Item, ItemInput, Meal, Recipe, SavedMeal } from '@/api/generated/model';
+import type { Item, ItemInput, Meal, Recipe, RecipeIngredientInput, SavedMeal } from '@/api/generated/model';
 
 import { MEAL_TYPES, UNITS, type MealType, type Unit } from './meals';
 import { nutrientSchema, parseNumber, portionOf, rescale, type Portion } from './nutrition';
@@ -18,9 +18,11 @@ export type ItemFormValues = {
   fiberG: string;
   /** What amount the nutrition numbers are for; changing the amount scales from it. */
   portion: Portion | null;
+  /** We estimated the amount, and nobody has changed it yet. */
+  guessed?: boolean;
 };
 
-export type ItemField = Exclude<keyof ItemFormValues, 'key' | 'portion'>;
+export type ItemField = Exclude<keyof ItemFormValues, 'key' | 'portion' | 'guessed'>;
 
 export type MealFormValues = {
   name: string;
@@ -58,7 +60,7 @@ const NUTRIENT_FIELDS = new Set<ItemField>(['kcal', 'proteinG', 'carbsG', 'fatG'
  */
 export function updateItem(item: ItemFormValues, field: ItemField, value: string): ItemFormValues {
   if (field === 'amount') {
-    return { ...item, ...rescale(item.portion, value, item.unit, item), amount: value };
+    return { ...item, ...rescale(item.portion, value, item.unit, item), amount: value, guessed: false };
   }
   const next = { ...item, [field]: value };
   if (field === 'unit' || NUTRIENT_FIELDS.has(field)) next.portion = portionOf(next.amount, next.unit, next);
@@ -149,14 +151,30 @@ const recipeSchema = z.object({
   steps: z.array(z.string().trim().max(1000, 'Keep each step under 1,000 characters')).max(40, 'Up to 40 steps'),
 });
 
-export type ParsedRecipe = { title: string; servings: number; items: ItemInput[]; steps: string[] };
+export type ParsedRecipe = { title: string; servings: number; items: RecipeIngredientInput[]; steps: string[] };
 
-/** Validate a recipe edit. Blank steps are dropped. Error keys match the meal form's. */
+const isToTaste = (item: ItemFormValues) => item.amount.trim() === '';
+
+/**
+ * Validate a recipe edit. A blank amount means "to taste", and blank steps are dropped. Error keys
+ * match the meal form's.
+ */
 export function validateRecipeForm(values: RecipeFormValues) {
-  const result = recipeSchema.safeParse(values);
+  const result = recipeSchema.safeParse({
+    ...values,
+    // The server still needs an amount to scale the nutrition from.
+    items: values.items.map((item) => (isToTaste(item) ? { ...item, amount: '1' } : item)),
+  });
   if (result.success) {
-    const { steps, ...rest } = result.data;
-    return { data: { ...rest, steps: steps.filter(Boolean) } satisfies ParsedRecipe, errors: {} as FormErrors };
+    const { steps, items, ...rest } = result.data;
+    return {
+      data: {
+        ...rest,
+        items: items.map((item, i) => ({ ...item, toTaste: isToTaste(values.items[i]) })),
+        steps: steps.filter(Boolean),
+      } satisfies ParsedRecipe,
+      errors: {} as FormErrors,
+    };
   }
   const errors: FormErrors = {};
   for (const issue of result.error.issues) errors[issue.path.join('.')] ??= issue.message;
@@ -237,5 +255,9 @@ export function recipeServingToForm(recipe: Recipe, mealType: MealType): MealFor
 
 /** The whole recipe's ingredients, for editing. */
 export function recipeToItems(recipe: Recipe): ItemFormValues[] {
-  return recipe.ingredients.map(itemToForm);
+  return recipe.ingredients.map((ingredient) =>
+    ingredient.toTaste
+      ? { ...itemToForm(ingredient), amount: '', portion: null }
+      : { ...itemToForm(ingredient), guessed: ingredient.guessed },
+  );
 }

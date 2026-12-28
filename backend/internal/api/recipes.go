@@ -31,12 +31,12 @@ type Recipe struct {
 	ShareURL *string       `json:"shareUrl" nullable:"true" doc:"Its web page, open to anyone with the link; null while sharing is off"`
 	// The whole recipe; divide by servings for one serving.
 	Ingredients []RecipeIngredient `json:"ingredients"`
-	Totals      Totals    `json:"totals" doc:"Sum over all ingredients (the whole recipe)"`
-	Steps       []string  `json:"steps"`
-	Cover       *Photo    `json:"cover,omitempty" doc:"Absent until it has images"`
-	Images      []Photo   `json:"images" doc:"Stills from the video, in order"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+	Totals      Totals             `json:"totals" doc:"Sum over all ingredients (the whole recipe)"`
+	Steps       []string           `json:"steps"`
+	Cover       *Photo             `json:"cover,omitempty" doc:"Absent until it has images"`
+	Images      []Photo            `json:"images" doc:"Stills from the video, in order"`
+	CreatedAt   time.Time          `json:"createdAt"`
+	UpdatedAt   time.Time          `json:"updatedAt"`
 }
 
 // RecipeSummary is a recipe in a list: no ingredients, steps or other images.
@@ -72,11 +72,11 @@ type RecipeIngredientInput struct {
 
 // RecipeInput replaces a recipe's editable parts after review.
 type RecipeInput struct {
-	Title        string      `json:"title" minLength:"1" maxLength:"200"`
-	Servings     float64     `json:"servings" exclusiveMinimum:"0" maximum:"100"`
+	Title        string                  `json:"title" minLength:"1" maxLength:"200"`
+	Servings     float64                 `json:"servings" exclusiveMinimum:"0" maximum:"100"`
 	Ingredients  []RecipeIngredientInput `json:"ingredients" minItems:"1" maxItems:"50"`
-	Steps        []string    `json:"steps" maxItems:"40" doc:"In order; each up to 1,000 characters"`
-	CoverImageID *uuid.UUID  `json:"coverImageId,omitempty" nullable:"true" doc:"One of the recipe's images; omit to keep the cover"`
+	Steps        []string                `json:"steps" maxItems:"40" doc:"In order; each up to 1,000 characters"`
+	CoverImageID *uuid.UUID              `json:"coverImageId,omitempty" nullable:"true" doc:"One of the recipe's images; omit to keep the cover"`
 }
 
 type RecipeIDParam struct {

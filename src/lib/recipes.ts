@@ -4,7 +4,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { retryRecipeWithVideo, uploadRecipe } from '@/api/generated/endpoints';
 import type { Recipe, RecipeFailure } from '@/api/generated/model';
 
-export { findReelUrl } from './reel-url';
+import { findReelUrl } from './reel-url';
+
+export { findReelUrl };
 
 /** Server limits for an uploaded video; checked here first so nobody waits on a doomed upload. */
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
@@ -40,6 +42,23 @@ export const FAILURE_COPY: Record<RecipeFailure & string, { title: string; body:
     body: 'Something on our side didn’t go to plan. Your reel is safe. Try again in a little while.',
     upload: false,
   },
+};
+
+const LOST_FOR_NOW = {
+  title: 'The kitchen needs a moment',
+  body: 'Something on our side didn’t go to plan. What you wrote is safe. Try again in a little while.',
+};
+
+/** The same for recipes people write, where only two things can go wrong. */
+export const WRITTEN_FAILURE_COPY: Record<RecipeFailure & string, { title: string; body: string }> = {
+  not_recipe: {
+    title: 'We couldn’t find a recipe in that',
+    body: 'Add what goes in it and how you cook it, then try again. What you wrote is still here.',
+  },
+  error: LOST_FOR_NOW,
+  fetch_failed: LOST_FOR_NOW,
+  too_long: LOST_FOR_NOW,
+  no_speech: LOST_FOR_NOW,
 };
 
 /** Gentle wording for an error from starting an import (before any job exists). */
@@ -92,6 +111,15 @@ export function importFromVideo(video: PickedVideo): Promise<Recipe> {
 /** Retries a failed import with a video the person uploaded. */
 export function retryWithVideo(recipeId: string, video: PickedVideo): Promise<Recipe> {
   return retryRecipeWithVideo(recipeId, { video: asFormFile(video) });
+}
+
+/** A web link with nothing else around it. */
+export const isOnlyLink = (text: string) => /^(https?:\/\/|www\.)\S+$/i.test(text.trim());
+
+/** The reel in some text, unless the text is a recipe that only mentions one. */
+export function sharedReel(text: string): string | null {
+  const url = findReelUrl(text);
+  return url && text.replace(/https?:\/\/\S+/g, '').trim().length <= 200 ? url : null;
 }
 
 /** "1 serving", "2 servings", "1.5 servings". */

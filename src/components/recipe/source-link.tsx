@@ -12,7 +12,7 @@ export function SourceLink({ recipe }: { recipe: Recipe }) {
   if (!source) {
     return (
       <AppText variant="caption" color="textSecondary">
-        From a video you uploaded
+        {recipe.written ? 'Written by you' : 'From a video you uploaded'}
       </AppText>
     );
   }

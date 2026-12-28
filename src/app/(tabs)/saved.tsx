@@ -17,8 +17,8 @@ type SavedTab = 'meals' | 'recipes';
 const POLL_MS = 5000;
 
 /**
- * Saved meals and imported recipes, side by side. The tab lives in the URL (?tab=recipes) so the
- * floating ＋ knows whether to add a meal or import a recipe.
+ * Saved meals and recipes, side by side. The tab lives in the URL (?tab=recipes) so the
+ * floating ＋ knows whether to add a meal or a recipe.
  */
 export default function SavedScreen() {
   const router = useRouter();
@@ -64,7 +64,7 @@ export default function SavedScreen() {
                 pending={recipes.isPending}
                 error={recipes.error}
                 retry={() => void recipes.refetch()}
-                onImport={() => router.push('/import-recipe')}
+                onAdd={() => router.push('/write-recipe')}
               />
             </Page>
           ),

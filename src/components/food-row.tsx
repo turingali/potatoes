@@ -1,7 +1,7 @@
 import { Pressable, View } from 'react-native';
 
 import { border, card, iconSize, size, spacing } from '@/constants/theme';
-import { BLANK_AMOUNT, type ItemField, type ItemFormValues } from '@/lib/meal-form';
+import { type ItemField, type ItemFormValues } from '@/lib/meal-form';
 import { AMOUNT_STEP, formatAmount, formatNumber, UNIT_LABELS, UNITS, type Unit } from '@/lib/meals';
 import { checkEnergy, parseNutrients, parseNumber } from '@/lib/nutrition';
 import { themedStyles } from '@/lib/theme';
@@ -26,8 +26,8 @@ type Props = {
   errorFor: (field: ItemField) => string | undefined;
   /** Hidden when this is the only food. */
   onRemove?: () => void;
-  /** The amount can be left blank, which counts as one serving. */
-  amountOptional?: boolean;
+  /** What leaving the amount blank means, e.g. "1 serving". Without it, an amount is needed. */
+  blankAmount?: string;
   autoFocus?: boolean;
   /** Colour of this food in the meal's "Made of" bar. */
   swatch?: string;
@@ -46,7 +46,7 @@ export function FoodRow({
   onBlur,
   errorFor,
   onRemove,
-  amountOptional,
+  blankAmount,
   autoFocus,
   swatch,
 }: Props) {
@@ -56,10 +56,10 @@ export function FoodRow({
   const amount = parseAmount(item.amount);
   const amountText =
     amount != null
-      ? formatAmount(amount, item.unit)
-      : amountOptional && item.amount.trim() === ''
-        ? formatAmount(BLANK_AMOUNT.amount, BLANK_AMOUNT.unit)
-        : null;
+      ? `${item.guessed ? 'about ' : ''}${formatAmount(amount, item.unit)}`
+      : item.amount.trim() === ''
+        ? blankAmount
+        : undefined;
   const hasNutrition = NUTRITION.some((f) => item[f].trim() !== '');
   const energy = checkEnergy(parseNutrients(item));
   const grams = {
@@ -162,7 +162,7 @@ export function FoodRow({
             onChangeText={(t) => onChange('amount', t)}
             onBlur={() => onBlur('amount')}
             error={errorFor('amount')}
-            placeholder={amountOptional ? 'Optional' : 'e.g. 60'}
+            placeholder={blankAmount ? 'Optional' : 'e.g. 60'}
             keyboardType="decimal-pad"
           />
         </View>
@@ -192,8 +192,7 @@ export function FoodRow({
       <View style={styles.nutrition}>
         <View>
           <AppText variant="label">
-            What’s in {amountText ? amountText : 'it'}
-            {name ? ` of ${name.toLowerCase()}` : ''}
+            {amount == null && blankAmount ? `What’s in the ${name.toLowerCase() || 'food'}` : `What’s in ${amountText ?? 'it'}${name ? ` of ${name.toLowerCase()}` : ''}`}
           </AppText>
           <AppText variant="caption" color="textSecondary">
             From the label, for this amount. Leave blank if you don’t know.

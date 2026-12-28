@@ -95,7 +95,7 @@ function AddButton() {
   const action = (() => {
     if (pathname.startsWith('/saved')) {
       return tab === 'recipes'
-        ? { label: 'Import a recipe', run: () => router.push('/import-recipe') }
+        ? { label: 'New recipe', run: () => router.push('/write-recipe') }
         : { label: 'Create saved meal', run: () => router.push('/saved-meal') };
     }
     if (pathname.startsWith('/tavern')) {

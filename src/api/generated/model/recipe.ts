@@ -5,9 +5,9 @@
  * Food tracking: meals, amounts, nutrition and photos.
  * OpenAPI spec version: 0.1.0
  */
-import type { Item } from './item';
 import type { Photo } from './photo';
 import type { RecipeFailure } from './recipeFailure';
+import type { RecipeIngredient } from './recipeIngredient';
 import type { RecipeSource } from './recipeSource';
 import type { RecipeStatus } from './recipeStatus';
 import type { Totals } from './totals';
@@ -26,15 +26,27 @@ export interface Recipe {
   id: string;
   /** Stills from the video, in order */
   images: Photo[];
-  ingredients: Item[];
+  ingredients: RecipeIngredient[];
   /** How many servings the ingredients make */
   servings: number;
-  /** The reel it came from; absent for uploaded videos */
+  /**
+     * Its web page, open to anyone with the link; null while sharing is off
+     * @nullable
+     */
+  shareUrl: string | null;
+  /** The reel it came from; absent for uploaded videos and written recipes */
   source?: RecipeSource;
   status: RecipeStatus;
   steps: string[];
+  /**
+     * What the person wrote, before it was made into a recipe
+     * @nullable
+     */
+  text: string | null;
   title: string;
   /** Sum over all ingredients (the whole recipe) */
   totals: Totals;
   updatedAt: string;
+  /** The person wrote it themselves, so it can be shared as a web page */
+  written: boolean;
 }

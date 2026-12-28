@@ -9,7 +9,7 @@ import { StateMessage } from '@/components/state-message';
 import { radius, spacing } from '@/constants/theme';
 
 export default function RecipeScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, saved } = useLocalSearchParams<{ id: string; saved?: string }>();
   const query = useGetRecipe(id, {
     query: { refetchOnMount: (q) => (q.state.data?.status === 'ready' ? true : 'always') },
   });
@@ -27,7 +27,7 @@ export default function RecipeScreen() {
           action={{ label: 'Try again', icon: 'refresh', onPress: () => void query.refetch() }}
         />
       ) : query.data.status === 'ready' ? (
-        <ReadyRecipe recipe={query.data} />
+        <ReadyRecipe recipe={query.data} justSaved={!!saved} />
       ) : (
         <Redirect href={{ pathname: '/import-recipe', params: { id } }} />
       )}
