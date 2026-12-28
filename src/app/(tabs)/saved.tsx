@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
 
 import { useListRecipes, useListSavedMeals } from '@/api/generated/endpoints';
+import { NewRecipeButton } from '@/components/new-recipe-button';
 import { RecipeList } from '@/components/recipe-list';
 import { SavedMealList } from '@/components/saved-meal-list';
 import { SwipeTabs } from '@/components/swipe-tabs';
@@ -57,6 +58,7 @@ export default function SavedScreen() {
           key: 'recipes',
           label: 'Recipes',
           count: recipes.data?.recipes.length,
+          action: <NewRecipeButton onPress={() => router.push('/write-recipe')} />,
           page: (
             <Page refreshing={recipes.isRefetching} onRefresh={() => void recipes.refetch()}>
               <RecipeList

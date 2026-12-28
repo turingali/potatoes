@@ -19,7 +19,7 @@ import { themedStyles } from '@/lib/theme';
 import { AppText } from './app-text';
 import { Button } from './button';
 import { GentleError } from './gentle-error';
-import { AddRow, ListGroup, ListRow } from './list-group';
+import { ListGroup, ListRow } from './list-group';
 import { photoSource } from './meal-photo';
 import { Skeleton } from './skeleton';
 import { Sketch } from './hand-drawn';
@@ -83,7 +83,6 @@ export function RecipeList({ recipes, pending, error, retry, onAdd }: Props) {
           }
         />
       ))}
-      <AddRow label="New recipe" onPress={onAdd} />
     </ListGroup>
   );
 }

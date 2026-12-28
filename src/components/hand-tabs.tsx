@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   interpolateColor,
@@ -15,7 +15,13 @@ import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 
-export type HandTab<K extends string> = { key: K; label: string; count?: number };
+export type HandTab<K extends string> = {
+  key: K;
+  label: string;
+  count?: number;
+  /** A button across from the titles, there only while this tab is open. */
+  action?: ReactElement;
+};
 
 type Props<K extends string> = {
   tabs: HandTab<K>[];
@@ -62,7 +68,33 @@ export function HandTabs<K extends string>({ tabs, selected, onSelect, position 
           onMeasure={(width) => setWidths((all) => Object.assign([...all], { [index]: width }))}
         />
       ))}
+      {tabs.map((tab, index) =>
+        tab.action ? (
+          <Action key={tab.key} index={index} selected={tab.key === selected} position={position}>
+            {tab.action}
+          </Action>
+        ) : null,
+      )}
     </View>
+  );
+}
+
+type ActionProps = { index: number; selected: boolean; position: SharedValue<number>; children: ReactElement };
+
+/** Slides in from the edge along with its tab's page. */
+function Action({ index, selected, position, children }: ActionProps) {
+  const slide = useAnimatedStyle(() => {
+    const open = openness(position.get(), index);
+    return { opacity: open, transform: [{ translateX: 48 * (1 - open) }] };
+  });
+  return (
+    <Animated.View
+      style={[styles.action, slide]}
+      pointerEvents={selected ? 'auto' : 'none'}
+      accessibilityElementsHidden={!selected}
+      importantForAccessibility={selected ? 'auto' : 'no-hide-descendants'}>
+      {children}
+    </Animated.View>
   );
 }
 
@@ -165,6 +197,11 @@ const styles = StyleSheet.create({
   },
   place: {
     flexShrink: 0,
+  },
+  action: {
+    position: 'absolute',
+    right: spacing.lg,
+    bottom: spacing.md,
   },
   tab: {
     minHeight: 48,
