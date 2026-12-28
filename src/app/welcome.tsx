@@ -110,7 +110,7 @@ function Stories() {
           <HandText size={24} color="onAccent" style={styles.body} maxFontSizeMultiplier={1.3}>
             {story.body}
           </HandText>
-          <Image source={story.art} contentFit="contain" contentPosition="bottom right" style={styles.art} />
+          <Image source={story.art} contentFit="contain" contentPosition="bottom right" style={[styles.art, index === 0 && styles.banana]} />
         </Animated.View>
       </View>
 
@@ -187,6 +187,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     marginRight: -spacing.xl * 2,
     marginBottom: -spacing.md,
+  },
+  banana: {
+    width: '64%',
+    alignSelf: 'flex-end',
+    marginRight: 0,
+    marginBottom: spacing.xl * 2,
   },
   go: {
     position: 'absolute',
