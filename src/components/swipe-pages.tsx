@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 type Props = {
@@ -12,7 +12,8 @@ type Props = {
   onIndexChange: (index: number) => void;
 };
 
-const SLIDE = { duration: 220 };
+/** Quick off the mark, then easing into place. */
+export const SLIDE = { duration: 220, easing: Easing.out(Easing.cubic) };
 /** Points a second. A flick this fast changes page even if it was short. */
 const FLICK = 500;
 

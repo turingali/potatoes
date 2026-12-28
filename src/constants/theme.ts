@@ -38,6 +38,9 @@ const day = {
   /** Text on photos and cook badges, which look the same in both themes. */
   onPhoto: '#FFFFFF',
 
+  /** A heart you've tapped, and its count. */
+  like: '#D81B52',
+
   danger: '#C62828',
   dangerSoft: '#FDE8E8',
 
@@ -72,6 +75,8 @@ const dark: Colors = {
   accentFillPressed: '#3850C6',
   onAccent: '#FFFFFF',
   onPhoto: '#FFFFFF',
+
+  like: '#FF6B94',
 
   danger: '#F6A19A',
   dangerSoft: '#523236',

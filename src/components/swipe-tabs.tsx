@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { createContext, use, useEffect, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -6,16 +6,21 @@ import { spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 import { HandTabs, type HandTab } from './hand-tabs';
-import { SwipePages } from './swipe-pages';
+import { SLIDE, SwipePages } from './swipe-pages';
 
 export type SwipeTab<K extends string> = HandTab<K> & { page: ReactElement };
 
 type Props<K extends string> = {
   tabs: SwipeTab<K>[];
   selected: K;
-  /** Called on a tab tap and when a swipe settles on another page. */
+  /** Called once the slide to another tab is over, whether tapped or swiped. */
   onSelect: (key: K) => void;
 };
+
+const SlideTo = createContext<(key: string) => void>(() => {});
+
+/** For something on one page that opens another, as quickly as tapping its tab. */
+export const useSlideToTab = () => use(SlideTo);
 
 /**
  * A whole screen of tabs you can tap or swipe between. The tabs stay at the top; each page fills
@@ -24,12 +29,27 @@ type Props<K extends string> = {
 export function SwipeTabs<K extends string>({ tabs, selected, onSelect }: Props<K>) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  // The slide starts from here, so it never waits for the screen to redraw around the new tab.
+  const [shown, setShown] = useState(selected);
+  const [was, setWas] = useState(selected);
+  if (was !== selected) {
+    setWas(selected);
+    setShown(selected);
+  }
+  useEffect(() => {
+    if (shown === selected) return;
+    const timer = setTimeout(() => onSelect(shown), SLIDE.duration);
+    return () => clearTimeout(timer);
+  }, [shown, selected, onSelect]);
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top + spacing.sm }]}>
-      <HandTabs<K> tabs={tabs} selected={selected} onSelect={onSelect} />
-      <SwipePages index={tabs.findIndex((t) => t.key === selected)} onIndexChange={(i) => onSelect(tabs[i].key)}>
-        {tabs.map((t) => t.page)}
-      </SwipePages>
+      <HandTabs<K> tabs={tabs} selected={shown} onSelect={setShown} />
+      <SlideTo value={setShown as (key: string) => void}>
+        <SwipePages index={tabs.findIndex((t) => t.key === shown)} onIndexChange={(i) => setShown(tabs[i].key)}>
+          {tabs.map((t) => t.page)}
+        </SwipePages>
+      </SlideTo>
     </View>
   );
 }

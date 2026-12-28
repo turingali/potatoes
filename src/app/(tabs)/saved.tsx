@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
 
@@ -22,6 +22,7 @@ const POLL_MS = 5000;
  */
 export default function SavedScreen() {
   const router = useRouter();
+  const navigation = useNavigation<{ setParams: (params: { tab?: string }) => void }>();
   const { tab } = useLocalSearchParams<{ tab?: string }>();
 
   const meals = useListSavedMeals();
@@ -34,7 +35,8 @@ export default function SavedScreen() {
   return (
     <SwipeTabs<SavedTab>
       selected={tab === 'recipes' ? 'recipes' : 'meals'}
-      onSelect={(key) => router.setParams({ tab: key === 'recipes' ? 'recipes' : undefined })}
+      // Not router's: that changes whichever screen is open by the time the slide ends.
+      onSelect={(key) => navigation.setParams({ tab: key === 'recipes' ? 'recipes' : undefined })}
       tabs={[
         {
           key: 'meals',

@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedStyle,
   useReducedMotion,
@@ -10,6 +11,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
+import { scheduleOnUI } from 'react-native-worklets';
 
 import { radius, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
@@ -29,9 +31,14 @@ export function useSwayClock(running: boolean) {
   const clock = useSharedValue(0);
   useEffect(() => {
     if (!running || reduceMotion) return;
-    clock.set(0);
-    clock.set(withRepeat(withTiming(TURN, { duration: ROUND_MS, easing: Easing.linear }), -1));
-    return () => clock.set(withTiming(0, { duration: 0 }));
+    // Carries on from where it stopped, so the notes don't jump.
+    scheduleOnUI(() => {
+      'worklet';
+      const from = clock.get() % TURN;
+      clock.set(from);
+      clock.set(withRepeat(withTiming(from + TURN, { duration: ROUND_MS, easing: Easing.linear }), -1));
+    });
+    return () => cancelAnimation(clock);
   }, [running, reduceMotion, clock]);
   return clock;
 }
