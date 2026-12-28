@@ -40,5 +40,5 @@ const CalendarWidget = (props: CalendarWidgetProps) => {
 export default createWidget<CalendarWidgetProps>('CalendarWidget', CalendarWidget, {
   picture: '',
   color: '#FFFFFF',
-  textColor: '#2A42AA',
+  textColor: '#000000',
 });
