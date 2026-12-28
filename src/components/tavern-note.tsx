@@ -42,7 +42,7 @@ export function TavernNote({ post, index, showCook, onOpen }: Props) {
         accessibilityLabel={`${post.name}, by ${post.cook.username}. Opens the dish.`}
         style={({ pressed }) => pressed && styles.pressed}>
         {photo ? (
-          <Image source={photo} style={[styles.photo, shape]} contentFit="cover" />
+          <Image source={photo} style={[styles.photo, shape]} contentFit="cover" transition={150} />
         ) : (
           <View style={[styles.photo, styles.noPhoto, shape]}>
             <PixelImage
@@ -80,6 +80,23 @@ export function TavernNote({ post, index, showCook, onOpen }: Props) {
   );
 }
 
+/** A note whose dish is still loading. It takes the same room as a dish with a one-line name. */
+export function BlankNote({ index }: { index: number }) {
+  const styles = useStyles();
+  return (
+    <View accessible accessibilityLabel="Loading a dish">
+      <View style={[styles.photo, { aspectRatio: RATIOS[index % RATIOS.length] }]} />
+      <View style={styles.name}>
+        <HandText size={23}> </HandText>
+        <View style={[styles.blankLine, styles.blankName]} />
+      </View>
+      <View style={styles.blankRow}>
+        <View style={[styles.blankLine, { width: '40%' }]} />
+      </View>
+    </View>
+  );
+}
+
 const useStyles = themedStyles((colors) => ({
   photo: {
     width: '100%',
@@ -106,6 +123,22 @@ const useStyles = themedStyles((colors) => ({
   },
   cook: {
     flex: 1,
+  },
+  blankName: {
+    position: 'absolute',
+    top: '50%',
+    width: '72%',
+    marginTop: -5,
+  },
+  blankRow: {
+    height: 32,
+    marginTop: spacing.xs,
+    justifyContent: 'center',
+  },
+  blankLine: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.surfaceMuted,
   },
   pressed: {
     opacity: 0.7,

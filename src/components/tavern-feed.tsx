@@ -5,7 +5,6 @@ import {
   FlatList,
   RefreshControl,
   useWindowDimensions,
-  View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
@@ -20,10 +19,9 @@ import { themedStyles, useColors } from '@/lib/theme';
 
 import { MyDishesNote } from './my-dishes-note';
 import { PinnedNote, useSwayClock } from './pinned-note';
-import { Skeleton } from './skeleton';
 import { StateMessage } from './state-message';
 import { useSlideToTab } from './swipe-tabs';
-import { TavernNote } from './tavern-note';
+import { BlankNote, TavernNote } from './tavern-note';
 
 type Props = {
   source: TavernSource;
@@ -40,6 +38,8 @@ type Props = {
 const COLUMN_GAP = 14;
 /** New dishes only arrive while the top of the board is in view, so they never push what you're reading. */
 const NEAR_TOP = 80;
+
+const BLANKS = [0, 1, 2, 3, 4];
 
 const time = (post?: TavernPost) => (post ? Date.parse(post.sharedAt) : 0);
 
@@ -93,7 +93,9 @@ export function TavernFeed({ source, active = true, header, mineTab, empty, padd
   if (newestAtStart === null && feed.data) setNewestAtStart(time(posts[0]));
   const [landed] = useState(() => new Set<string>());
 
-  const notes: (TavernPost | 'mine')[] = mineTab ? ['mine', ...posts] : posts;
+  // Blank notes hold the dishes' places while they load, so nothing moves when they arrive.
+  const dishes: (TavernPost | number)[] = feed.isPending ? BLANKS : posts;
+  const notes: (TavernPost | number | 'mine')[] = mineTab ? ['mine', ...dishes] : dishes;
 
   const refresh = async () => {
     setPulling(true);
@@ -114,11 +116,15 @@ export function TavernFeed({ source, active = true, header, mineTab, empty, padd
       initialNumToRender={4}
       windowSize={5}
       columnWrapperStyle={styles.pair}
-      keyExtractor={(n) => (n === 'mine' ? n : n.id)}
+      keyExtractor={(n) => (typeof n === 'object' ? n.id : String(n))}
       renderItem={({ item, index }) =>
         item === 'mine' ? (
           <PinnedNote clock={clock} index={index} width={width}>
             <MyDishesNote live={live} onOpen={() => mineTab && slideTo(mineTab)} />
+          </PinnedNote>
+        ) : typeof item === 'number' ? (
+          <PinnedNote clock={clock} index={index} width={width}>
+            <BlankNote index={index} />
           </PinnedNote>
         ) : (
           <BoardNote
@@ -145,12 +151,7 @@ export function TavernFeed({ source, active = true, header, mineTab, empty, padd
       ListFooterComponent={
         feed.isFetchingNextPage ? (
           <ActivityIndicator color={colors.textSecondary} />
-        ) : posts.length ? undefined : feed.isPending ? (
-          <View style={styles.pair}>
-            <Skeleton width={width} height={230} rounded={16} />
-            <Skeleton width={width} height={210} rounded={16} />
-          </View>
-        ) : feed.isError ? (
+        ) : dishes.length ? undefined : feed.isError ? (
           <StateMessage
             title="Couldn't load the board"
             description={describeError(feed.error)}
