@@ -129,7 +129,7 @@ export default function TodayScreen() {
             {meals.length === 0 ? (
               <StateMessage
                 title={isToday(day) ? 'Nothing logged yet' : 'Nothing logged this day'}
-                description="Add what you ate and how much. Calories are optional."
+                description="Add what you ate. The amount and calories are optional."
                 action={{ label: 'Log a meal', icon: 'add', onPress: () => openLog() }}
               />
             ) : (
