@@ -15,15 +15,13 @@ type Props<K extends string> = {
   selected: K;
   /** Called on a tab tap and when a swipe settles on another page. */
   onSelect: (key: K) => void;
-  /** Sits beside the tabs, such as a button. */
-  action?: ReactElement;
 };
 
 /**
  * A whole screen of tabs you can tap or swipe between. The tabs stay at the top; each page fills
  * the rest and does its own scrolling.
  */
-export function SwipeTabs<K extends string>({ tabs, selected, onSelect, action }: Props<K>) {
+export function SwipeTabs<K extends string>({ tabs, selected, onSelect }: Props<K>) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   return (
@@ -32,7 +30,6 @@ export function SwipeTabs<K extends string>({ tabs, selected, onSelect, action }
         <View style={styles.tabs}>
           <SegmentedControl<K> segments={tabs} selected={selected} onSelect={onSelect} />
         </View>
-        {action}
       </View>
       <SwipePages index={tabs.findIndex((t) => t.key === selected)} onIndexChange={(i) => onSelect(tabs[i].key)}>
         {tabs.map((t) => t.page)}

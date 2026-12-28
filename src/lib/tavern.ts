@@ -41,8 +41,11 @@ const PAGE_SIZE = 15;
 /** Whose dishes to show: one cook's, your own, or everyone else's. */
 export type TavernSource = { username: string } | { who: 'mine' | 'others' };
 
-/** Dishes on the board, newest first. */
-export function useTavernFeed(source: TavernSource) {
+/** How often an open board looks for new dishes and likes. */
+const LIVE_MS = 20_000;
+
+/** Dishes on the board, newest first. A live one keeps itself up to date, less often the more pages are loaded. */
+export function useTavernFeed(source: TavernSource, { live = false } = {}) {
   return useInfiniteQuery({
     queryKey: 'username' in source ? [...COOKS_KEY, source.username, 'posts'] : [...TAVERN_KEY, source.who],
     queryFn: ({ pageParam }): Promise<TavernPage> => {
@@ -53,6 +56,7 @@ export function useTavernFeed(source: TavernSource) {
     },
     initialPageParam: '',
     getNextPageParam: (last) => last.nextCursor,
+    refetchInterval: (query) => (live ? LIVE_MS * Math.max(1, query.state.data?.pages.length ?? 0) : false),
   });
 }
 
@@ -115,8 +119,11 @@ export function useLikePost(postId: string) {
         queryClient.cancelQueries({ queryKey: COOKS_KEY }, { revert: false }),
       ]);
     },
-    onSuccess: (like) => {
+    onSuccess: async (like) => {
       confirmedLikes.set(postId, like);
+      if (!isLastTap()) return;
+      // A live refresh that began before the server had this tap would put the old heart back.
+      await queryClient.cancelQueries({ queryKey: TAVERN_KEY }, { revert: false });
       if (!isLastTap()) return;
       setLikeState(queryClient, postId, like);
       confirmedLikes.delete(postId);

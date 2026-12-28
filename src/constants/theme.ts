@@ -38,6 +38,10 @@ const day = {
   /** Text on photos and cook badges, which look the same in both themes. */
   onPhoto: '#FFFFFF',
 
+  /** The yellow paper note on the board, the same in both themes, and the words on it. */
+  note: '#F5C93A',
+  onNote: '#3A2606',
+
   danger: '#C62828',
   dangerSoft: '#FDE8E8',
 
@@ -72,6 +76,9 @@ const dark: Colors = {
   accentFillPressed: '#3850C6',
   onAccent: '#FFFFFF',
   onPhoto: '#FFFFFF',
+
+  note: '#F5C93A',
+  onNote: '#3A2606',
 
   danger: '#F6A19A',
   dangerSoft: '#523236',

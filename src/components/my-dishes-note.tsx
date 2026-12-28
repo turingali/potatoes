@@ -1,0 +1,87 @@
+import { Image } from 'expo-image';
+import { Pressable, View } from 'react-native';
+
+import { formatNumber } from '@/lib/meals';
+import { useTavernFeed } from '@/lib/tavern';
+import { themedStyles } from '@/lib/theme';
+
+import { AppText } from './app-text';
+import { HandText, Sketch } from './hand-drawn';
+import { photoSource } from './meal-photo';
+
+const LEFT = { rotate: '-13deg', x: -22 };
+const MIDDLE = { rotate: '-1deg', x: 0 };
+const RIGHT = { rotate: '12deg', x: 22 };
+/** Where each photo lies, back to front, for one, two or three photos. */
+const FANS = [[MIDDLE], [LEFT, RIGHT], [LEFT, MIDDLE, RIGHT]];
+
+/** What's written on the yellow note: your latest photos, and how your dishes are doing. */
+export function MyDishesNote({ live, onOpen }: { live: boolean; onOpen: () => void }) {
+  const styles = useStyles();
+  const feed = useTavernFeed({ who: 'mine' }, { live });
+  const posts = feed.data?.pages.flatMap((p) => p.posts) ?? [];
+  const photos = posts.flatMap((p) => (p.photo ? [p.photo] : [])).slice(0, 3).reverse();
+  const likes = posts.reduce((sum, p) => sum + p.likeCount, 0);
+  const dishes = `${posts.length} ${posts.length === 1 ? 'dish' : 'dishes'}`;
+  const summary = !feed.data
+    ? ' '
+    : posts.length === 0
+      ? 'Nothing here yet'
+      : feed.hasNextPage
+        ? `${posts.length}+ dishes`
+        : `${dishes} · ${formatNumber(likes)} ${likes === 1 ? 'like' : 'likes'}`;
+
+  return (
+    <Pressable
+      onPress={onOpen}
+      accessibilityRole="button"
+      accessibilityLabel={`My dishes. ${summary}`}
+      style={({ pressed }) => pressed && styles.pressed}>
+      <View style={styles.fan}>
+        {photos.length ? (
+          photos.map((photo, i) => {
+            const { rotate, x } = FANS[photos.length - 1][i];
+            return (
+              <Image
+                key={photo.id}
+                source={photoSource(photo)}
+                style={[styles.photo, { transform: [{ translateX: x }, { rotate }] }]}
+                contentFit="cover"
+              />
+            );
+          })
+        ) : (
+          <Sketch name="pot" size={88} />
+        )}
+      </View>
+      <HandText size={27} style={styles.words}>
+        My dishes
+      </HandText>
+      <AppText variant="caption" style={styles.words}>
+        {summary}
+      </AppText>
+    </Pressable>
+  );
+}
+
+const useStyles = themedStyles((colors) => ({
+  fan: {
+    aspectRatio: 0.94,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photo: {
+    position: 'absolute',
+    width: '64%',
+    aspectRatio: 1,
+    borderWidth: 3,
+    borderRadius: 3,
+    borderColor: colors.onPhoto,
+  },
+  words: {
+    color: colors.onNote,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+}));
