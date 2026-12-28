@@ -38,13 +38,6 @@ export function CalendarPicture({ today, photos, onReady, ref }: Props) {
       <Text allowFontScaling={false} style={styles.title}>
         {format(today, 'MMMM yyyy')}
       </Text>
-      <View style={styles.week}>
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((letter, i) => (
-          <Text key={i} allowFontScaling={false} style={[styles.square, styles.letter]}>
-            {letter}
-          </Text>
-        ))}
-      </View>
       <View style={styles.weeks}>
         {weeks.map((week, i) => (
           <View key={i} style={styles.week}>
@@ -75,23 +68,17 @@ const useStyles = themedStyles((colors) => ({
     width: CALENDAR_WIDTH,
     height: CALENDAR_HEIGHT,
     paddingHorizontal: 5,
-    paddingTop: 20,
-    paddingBottom: 14,
+    paddingTop: 28,
+    paddingBottom: 24,
     backgroundColor: colors.surface,
   },
   title: {
     fontFamily: fonts.hand,
     fontSize: 33,
     lineHeight: 42,
+    marginBottom: 6,
     textAlign: 'center',
     color: colors.text,
-  },
-  letter: {
-    fontFamily: fonts.hand,
-    fontSize: 19,
-    lineHeight: 26,
-    textAlign: 'center',
-    color: colors.textTertiary,
   },
   weeks: {
     flex: 1,
