@@ -1,5 +1,6 @@
 import { createContext, use, useEffect, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { spacing } from '@/constants/theme';
@@ -36,6 +37,8 @@ export function SwipeTabs<K extends string>({ tabs, selected, onSelect }: Props<
     setWas(selected);
     setShown(selected);
   }
+  const index = tabs.findIndex((t) => t.key === shown);
+  const position = useSharedValue(index);
   useEffect(() => {
     if (shown === selected) return;
     const timer = setTimeout(() => onSelect(shown), SLIDE.duration);
@@ -44,9 +47,9 @@ export function SwipeTabs<K extends string>({ tabs, selected, onSelect }: Props<
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + spacing.sm }]}>
-      <HandTabs<K> tabs={tabs} selected={shown} onSelect={setShown} />
+      <HandTabs<K> tabs={tabs} selected={shown} onSelect={setShown} position={position} />
       <SlideTo value={setShown as (key: string) => void}>
-        <SwipePages index={tabs.findIndex((t) => t.key === shown)} onIndexChange={(i) => setShown(tabs[i].key)}>
+        <SwipePages index={index} onIndexChange={(i) => setShown(tabs[i].key)} position={position}>
           {tabs.map((t) => t.page)}
         </SwipePages>
       </SlideTo>
