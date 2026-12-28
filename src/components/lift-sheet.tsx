@@ -88,6 +88,8 @@ export function LiftSheet<T>({
 
   const measured = height > 0 && titleBottom > 0 && behindHeight > 0;
   const resting = measured ? Math.min(behindHeight + spacing.lg, height - titleBottom - tabBarSpace - PEEK) : 0;
+  // On a short screen, the part behind shrinks to stay clear of the sheet.
+  const fit = resting > 0 ? Math.min(1, Math.max(0, resting - spacing.lg) / behindHeight) : 1;
   useEffect(() => {
     if (resting <= 0) return;
     // Months have four to six weeks, so the sheet moves to fit.
@@ -166,7 +168,7 @@ export function LiftSheet<T>({
   }));
   const behindStyle = useAnimatedStyle(() => ({
     opacity: interpolate(lift.get(), [0, 0.7], [1, 0], 'clamp'),
-    transform: [{ translateY: -spacing.xxl * lift.get() }],
+    transform: [{ translateY: -spacing.xxl * lift.get() }, { scale: fit }],
   }));
   const sheetStyle = useAnimatedStyle(() => {
     const corner = radius.xl * (1 - lift.get());
@@ -246,6 +248,7 @@ const useStyles = themedStyles((colors) => ({
     left: 0,
     right: 0,
     paddingHorizontal: spacing.lg,
+    transformOrigin: 'top',
   },
   sheet: {
     position: 'absolute',
