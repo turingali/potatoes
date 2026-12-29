@@ -9,7 +9,7 @@ import { showAlert } from '@/components/dialog';
 
 import { track } from './analytics';
 import { defaultEatenAt, mealTypeForTime, toDayParam, type MealType } from './meals';
-import { dropPhotoUpload, startPhotoUpload } from './photo-uploads';
+import { dropPhotoUpload, pendingPhoto, startPhotoUpload } from './photo-uploads';
 import { downloadPhoto, type PhotoDraft } from './photos';
 import { COOKS_KEY, MEALS_LIST_KEY, queryClient, TAVERN_KEY } from './query-client';
 
@@ -52,6 +52,10 @@ const TIME_LIMIT_MS = 30_000;
 const TOO_LONG = 'It took too long. Check your internet and try again.';
 /** Meals on their way to the server, by name and day: tapping one again adds nothing until it's there. */
 const sending = new Set<string>();
+/** Logged here, but maybe not in the lists yet. */
+let fresh: Meal[] = [];
+/** Removed here, but maybe still in the lists. */
+const removedIds = new Set<string>();
 const listeners = new Set<() => void>();
 
 function show(next: JustLogged | null) {
@@ -88,7 +92,8 @@ export function logAgain(meal: MealToLog, day: Date, mealType = mealTypeForTime(
   void send(meal, { key, name: meal.name, eatenAt, mealType, photo: meal.photo });
 }
 
-async function send(meal: MealToLog, shown: JustLogged, retry = false) {
+/** `undoing` is the message to go back to if a removed meal can't be brought back. */
+async function send(meal: MealToLog, shown: JustLogged, { retry = false, undoing }: { retry?: boolean; undoing?: JustLogged } = {}) {
   const mark = sendingKey(shown.key, shown.eatenAt);
   sending.add(mark);
   show(shown);
@@ -99,12 +104,14 @@ async function send(meal: MealToLog, shown: JustLogged, retry = false) {
     const eatenAt = shown.eatenAt.toISOString();
     // The answer may have been lost, not the meal.
     const already = retry ? await findLogged(shown, abort.signal) : undefined;
-    const { id } =
+    const saved =
       already ??
       (await createMeal(
         { name: meal.name, mealType: shown.mealType, eatenAt, note: meal.note, items: meal.items.map(({ id: _id, ...item }) => item) },
         { signal: abort.signal },
       ));
+    const { id } = saved;
+    fresh = [...fresh, saved];
     if (meal.photo) startPhotoUpload(id, meal.name, photoSource(meal.photo));
     track('meal_relogged', { meal_type: shown.mealType });
     // Another meal may have been logged meanwhile; its message stays.
@@ -114,14 +121,17 @@ async function send(meal: MealToLog, shown: JustLogged, retry = false) {
     // Signed out: the sign-in page is already up.
     if (signedOut(e)) return;
     const why = abort.signal.aborted ? TOO_LONG : describeError(e);
-    showAlert(`Couldn’t log ${meal.name}`, why, [
-      { text: 'Not now', style: 'cancel' },
-      { text: 'Try again', onPress: () => void send(meal, { ...shown }, true) },
+    showAlert(`Couldn’t ${undoing ? 'bring back' : 'log'} ${meal.name}`, why, [
+      { text: 'Not now', style: 'cancel', onPress: () => undoing && show(undoing) },
+      { text: 'Try again', onPress: () => void send(meal, { ...shown }, { retry: true, undoing }) },
     ]);
   } finally {
     clearTimeout(limit);
     sending.delete(mark);
-    void queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });
+    const known = fresh;
+    void queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY }).then(() => {
+      fresh = fresh.filter((m) => !known.includes(m));
+    });
   }
 }
 
@@ -154,39 +164,38 @@ async function deleteLogged(mealId: string) {
 const signedOut = (e: unknown) => e instanceof ApiError && e.status === 401;
 
 /** Takes back what the message says: a meal just logged goes, one just removed returns. */
-export async function undoLast({ mealId, name, photo, removed }: JustLogged) {
+export async function undoLast(last: JustLogged) {
+  const { mealId, name, photo, removed } = last;
+  if (!mealId) return;
   if (removed) {
     const { items, note, mealType, eatenAt } = removed;
     const back = { name, items, note, photo };
-    return send(back, { key: mealKey(name), name, eatenAt: new Date(eatenAt), mealType, photo });
+    return send(back, { key: mealKey(name), name, eatenAt: new Date(eatenAt), mealType, photo }, { undoing: last });
   }
-  if (!mealId) return;
   show(null);
+  removedIds.add(mealId);
   // First, so a photo arriving after the meal is gone isn't an error.
   void dropPhotoUpload(mealId);
   try {
     await deleteLogged(mealId);
   } catch (e) {
+    removedIds.delete(mealId);
     if (signedOut(e)) return;
     if (photo) startPhotoUpload(mealId, name, photoSource(photo));
     showAlert(`Couldn’t undo ${name}`, describeError(e));
   }
 }
 
-/** Removes the last `name` eaten that day. `dayMeals` is what the day's list has so far. */
+/** Removes the `name` logged last for that day. `dayMeals` is what the day's list has so far. */
 export function removeLast(name: string, day: Date, dayMeals: Meal[]) {
   const key = mealKey(name);
-  // Logged a moment ago, and the list doesn't have it yet.
-  const last = current;
-  if (last?.key === key && last.mealId && !last.removed && isSameDay(last.eatenAt, day) && !dayMeals.some((m) => m.id === last.mealId)) {
-    return void undoLast(last);
-  }
-  const meal = dayMeals
-    .filter((m) => mealKey(m.name) === key)
-    .sort((a, b) => Date.parse(b.eatenAt) - Date.parse(a.eatenAt))[0];
+  if (sending.has(sendingKey(key, day))) return;
+  const [meal] = [...fresh.filter((m) => isSameDay(new Date(m.eatenAt), day)), ...dayMeals]
+    .filter((m) => mealKey(m.name) === key && !removedIds.has(m.id))
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   if (!meal) return show({ key, name, eatenAt: day, mealType: 'snack', photo: null, none: true });
   if (!meal.sharedAt) return void remove(meal);
-  showAlert(`Remove ${meal.name}?`, 'It’s on the Tavern board too, and its likes go with it.', [
+  showAlert(`Remove ${meal.name}?`, 'It’s on the Tavern board too. Undo can bring the meal back, but not the post or its likes.', [
     { text: 'Keep', style: 'cancel' },
     { text: 'Remove', style: 'destructive', onPress: () => void remove(meal) },
   ]);
@@ -194,15 +203,19 @@ export function removeLast(name: string, day: Date, dayMeals: Meal[]) {
 
 async function remove(meal: Meal) {
   const { id, name, mealType } = meal;
-  const shown: JustLogged = { key: mealKey(name), name, eatenAt: new Date(meal.eatenAt), mealType, photo: null, removed: meal };
+  const eatenAt = new Date(meal.eatenAt);
+  const shown: JustLogged = { key: mealKey(name), name, eatenAt, mealType, photo: null, removed: meal };
+  const mark = sendingKey(shown.key, eatenAt);
+  sending.add(mark);
   show(shown);
   void askHowLong();
   try {
-    // The server deletes the photo with the meal, so Undo needs a copy.
-    const picked = meal.photo ? await downloadPhoto(meal.photo, id).catch(() => null) : null;
+    const photo = await keepPhoto(meal);
     await deleteLogged(id);
+    removedIds.add(id);
     void dropPhotoUpload(id);
-    if (current === shown) show({ ...shown, mealId: id, photo: picked && { kind: 'picked', picked } });
+    // Even over another meal's message: this is the only way back.
+    show({ ...shown, mealId: id, photo });
     if (meal.sharedAt) {
       void queryClient.invalidateQueries({ queryKey: TAVERN_KEY });
       void queryClient.invalidateQueries({ queryKey: COOKS_KEY });
@@ -210,5 +223,22 @@ async function remove(meal: Meal) {
   } catch (e) {
     if (current === shown) show(null);
     if (!signedOut(e)) showAlert(`Couldn’t remove ${name}`, describeError(e));
+  } finally {
+    sending.delete(mark);
+  }
+}
+
+/** The meal's photo on this phone, for Undo: the server deletes its own with the meal. Fails if it can't be had. */
+async function keepPhoto({ id, photo }: Meal): Promise<PhotoDraft> {
+  const uploading = pendingPhoto(id);
+  if (uploading && !uploading.uri.startsWith('http')) return { kind: 'picked', picked: uploading };
+  const from = uploading ? { url: uploading.uri, width: uploading.width, height: uploading.height } : photo;
+  if (!from) return null;
+  const abort = new AbortController();
+  const limit = setTimeout(() => abort.abort(), TIME_LIMIT_MS);
+  try {
+    return { kind: 'picked', picked: await downloadPhoto(from, id, abort.signal) };
+  } finally {
+    clearTimeout(limit);
   }
 }

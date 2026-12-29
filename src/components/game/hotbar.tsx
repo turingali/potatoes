@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { Meal } from '@/api/generated/model';
@@ -11,41 +10,22 @@ import { isBusy, logAgain, mealKey, removeLast, useJustLogged } from '@/lib/log-
 import { toDayParam } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { themedStyles } from '@/lib/theme';
+import { useDoubleTap } from '@/lib/use-double-tap';
 
 const HOTBAR_SLOTS = 6;
 const SLOT_SIZE = 88;
-
-/** A second tap within this long makes it a double tap. */
-const DOUBLE_TAP_MS = 260;
 
 /** Your most-logged meals as slots, for the selected day: a tap logs one more, a double tap removes the latest. */
 export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day: Date; dayMeals: Meal[] }) {
   const styles = useStyles();
   const router = useRouter();
   const justLogged = useJustLogged();
-  /** A tap waits this briefly, in case a second one follows. */
-  const waiting = useRef<{ key: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const tap = useDoubleTap();
   const isLogged = (entry: HotbarEntry) => dayMeals.some((m) => mealKey(m.name) === entry.key);
 
   const add = ({ latest, photo }: HotbarEntry) =>
     logAgain({ name: latest.name, items: latest.items, photo: photo && { kind: 'saved', photo } }, day);
   const remove = (entry: HotbarEntry) => removeLast(entry.name, day, dayMeals);
-
-  const tap = (entry: HotbarEntry) => {
-    const first = waiting.current;
-    if (first?.key === entry.key) {
-      clearTimeout(first.timer);
-      waiting.current = null;
-      remove(entry);
-      return;
-    }
-    // A tap on another slot leaves this one's to go through.
-    const timer = setTimeout(() => {
-      if (waiting.current?.timer === timer) waiting.current = null;
-      add(entry);
-    }, DOUBLE_TAP_MS);
-    waiting.current = { key: entry.key, timer };
-  };
   const empty = Math.max(HOTBAR_SLOTS - entries.length, 0);
 
   return (
@@ -76,7 +56,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
           return (
             <Pressable
               key={entry.key}
-              onPress={() => tap(entry)}
+              onPress={() => tap(entry.key, () => add(entry), () => remove(entry))}
               disabled={busy}
               accessibilityRole="button"
               accessibilityLabel={`${entry.name}, ${count} logged this day`}
