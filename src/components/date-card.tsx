@@ -112,6 +112,6 @@ const useStyles = themedStyles((colors) => ({
   strip: {
     alignSelf: 'stretch',
     height: spacing.sm,
-    backgroundColor: colors.calendarStrip,
+    backgroundColor: colors.accentFill,
   },
 }));
