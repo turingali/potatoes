@@ -1,0 +1,160 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { View } from 'react-native';
+
+import { describeError } from '@/api/client';
+import { useDeleteSavedMeal } from '@/api/generated/endpoints';
+import { radius, spacing } from '@/constants/theme';
+import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
+import { useRouter } from '@/lib/navigation';
+import { SAVED_MEALS_LIST_KEY } from '@/lib/query-client';
+import { deleteSavedMealPhoto, savedMealPhoto } from '@/lib/saved-meal-photos';
+import { themedStyles } from '@/lib/theme';
+import type { UsualMeal } from '@/lib/usual-meals';
+
+import { Button } from './button';
+import { showAlert } from './dialog';
+import { GentleError } from './gentle-error';
+import { ListGroup, ListRow } from './list-group';
+import { MealIcon } from './meal-icon';
+import { photoSource } from './meal-photo';
+import { Skeleton } from './skeleton';
+
+export const THUMB = 44;
+
+type Props = {
+  meals: UsualMeal[];
+  pending: boolean;
+  failed: boolean;
+  retry: () => void;
+};
+
+/** What you usually eat, filled in from what you log. Tap one to log it again. */
+export function UsualMealList({ meals, pending, failed, retry }: Props) {
+  const styles = useStyles();
+  const router = useRouter();
+
+  const log = (again?: string) => {
+    const now = new Date();
+    router.push({ pathname: '/log-meal', params: { again, date: toDayParam(now), mealType: mealTypeForTime(now) } });
+  };
+
+  if (pending) {
+    return (
+      <ListGroup>
+        {Array.from({ length: 3 }, (_, i) => (
+          <View key={i} style={styles.skeletonRow}>
+            <Skeleton height={14} width="55%" rounded={radius.sm} />
+            <Skeleton height={12} width="80%" rounded={radius.sm} />
+          </View>
+        ))}
+      </ListGroup>
+    );
+  }
+  if (failed) {
+    return (
+      <GentleError plain title="Your meals didn’t load" body="Pull down to refresh, or try again in a moment.">
+        <Button label="Try again" icon="refresh" variant="secondary" compact onPress={retry} />
+      </GentleError>
+    );
+  }
+  if (meals.length === 0) {
+    return (
+      <GentleError
+        plain
+        sketch="potato"
+        title="No meals yet"
+        body="Every meal you log shows up here by itself, so next time it takes one tap.">
+        <Button label="Log a meal" icon="add" compact onPress={() => log()} />
+      </GentleError>
+    );
+  }
+  return (
+    <ListGroup inset={spacing.lg + THUMB + spacing.md}>
+      {meals.map((meal) => (
+        <UsualMealRow key={meal.key} meal={meal} onPress={() => log(meal.key)} removable />
+      ))}
+    </ListGroup>
+  );
+}
+
+type RowProps = {
+  meal: UsualMeal;
+  onPress: () => void;
+  /** Offers to remove one that was never logged. The rest are here because they were eaten. */
+  removable?: boolean;
+};
+
+export function UsualMealRow({ meal, onPress, removable }: RowProps) {
+  const styles = useStyles();
+  const queryClient = useQueryClient();
+  const remove = useDeleteSavedMeal();
+
+  const items = meal.items.map((i) => i.name).join(', ');
+  const hasKcal = meal.totals.itemsMissingKcal < meal.items.length;
+  const kcal = hasKcal ? `${formatNumber(Math.round(meal.totals.kcal))} kcal` : undefined;
+  const kept = !meal.photo && meal.savedId ? savedMealPhoto(meal.savedId) : null;
+  const picture = meal.photo ? photoSource(meal.photo) : kept && { uri: kept.uri };
+
+  const { savedId } = meal;
+  const confirmRemove = (id: string) =>
+    showAlert(`Remove “${meal.name}”?`, 'You haven’t logged it yet, so it’s only in this list.', [
+      { text: 'Keep', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () =>
+          remove.mutate(
+            { id },
+            {
+              onSuccess: () => {
+                deleteSavedMealPhoto(id);
+                void queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
+              },
+              onError: (e) => showAlert('Couldn’t remove it', describeError(e)),
+            },
+          ),
+      },
+    ]);
+
+  return (
+    <ListRow
+      leading={
+        picture ? (
+          <Image source={picture} style={styles.thumb} contentFit="cover" transition={120} accessible={false} />
+        ) : (
+          <View style={styles.thumb}>
+            <MealIcon meal={meal} size={36} />
+          </View>
+        )
+      }
+      title={meal.name}
+      subtitle={items}
+      value={kcal}
+      onPress={onPress}
+      accessibilityLabel={`Log ${meal.name}${kcal ? `, ${kcal}` : ''}: ${items}`}
+      accessibilityHint="Opens it ready to log"
+      action={
+        removable && savedId && meal.times === 0
+          ? { icon: 'trash', label: `Remove ${meal.name}`, onPress: () => confirmRemove(savedId) }
+          : undefined
+      }
+    />
+  );
+}
+
+const useStyles = themedStyles((colors) => ({
+  thumb: {
+    width: THUMB,
+    height: THUMB,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceMuted,
+  },
+  skeletonRow: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+  },
+}));

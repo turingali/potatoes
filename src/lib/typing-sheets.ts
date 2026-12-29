@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 /** Sheets with a form long enough to scroll, where closing by accident loses real work. */
-const TYPING_SHEETS = ['log-meal', 'saved-meal', 'supplement', 'post-dish', 'recipe-edit', 'write-recipe'];
+const TYPING_SHEETS = ['log-meal', 'supplement', 'post-dish', 'recipe-edit', 'write-recipe'];
 
 /**
  * Android's own sheet closes on any downward swipe once its form is scrolled to the top, and

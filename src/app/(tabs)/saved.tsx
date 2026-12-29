@@ -2,15 +2,16 @@ import { useLocalSearchParams, useNavigation } from 'expo-router';
 import type { ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
 
-import { useListRecipes, useListSavedMeals } from '@/api/generated/endpoints';
+import { useListRecipes } from '@/api/generated/endpoints';
 import { RecipeList } from '@/components/recipe-list';
-import { SavedMealList } from '@/components/saved-meal-list';
 import { SwipeTabs } from '@/components/swipe-tabs';
 import { useTabBarSpace } from '@/components/tab-bar';
+import { UsualMealList } from '@/components/usual-meal-list';
 import { spacing } from '@/constants/theme';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { useRouter } from '@/lib/navigation';
 import { useColors } from '@/lib/theme';
+import { useUsualMeals } from '@/lib/use-usual-meals';
 
 type SavedTab = 'meals' | 'recipes';
 
@@ -18,15 +19,15 @@ type SavedTab = 'meals' | 'recipes';
 const POLL_MS = 5000;
 
 /**
- * Saved meals and recipes, side by side. The tab lives in the URL (?tab=recipes) so the
- * floating ＋ knows whether to add a meal or a recipe.
+ * What you usually eat and your recipes, side by side. The tab lives in the URL (?tab=recipes) so
+ * the floating ＋ knows whether to log a meal or add a recipe.
  */
 export default function SavedScreen() {
   const router = useRouter();
   const navigation = useNavigation<{ setParams: (params: { tab?: string }) => void }>();
   const { tab } = useLocalSearchParams<{ tab?: string }>();
 
-  const meals = useListSavedMeals();
+  const usual = useUsualMeals();
   const recipes = useListRecipes({
     query: {
       refetchInterval: (q) => (q.state.data?.recipes.some((r) => r.status === 'processing') ? POLL_MS : false),
@@ -42,16 +43,10 @@ export default function SavedScreen() {
         {
           key: 'meals',
           label: 'Meals',
-          count: meals.data?.savedMeals.length,
-          action: { label: 'Add', hint: 'New saved meal', onPress: () => router.push('/saved-meal') },
+          count: usual.pending ? undefined : usual.meals.length,
           page: (
-            <Page refreshing={meals.isRefetching} onRefresh={() => void meals.refetch()}>
-              <SavedMealList
-                meals={meals.data?.savedMeals}
-                pending={meals.isPending}
-                failed={meals.isError}
-                retry={() => void meals.refetch()}
-              />
+            <Page refreshing={usual.refreshing} onRefresh={usual.refresh}>
+              <UsualMealList meals={usual.meals} pending={usual.pending} failed={usual.failed} retry={usual.refresh} />
             </Page>
           ),
         },

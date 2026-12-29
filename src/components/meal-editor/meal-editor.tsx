@@ -2,7 +2,7 @@ import { format, isToday, isYesterday } from 'date-fns';
 import { useEffect, useState } from 'react';
 import { BackHandler, Keyboard, TextInput, useWindowDimensions, View } from 'react-native';
 
-import type { Item, Meal, SavedMeal } from '@/api/generated/model';
+import type { Item, Meal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { showAlert } from '@/components/dialog';
@@ -13,14 +13,13 @@ import { macroA11y, MacroLine } from '@/components/macro-line';
 import { usePhotoPicker } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
 import { fonts, size, spacing } from '@/constants/theme';
-import { track } from '@/lib/analytics';
 import {
   defaultMealName,
   firstInvalidItem,
   itemToForm,
   newItem,
-  savedMealToForm,
   settleAmount,
+  usualMealToForm,
   validateMealForm,
   type ItemFormValues,
   type MealFormValues,
@@ -28,46 +27,40 @@ import {
 import { defaultEatenAt, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { formTotals } from '@/lib/nutrition';
-import type { PhotoDraft } from '@/lib/photos';
-import { keepSavedMealPhoto, savedMealPhoto } from '@/lib/saved-meal-photos';
+import { usualMealPhoto, type PhotoDraft } from '@/lib/photos';
 import { themedStyles, useColors } from '@/lib/theme';
 import { useConfirmDiscard } from '@/lib/unsaved-changes';
+import type { UsualMeal } from '@/lib/usual-meals';
 
 import { CountUp } from './count-up';
 import { FoodFinder } from './food-finder';
 import { FoodList } from './food-list';
 import { NumberSheet } from './number-sheet';
 import { PhotoFrame } from './photo-frame';
-import { useLoggedMealActions, useSavedMealActions } from './use-meal-actions';
+import { useMealActions } from './use-meal-actions';
 import { useStep } from './use-step';
 
-export type MealEditorMode =
-  /** Logging a meal for `day`, or editing `meal` if given. */
-  | { kind: 'log'; day: Date; meal?: Meal }
-  /** Creating a saved meal, or editing `saved` if given. */
-  | { kind: 'saved'; saved?: SavedMeal };
-
 type Props = {
-  mode: MealEditorMode;
+  /** The day it's logged for. */
+  day: Date;
+  /** Set when editing a meal that's already logged. */
+  meal?: Meal;
   initial: MealFormValues;
-  /** Id of the saved meal the form was pre-filled from. */
-  fromSaved?: string;
+  initialPhoto?: PhotoDraft;
+  /** The form was filled in from a meal eaten before. */
+  again?: boolean;
 };
 
 /** Naming a food, typing its numbers, or looking at the whole meal. */
 type Step = 'name' | 'numbers' | 'plate';
 
 /** Asks one thing at a time: what the food is, then its numbers. Then shows the meal to save. */
-export function MealEditor({ mode, initial, fromSaved }: Props) {
+export function MealEditor({ day, meal, initial, initialPhoto = null, again = false }: Props) {
   const colors = useColors();
   const styles = useStyles();
   const router = useRouter();
 
   const narrow = useWindowDimensions().width <= 360;
-
-  const isLog = mode.kind === 'log';
-  const editing = isLog ? mode.meal : mode.saved;
-  const isNewLog = isLog && !mode.meal;
 
   const [values, setValues] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
@@ -78,39 +71,21 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const [draftIndex, setDraftIndex] = useState<number | null>(null);
   // Opening the sheet leaves the keyboard closed, so foods from before are in view.
   const [focusName, setFocusName] = useState(false);
-  // Id of the saved meal this log started from, if any.
-  const [pickedSaved, setPickedSaved] = useState<string | undefined>(fromSaved);
-  const [photo, setPhoto] = useState<PhotoDraft>(() => {
-    if (isLog && mode.meal?.photo) return { kind: 'saved', photo: mode.meal.photo };
-    return isNewLog && fromSaved ? photoFrom(fromSaved) : null;
-  });
-  /** A photo added while logging a saved meal stays with it, even if this entry isn't saved. */
-  const changePhoto = (next: PhotoDraft) => {
-    setPhoto(next);
-    if (pickedSaved) keepSavedMealPhoto(pickedSaved, next?.kind === 'picked' ? next.picked : null);
-  };
-  const photoPicker = usePhotoPicker(changePhoto);
+  const [loggedAgain, setLoggedAgain] = useState(again);
+  const [photo, setPhoto] = useState(initialPhoto);
+  const photoPicker = usePhotoPicker(setPhoto);
   const [photoTurned, setPhotoTurned] = useState(false);
   /** Foods added since the page opened, newest last. */
   const [added, setAdded] = useState<string[]>([]);
   /** The food just added, until the next thing is opened. */
   const [arriving, setArriving] = useState<string | null>(null);
-  const loggedMeal = useLoggedMealActions(isLog ? mode.meal : undefined);
-  const savedMeal = useSavedMealActions();
-  const saving = loggedMeal.saving || savedMeal.saving;
-  const deleting = loggedMeal.deleting || savedMeal.deleting;
+  const { saving, deleting, saveError, deleteError, ...actions } = useMealActions(meal);
   const busy = saving || deleting;
-  const saveError = loggedMeal.saveError ?? savedMeal.updateError ?? savedMeal.createError;
-  const deleteError = loggedMeal.deleteError ?? savedMeal.deleteError;
   const unfinished =
     draftIndex != null ? draft !== values.items[draftIndex] && draft : draft.name.trim() !== '' && draft;
-  const allowClosing = useConfirmDiscard(
-    // A saved meal keeps its photo either way, so going back doesn't lose it.
-    { values, photo: pickedSaved ? null : photo, unfinished },
-    busy,
-  );
+  const allowClosing = useConfirmDiscard({ values, photo, unfinished }, busy);
 
-  const { data: parsed, errors } = validateMealForm(values, { requireName: !isLog });
+  const { data: parsed, errors } = validateMealForm(values);
   const visible = (key: string) => (submitted ? errors[key] : undefined);
   const totals = formTotals(values.items);
   const autoName = defaultMealName(values.items);
@@ -202,12 +177,12 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
     return () => subscription.remove();
   });
 
-  const applySavedMeal = (saved: SavedMeal) => {
-    const form = savedMealToForm(saved, values.mealType);
+  const logAgain = (usual: UsualMeal) => {
+    const form = usualMealToForm(usual, values.mealType);
     setValues(form);
     setLastTotal(formTotals(form.items).kcal);
-    setPickedSaved(saved.id);
-    if (!photo) setPhoto(photoFrom(saved.id));
+    setLoggedAgain(true);
+    setPhoto(usualMealPhoto(usual));
     setSubmitted(false);
     Keyboard.dismiss();
     showPlate();
@@ -225,14 +200,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
     }
 
     try {
-      if (mode.kind === 'log') {
-        await loggedMeal.save(mode.day, parsed, { photo, fromSaved: !!pickedSaved });
-      } else if (mode.saved) {
-        await savedMeal.update(mode.saved.id, parsed);
-      } else {
-        await savedMeal.create(parsed);
-        track('saved_meal_created', { items: parsed.items.length });
-      }
+      await actions.save(day, parsed, { photo, again: loggedAgain });
       allowClosing();
       router.back();
     } catch {
@@ -241,30 +209,23 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   };
 
   const confirmDelete = () => {
-    if (!editing) return;
-    const isSaved = mode.kind === 'saved';
-    showAlert(
-      `Delete "${editing.name}"?`,
-      isSaved
-        ? 'It’s removed from your saved meals. Meals you already logged stay in your history.'
-        : 'This removes it from your log. You can’t undo this.',
-      [
-        { text: isSaved ? 'Keep saved meal' : 'Keep meal', style: 'cancel' },
-        {
-          text: isSaved ? 'Delete saved meal' : 'Delete meal',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await (isSaved ? savedMeal : loggedMeal).remove(editing.id);
-              allowClosing();
-              router.back();
-            } catch {
-              // Shown in the footer.
-            }
-          },
+    if (!meal) return;
+    showAlert(`Delete "${meal.name}"?`, 'This removes it from your log. You can’t undo this.', [
+      { text: 'Keep meal', style: 'cancel' },
+      {
+        text: 'Delete meal',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await actions.remove(meal.id);
+            allowClosing();
+            router.back();
+          } catch {
+            // Shown in the footer.
+          }
         },
-      ],
-    );
+      },
+    ]);
   };
 
   // ---- Render ----
@@ -289,10 +250,10 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
       <TextInput
         value={values.name}
         onChangeText={(t) => setValues((v) => ({ ...v, name: t.replace(/\n/g, ' ') }))}
-        placeholder={isLog ? autoName || 'New meal' : 'Name this meal'}
+        placeholder={autoName || 'New meal'}
         placeholderTextColor={colors.textTertiary}
-        accessibilityLabel={isLog ? 'Meal name, optional' : 'Saved meal name'}
-        accessibilityHint={isLog ? 'Leave blank to name it after its foods' : undefined}
+        accessibilityLabel="Meal name, optional"
+        accessibilityHint="Leave blank to name it after its foods"
         autoCapitalize="sentences"
         maxLength={200}
         returnKeyType="done"
@@ -315,7 +276,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
     return (
       <View style={styles.flex}>
         <SheetFrame
-          title={renaming ? 'Change the name' : !first ? 'What else?' : isLog ? 'What did you eat?' : 'What’s in it?'}
+          title={renaming ? 'Change the name' : first ? 'What did you eat?' : 'What else?'}
           onClose={renaming || !first ? stepBack : undefined}
           footer={<Button label="Next" onPress={nameDone} disabled={!draft.name.trim()} />}>
           <FoodFinder
@@ -324,7 +285,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
             onNext={nameDone}
             autoFocus={focusName}
             onPickFood={renaming ? undefined : (food: Item) => putFood(itemToForm(food))}
-            onPickSaved={isNewLog && first ? applySavedMeal : undefined}
+            onPickMeal={!meal && first ? logAgain : undefined}
           />
         </SheetFrame>
         {step === 'numbers' ? numberSheet : null}
@@ -341,27 +302,19 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
             {saveError || deleteError ? (
               <ErrorBanner title={deleteError ? 'Couldn’t delete' : 'Couldn’t save'} error={saveError ?? deleteError} />
             ) : null}
-            <Button label={saveLabel(mode)} onPress={save} loading={saving} disabled={deleting} />
+            <Button label={meal ? 'Save changes' : 'Save meal'} onPress={save} loading={saving} disabled={deleting} />
           </>
         }>
         <View style={styles.metaRow}>
-          {mode.kind === 'log' ? (
-            <>
-              <Dropdown<MealType>
-                value={values.mealType}
-                options={MEAL_TYPES.map((t) => ({ value: t, label: MEAL_TYPE_LABELS[t] }))}
-                onChange={(t) => setValues((v) => ({ ...v, mealType: t }))}
-                accessibilityLabel="Meal"
-              />
-              <AppText variant="caption" color="textSecondary">
-                {whenText(mode, values.mealType)}
-              </AppText>
-            </>
-          ) : (
-            <AppText variant="caption" color="textSecondary">
-              Saved meal · log it in one tap from the Saved tab
-            </AppText>
-          )}
+          <Dropdown<MealType>
+            value={values.mealType}
+            options={MEAL_TYPES.map((t) => ({ value: t, label: MEAL_TYPE_LABELS[t] }))}
+            onChange={(t) => setValues((v) => ({ ...v, mealType: t }))}
+            accessibilityLabel="Meal"
+          />
+          <AppText variant="caption" color="textSecondary">
+            {whenText(day, meal, values.mealType)}
+          </AppText>
         </View>
 
         <View style={styles.hero}>
@@ -377,19 +330,17 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
             </View>
             <MacroLine grams={totals} />
           </View>
-          {isLog ? (
-            // Touches on the frame reach it first, then the page, which turns it back over.
-            <View onTouchStart={(e) => e.stopPropagation()}>
-              <PhotoFrame
-                value={photo}
-                onChange={changePhoto}
-                picker={photoPicker}
-                disabled={busy}
-                turned={photoTurned}
-                onTurn={setPhotoTurned}
-              />
-            </View>
-          ) : null}
+          {/* Touches on the frame reach it first, then the page, which turns it back over. */}
+          <View onTouchStart={(e) => e.stopPropagation()}>
+            <PhotoFrame
+              value={photo}
+              onChange={setPhoto}
+              picker={photoPicker}
+              disabled={busy}
+              turned={photoTurned}
+              onTurn={setPhotoTurned}
+            />
+          </View>
         </View>
         {photoPicker.error ? (
           <AppText variant="caption" color="danger" accessibilityLiveRegion="polite">
@@ -425,10 +376,10 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
           ) : null}
         </View>
 
-        {editing ? (
+        {meal ? (
           <View style={styles.deleteRow}>
             <Button
-              label={isLog ? 'Delete meal' : 'Delete saved meal'}
+              label="Delete meal"
               variant="ghost"
               icon="trash"
               compact
@@ -444,22 +395,11 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   );
 }
 
-/** The photo kept with a saved meal, ready to go on a new entry. */
-function photoFrom(savedId: string): PhotoDraft {
-  const picked = savedMealPhoto(savedId);
-  return picked && { kind: 'picked', picked };
-}
-
-function saveLabel(mode: MealEditorMode) {
-  if (mode.kind === 'log') return mode.meal ? 'Save changes' : 'Save meal';
-  return mode.saved ? 'Save changes' : 'Create saved meal';
-}
-
-function whenText(mode: Extract<MealEditorMode, { kind: 'log' }>, mealType: MealType) {
-  if (!mode.meal && isToday(mode.day)) return 'Today · now';
-  const at = mode.meal ? new Date(mode.meal.eatenAt) : defaultEatenAt(mode.day, mealType);
-  const day = isToday(at) ? 'Today' : isYesterday(at) ? 'Yesterday' : format(at, 'EEE d MMM');
-  return `${day} · ${format(at, 'h:mm a')}`;
+function whenText(day: Date, meal: Meal | undefined, mealType: MealType) {
+  if (!meal && isToday(day)) return 'Today · now';
+  const at = meal ? new Date(meal.eatenAt) : defaultEatenAt(day, mealType);
+  const dayText = isToday(at) ? 'Today' : isYesterday(at) ? 'Yesterday' : format(at, 'EEE d MMM');
+  return `${dayText} · ${format(at, 'h:mm a')}`;
 }
 
 const useStyles = themedStyles((colors) => ({

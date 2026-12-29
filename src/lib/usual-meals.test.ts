@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import type { Meal, Photo, SavedMeal } from '@/api/generated/model';
+
+import { matchNames, usualMeals } from './usual-meals.ts';
+
+const photo = (id: string) => ({ id }) as Photo;
+const meal = (eatenAt: string, name: string, kcal: number, picture: Photo | null = null) =>
+  ({ eatenAt, name, items: [], totals: { kcal }, photo: picture }) as unknown as Meal;
+const saved = (id: string, name: string) => ({ id, name, items: [], totals: { kcal: 1 } }) as unknown as SavedMeal;
+
+test('each meal once, with its latest numbers and latest photo', () => {
+  const [oats, ...rest] = usualMeals(
+    [
+      meal('2026-12-01T08:00:00Z', 'oats ', 200, photo('old')),
+      meal('2026-12-10T08:00:00Z', 'Oats', 230, photo('new')),
+      meal('2026-12-20T08:00:00Z', 'Oats', 250),
+    ],
+    [],
+  );
+  assert.equal(rest.length, 0);
+  assert.deepEqual([oats.name, oats.totals.kcal, oats.photo?.id, oats.times], ['Oats', 250, 'new', 3]);
+});
+
+test('eaten most first, then newest, then saved ones never logged', () => {
+  const meals = usualMeals(
+    [
+      meal('2026-12-01T08:00:00Z', 'Dal rice', 400),
+      meal('2026-12-02T08:00:00Z', 'Dal rice', 400),
+      meal('2026-12-03T08:00:00Z', 'Dosa', 300),
+      meal('2026-12-04T08:00:00Z', 'Wrap', 300),
+    ],
+    [saved('a', 'Banana bread'), saved('b', 'dosa')],
+  );
+  assert.deepEqual(meals.map((m) => m.name), ['Dal rice', 'Wrap', 'Dosa', 'Banana bread']);
+  assert.deepEqual(meals.map((m) => m.savedId), [null, null, 'b', 'a']);
+});
+
+test('matches the start of any word', () => {
+  const list = [{ name: 'Paneer bhurji' }, { name: 'Egg bhurji' }, { name: 'Trail mix' }];
+  assert.equal(matchNames(list, 'BHU').length, 2);
+  assert.equal(matchNames(list, 'rail').length, 0);
+  assert.equal(matchNames(list, ' ').length, 3);
+});

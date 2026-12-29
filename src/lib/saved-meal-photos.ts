@@ -3,9 +3,9 @@ import { Directory, File, Paths } from 'expo-file-system';
 import type { PickedPhoto } from './photos';
 
 /**
- * The photo last added to each saved meal, kept on this phone so it's there the next time the meal
- * is logged. Everything it needs is in the file's name: "<saved meal>_<width>x<height>_<when>.jpg".
- * A photo that can't be kept or read is only missing next time, so failures are logged and ignored.
+ * Photos that 0.1.22 to 0.1.25 kept on this phone for saved meals. None are added any more: a meal's
+ * photo now comes from the last time it was logged. Everything about one is in the file's name:
+ * "<saved meal>_<width>x<height>_<when>.jpg". One that can't be read is only missing.
  */
 const folder = () => new Directory(Paths.document, 'saved-meal-photos');
 
@@ -28,20 +28,11 @@ export function savedMealPhoto(savedId: string): PickedPhoto | null {
   }
 }
 
-/** Keeps a copy of the photo in place of the last one; null keeps none. */
-export function keepSavedMealPhoto(savedId: string, photo: PickedPhoto | null) {
+export function deleteSavedMealPhoto(savedId: string) {
   try {
-    const old = filesOf(savedId);
-    if (photo) {
-      // It may already be the kept one, picked up when the meal was opened.
-      if (old.some((f) => f.uri === photo.uri)) return;
-      const dir = folder();
-      if (!dir.exists) dir.create({ intermediates: true });
-      new File(photo.uri).copySync(new File(dir, `${savedId}_${photo.width}x${photo.height}_${Date.now()}.jpg`));
-    }
-    old.forEach((f) => f.delete());
+    filesOf(savedId).forEach((f) => f.delete());
   } catch (e) {
-    console.warn('Could not keep a saved meal’s photo', e);
+    console.warn('Could not delete a saved meal’s photo', e);
   }
 }
 

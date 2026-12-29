@@ -1,9 +1,12 @@
-import { File } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
 import { deleteMealPhoto, setMealPhoto, setRecipePhoto } from '@/api/generated/endpoints';
 import type { Meal, Photo, Recipe } from '@/api/generated/model';
+
+import { savedMealPhoto } from './saved-meal-photos';
+import type { UsualMeal } from './usual-meals';
 
 /** Longest side we upload. The server stores the same size, so bigger only costs data. */
 const MAX_EDGE = 1600;
@@ -67,6 +70,19 @@ export function uploadRecipePhoto(recipeId: string, photo: PickedPhoto): Promise
 // Expo's fetch only accepts real Blobs in FormData (not React Native's { uri, name, type }),
 // and expo-file-system's File is one. The generated type says string, hence the cast.
 const asFormFile = (photo: PickedPhoto) => new File(photo.uri) as unknown as string;
+
+/** The photo to start with when logging a meal again: from the last time it had one, or kept on this phone. */
+export function usualMealPhoto(meal: UsualMeal): PhotoDraft {
+  if (meal.photo) return { kind: 'saved', photo: meal.photo };
+  const picked = meal.savedId ? savedMealPhoto(meal.savedId) : null;
+  return picked && { kind: 'picked', picked };
+}
+
+/** Downloads a photo that's already on the server, to upload it again for another meal. */
+export async function downloadPhoto(photo: Photo): Promise<PickedPhoto> {
+  const file = await File.downloadFileAsync(photo.url, new File(Paths.cache, `again-${photo.id}.jpg`), { idempotent: true });
+  return { uri: file.uri, width: photo.width, height: photo.height };
+}
 
 export function removeMealPhoto(mealId: string): Promise<Meal> {
   return deleteMealPhoto(mealId);

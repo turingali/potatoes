@@ -2,10 +2,11 @@ import { useSyncExternalStore } from 'react';
 
 import { describeError } from '@/api/client';
 import { getGetMealQueryKey } from '@/api/generated/endpoints';
+import type { Photo } from '@/api/generated/model';
 import { showAlert } from '@/components/dialog';
 import { track } from '@/lib/analytics';
 import { COOKS_KEY, MEALS_LIST_KEY, queryClient, TAVERN_KEY } from '@/lib/query-client';
-import { uploadMealPhoto, type PickedPhoto } from '@/lib/photos';
+import { downloadPhoto, uploadMealPhoto, type PickedPhoto } from '@/lib/photos';
 
 /**
  * Photo uploads that run after the meal sheet has closed, so saving feels instant.
@@ -33,11 +34,13 @@ export function usePendingPhoto(mealId: string): PendingPhoto | undefined {
   return useSyncExternalStore(subscribe, () => pending.get(mealId));
 }
 
-export function startPhotoUpload(mealId: string, mealName: string, photo: PickedPhoto) {
-  update((m) => m.set(mealId, { mealId, photo }));
+/** `from` is a photo on this phone, or another meal's to copy. */
+export function startPhotoUpload(mealId: string, mealName: string, from: PickedPhoto | Photo) {
+  const shown = 'url' in from ? { uri: from.url, width: from.width, height: from.height } : from;
+  update((m) => m.set(mealId, { mealId, photo: shown }));
   void (async () => {
     try {
-      const meal = await uploadMealPhoto(mealId, photo);
+      const meal = await uploadMealPhoto(mealId, 'url' in from ? await downloadPhoto(from) : from);
       queryClient.setQueryData(getGetMealQueryKey(mealId), meal);
       // Keep showing the local copy until the lists have the uploaded one, so it never flickers.
       const lists = meal.sharedAt ? [MEALS_LIST_KEY, TAVERN_KEY, COOKS_KEY] : [MEALS_LIST_KEY];
@@ -49,7 +52,7 @@ export function startPhotoUpload(mealId: string, mealName: string, photo: Picked
       track('photo_uploaded', { ok: false });
       showAlert(`Photo for “${mealName}” didn’t upload`, describeError(e), [
         { text: 'Skip photo', style: 'cancel' },
-        { text: 'Try again', onPress: () => startPhotoUpload(mealId, mealName, photo) },
+        { text: 'Try again', onPress: () => startPhotoUpload(mealId, mealName, from) },
       ]);
     }
   })();

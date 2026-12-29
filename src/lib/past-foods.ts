@@ -13,9 +13,3 @@ export function pastFoods(meals: Pick<Meal, 'eatenAt' | 'items'>[]): Item[] {
   }
   return [...foods.values()].sort((a, b) => b.times - a.times).map((f) => f.item);
 }
-
-/** Foods with a word that starts with what's typed so far. All of them while nothing is. */
-export function matchFoods(foods: Item[], typed: string): Item[] {
-  const start = keyOf(typed);
-  return foods.filter((f) => ` ${keyOf(f.name)}`.includes(` ${start}`));
-}
