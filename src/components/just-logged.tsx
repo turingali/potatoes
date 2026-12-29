@@ -1,5 +1,5 @@
 import { format, isToday, isYesterday } from 'date-fns';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle } from 'react-native-reanimated';
 
 import { border, faded, iconSize, radius, spacing } from '@/constants/theme';
@@ -7,7 +7,7 @@ import { useSqueezed } from '@/lib/hide-on-scroll';
 import { hideJustLogged, undoLogged, type JustLogged as Logged } from '@/lib/log-again';
 import { MEAL_TYPE_LABELS } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
-import { themedStyles } from '@/lib/theme';
+import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { Icon } from './icon';
@@ -24,6 +24,7 @@ type Props = {
 /** Says a meal was logged in one tap, by its check mark, with Undo and Edit. It sits above the tabs, and beside them once they're squeezed. */
 export function JustLogged({ logged, width, height, gap }: Props) {
   const styles = useStyles();
+  const colors = useColors();
   const router = useRouter();
   const squeezed = useSqueezed();
   const place = useAnimatedStyle(() => {
@@ -37,12 +38,21 @@ export function JustLogged({ logged, width, height, gap }: Props) {
   return (
     <Animated.View pointerEvents="box-none" entering={FadeInDown.duration(200)} exiting={FadeOutDown.duration(150)} style={styles.stage}>
       <Animated.View accessibilityLiveRegion="polite" style={[styles.pill, { height }, place]}>
-        <Icon name="check" size={iconSize.md} color="accent" />
+        {mealId ? (
+          <Icon name="check" size={iconSize.md} color="accent" />
+        ) : (
+          <ActivityIndicator size={iconSize.md} color={colors.accent} />
+        )}
         <View style={styles.text}>
           <AppText variant="row" numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {name}
           </AppText>
-          <AppText variant="caption" color="textSecondary" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          <AppText
+            variant="caption"
+            color="textSecondary"
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+            accessibilityLabel={mealId ? `Logged, ${day}, ${MEAL_TYPE_LABELS[mealType]}` : undefined}>
             {mealId ? `${day} · ${MEAL_TYPE_LABELS[mealType]}` : 'Logging…'}
           </AppText>
         </View>
@@ -72,7 +82,7 @@ function Action({ label, hint, onPress }: { label: string; hint: string; onPress
       accessibilityRole="button"
       accessibilityLabel={hint}
       style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-      <AppText variant="label" color="accent">
+      <AppText variant="label" color="accent" maxFontSizeMultiplier={1.3}>
         {label}
       </AppText>
     </Pressable>

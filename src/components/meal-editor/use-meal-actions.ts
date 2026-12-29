@@ -48,6 +48,11 @@ export function useMealActions(meal: Meal | undefined) {
       startPhotoUpload(saved.id, saved.name, photo.picked);
       return saved;
     }
+    // Logging a meal again copies its photo.
+    if (photo) {
+      startPhotoUpload(saved.id, saved.name, photo.photo);
+      return saved;
+    }
     if (!meal) return saved;
 
     setPhotoSaving(true);
