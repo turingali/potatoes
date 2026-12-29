@@ -12,6 +12,7 @@ const ICONS = {
   chevronLeft: { ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' },
   chevronRight: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
   chevronDown: { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' },
+  backspace: { ios: 'delete.left', android: 'backspace', web: 'backspace' },
   minus: { ios: 'minus', android: 'remove', web: 'remove' },
   check: { ios: 'checkmark', android: 'check', web: 'check' },
   supplement: { ios: 'pills', android: 'medication', web: 'medication' },

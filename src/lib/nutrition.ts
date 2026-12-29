@@ -212,6 +212,8 @@ export function checkEnergy(n: MaybeNutrients): EnergyCheck {
   const max = 4 * p + 4 * c + 9 * f + 2 * fib;
   const slack = (v: number) => Math.max(20, v * 0.15);
   if (n.kcal < min - slack(min)) return { kind: 'low', estimate };
-  if (n.kcal > max + slack(max)) return { kind: 'high', estimate };
+  // The rest of the calories may be in a number that was left blank.
+  const complete = n.proteinG != null && n.carbsG != null && n.fatG != null;
+  if (complete && n.kcal > max + slack(max)) return { kind: 'high', estimate };
   return { kind: 'ok' };
 }

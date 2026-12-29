@@ -14,8 +14,8 @@ export function SavedMealPicker({ onPick }: { onPick: (saved: SavedMeal) => void
 
   return (
     <View style={styles.section}>
-      <AppText variant="label" color="textSecondary">
-        From saved meals
+      <AppText variant="heading" accessibilityRole="header">
+        Saved meals
       </AppText>
       <ScrollView
         horizontal
@@ -37,7 +37,7 @@ export function SavedMealPicker({ onPick }: { onPick: (saved: SavedMeal) => void
 
 const styles = StyleSheet.create({
   section: {
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   chipsRow: {
     flexDirection: 'row',

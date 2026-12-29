@@ -8,20 +8,20 @@ import type { Story } from '@/components/stories';
  * `id`: everyone who hasn't opened that id sees "What's new" in place of "Today".
  */
 export const NEWS: { id: string; stories: Story[] } = {
-  id: '2026-12-write-recipes',
+  id: '2026-12-log-meal',
   stories: [
     {
-      lines: ['Write down', 'your own'],
-      hand: 'recipes!',
-      body: 'Go to Saved, then Recipes, and tap +. Write it the way you’d tell a friend, and we’ll sort out the rest.',
-      art: require('@/assets/pixel-icons/scroll.png'),
+      lines: ['What did', 'you'],
+      hand: 'eat?',
+      body: 'Logging a meal now asks one thing at a time. Name the food, type the calories, done.',
+      art: require('@/assets/pixel-icons/bowl.png'),
       inset: true,
     },
     {
-      lines: ['Then send it', 'to'],
-      hand: 'anyone!',
-      body: 'Every recipe you write can have its own web page. It opens on any phone, even without Potatoes.',
-      art: require('@/assets/pixel-icons/pot.png'),
+      lines: ['Swipe for', 'protein and'],
+      hand: 'more!',
+      body: 'Slide the big number sideways for the rest. Foods you had before come back in one tap.',
+      art: require('@/assets/pixel-icons/paneer.png'),
       inset: true,
     },
   ],

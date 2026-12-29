@@ -243,6 +243,10 @@ describe('energy check', () => {
     assert.equal(checkEnergy({ kcal: 900, proteinG: 24, carbsG: 4, fatG: 2, fiberG: null }).kind, 'high');
   });
 
+  test('calories above the macros are fine while one of them is blank', () => {
+    assert.equal(checkEnergy({ kcal: 320, proteinG: 18.5, carbsG: null, fatG: null, fiberG: null }).kind, 'ok');
+  });
+
   test('small foods get at least 20 kcal of slack for label rounding', () => {
     assert.equal(checkEnergy({ kcal: 0, proteinG: 0.5, carbsG: 3, fatG: 0.2, fiberG: 1 }).kind, 'ok');
   });
