@@ -17,12 +17,17 @@ export function usePrintWidth() {
   return Math.min(MAX_WIDTH, useWindowDimensions().width - 2 * MARGIN);
 }
 
+/** The least a print's photo is wide, so its name still fits under a very tall one. */
+const MIN_PHOTO = 160;
+
 /** The print's shadow falls on the page, so it takes the page's colour. */
 export const printShadow = (color: string) => `0px 8px 20px ${color}4D`;
 
 type Props = {
   /** Fills the photo's place. */
   photo: ReactNode;
+  /** The photo's own size and the most height it may take, to show all of it. Otherwise every print has the same shape. */
+  size?: { width: number; height: number; tallest: number };
   tilt: string;
   /** Held up by a pin, like on the Tavern's board. */
   pinned?: boolean;
@@ -31,19 +36,25 @@ type Props = {
 };
 
 /** A dish as an instant print: white paper in both themes, with its name written under the photo. */
-export function Print({ photo, tilt, pinned, children }: Props) {
+export function Print({ photo, size, tilt, pinned, children }: Props) {
   const { shadow } = useColors();
-  const width = usePrintWidth();
+  const widest = usePrintWidth();
+  const own = size?.width && size.height ? size.width / size.height : 1 / PRINT_RATIO;
+  const ratio = size ? Math.max(own, MIN_PHOTO / size.tallest) : own;
+  const edges = 2 * spacing.md;
+  const width = size ? Math.min(widest, size.tallest * ratio + edges) : widest;
   return (
     <ThemeContext value="day">
-      <Paper shadow={shadow} width={width} tilt={tilt} pinned={pinned} photo={photo}>
+      <Paper shadow={shadow} width={width} ratio={ratio} tilt={tilt} pinned={pinned} photo={photo}>
         {children}
       </Paper>
     </ThemeContext>
   );
 }
 
-function Paper({ photo, tilt, pinned, children, width, shadow }: Props & { width: number; shadow: string }) {
+type PaperProps = Omit<Props, 'size'> & { width: number; ratio: number; shadow: string };
+
+function Paper({ photo, tilt, pinned, children, width, ratio, shadow }: PaperProps) {
   const styles = useStyles();
   return (
     <View style={[styles.paper, { width, boxShadow: printShadow(shadow), transform: [{ rotate: tilt }] }]}>
@@ -52,7 +63,7 @@ function Paper({ photo, tilt, pinned, children, width, shadow }: Props & { width
           <Sketch name="pin" size={30} />
         </View>
       ) : null}
-      <View style={styles.photo}>{photo}</View>
+      <View style={[styles.photo, { aspectRatio: ratio }]}>{photo}</View>
       <View style={styles.words}>{children}</View>
     </View>
   );
@@ -72,7 +83,6 @@ const useStyles = themedStyles((colors) => ({
     zIndex: 1,
   },
   photo: {
-    aspectRatio: 1 / PRINT_RATIO,
     overflow: 'hidden',
     borderRadius: spacing.xs,
     backgroundColor: colors.surfaceMuted,

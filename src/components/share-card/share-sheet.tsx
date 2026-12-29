@@ -41,8 +41,6 @@ type Props = {
   dish: ShareDish;
   visible: boolean;
   onClose: () => void;
-  /** Set for a recipe that can also be sent as a web page. */
-  onSendLink?: () => void;
 };
 
 /** Swipe to a card, then share it as a picture through the phone's own share sheet. */
@@ -54,7 +52,7 @@ export function ShareSheet({ visible, onClose, ...props }: Props) {
   );
 }
 
-function Cards({ dish, onClose, onSendLink }: Omit<Props, 'visible'>) {
+function Cards({ dish, onClose }: Omit<Props, 'visible'>) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -298,9 +296,6 @@ function Cards({ dish, onClose, onSendLink }: Omit<Props, 'visible'>) {
             </View>
           </View>
         )}
-        {onSendLink ? (
-          <Button label="Send a link to the recipe" icon="link" variant="ghost" onPress={onSendLink} disabled={busy} />
-        ) : null}
       </View>
     </View>
   );
