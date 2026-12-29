@@ -4,7 +4,7 @@ import { AccessibilityInfo, Platform } from 'react-native';
 
 import { ApiError, describeError } from '@/api/client';
 import { createMeal, deleteMeal, getGetMealQueryKey, listMeals } from '@/api/generated/endpoints';
-import type { Item, Meal } from '@/api/generated/model';
+import type { Item, ListMealsOutputBody, Meal } from '@/api/generated/model';
 import { showAlert } from '@/components/dialog';
 
 import { track } from './analytics';
@@ -34,6 +34,8 @@ export type JustLogged = {
   mealId?: string;
   /** Set when it was removed, to bring it back with Undo. */
   removed?: Meal;
+  /** Undo was tried and failed, though the meal may be back after all. */
+  tried?: boolean;
   /** There was none to remove. */
   none?: boolean;
 };
@@ -79,6 +81,12 @@ export function useJustLogged() {
 
 export const hideJustLogged = () => show(null);
 
+/** Signed out: nothing of it is for the next person. */
+export function forgetJustLogged() {
+  fresh = [];
+  show(null);
+}
+
 /** Logs a meal eaten before, with last time's numbers and photo. The message with Undo and Edit shows by the tab bar. */
 export function logAgain(meal: MealToLog, day: Date, mealType = mealTypeForTime(new Date())) {
   const key = mealKey(meal.name);
@@ -122,15 +130,16 @@ async function send(meal: MealToLog, shown: JustLogged, { retry = false, undoing
     if (signedOut(e)) return;
     const why = abort.signal.aborted ? TOO_LONG : describeError(e);
     showAlert(`Couldn’t ${undoing ? 'bring back' : 'log'} ${meal.name}`, why, [
-      { text: 'Not now', style: 'cancel', onPress: () => undoing && show(undoing) },
+      { text: 'Not now', style: 'cancel', onPress: () => undoing && show({ ...undoing, tried: true }) },
       { text: 'Try again', onPress: () => void send(meal, { ...shown }, { retry: true, undoing }) },
     ]);
   } finally {
     clearTimeout(limit);
     sending.delete(mark);
-    const known = fresh;
     void queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY }).then(() => {
-      fresh = fresh.filter((m) => !known.includes(m));
+      const lists = queryClient.getQueriesData<ListMealsOutputBody>({ queryKey: MEALS_LIST_KEY });
+      const listed = new Set(lists.flatMap(([, list]) => list?.meals.map((m) => m.id) ?? []));
+      fresh = fresh.filter((m) => !listed.has(m.id) && !removedIds.has(m.id));
     });
   }
 }
@@ -170,7 +179,7 @@ export async function undoLast(last: JustLogged) {
   if (removed) {
     const { items, note, mealType, eatenAt } = removed;
     const back = { name, items, note, photo };
-    return send(back, { key: mealKey(name), name, eatenAt: new Date(eatenAt), mealType, photo }, { undoing: last });
+    return send(back, { key: mealKey(name), name, eatenAt: new Date(eatenAt), mealType, photo }, { retry: last.tried, undoing: last });
   }
   show(null);
   removedIds.add(mealId);
