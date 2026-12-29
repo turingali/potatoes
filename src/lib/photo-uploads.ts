@@ -37,6 +37,9 @@ export function usePendingPhoto(mealId: string): PendingPhoto | undefined {
 /** A stalled connection counts as failed after this long, so it can be tried again. */
 const TIME_LIMIT_MS = 2 * 60 * 1000;
 
+/** Stopping an upload can't take back a photo the server already has, so a removal lets it finish for this long first. */
+const GRACE_MS = 4000;
+
 /** What each meal's photo was last asked to be: this upload, or null for removed. */
 const latest = new Map<string, PendingPhoto | null>();
 /** The upload being sent for each meal. The next one stops it and waits, so the last choice is the one that stays. */
@@ -103,11 +106,13 @@ export function startPhotoUpload(mealId: string, mealName: string, from: PickedP
   })();
 }
 
-/** The meal or its photo was removed: stops an upload still going, and resolves once it can't land any more. */
+/** The meal or its photo was removed: ends an upload still going, and resolves once it has. */
 export async function dropPhotoUpload(mealId: string) {
   latest.set(mealId, null);
   update((m) => m.delete(mealId));
   const current = sending.get(mealId);
-  current?.stop();
-  await current?.done.catch(() => {});
+  if (!current) return;
+  const grace = setTimeout(current.stop, GRACE_MS);
+  await current.done.catch(() => {});
+  clearTimeout(grace);
 }

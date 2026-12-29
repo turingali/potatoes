@@ -38,7 +38,7 @@ export function MacroColumns({ grams }: { grams: Grams }) {
           <HandText size={28} color={color} maxFontSizeMultiplier={1.2}>
             {`${Math.round(grams[field])}g`}
           </HandText>
-          <AppText variant="caption" color="textSecondary">
+          <AppText variant="caption" color="textSecondary" maxFontSizeMultiplier={1.6}>
             {label}
           </AppText>
         </View>
