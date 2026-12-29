@@ -18,10 +18,8 @@ type Props = {
   disabled?: boolean;
 };
 
-/** The photo section of the meal sheet. Changes are kept here until the meal is saved. */
-export function MealPhotoField({ value, onChange, disabled }: Props) {
-  const colors = useColors();
-  const styles = useStyles();
+/** Takes or chooses a photo. `ask` lets the person pick which. */
+export function usePhotoPicker(onChange: (value: PhotoDraft) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,12 +36,21 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
     }
   };
 
-  const replace = () =>
-    showAlert('Change photo', 'Take or choose a photo, then crop it to fit.', [
+  const ask = (title: string) =>
+    showAlert(title, 'Take or choose a photo, then crop it to fit.', [
       { text: 'Take photo', onPress: () => pick('camera') },
       { text: 'Choose photo', onPress: () => pick('library') },
       { text: 'Cancel', style: 'cancel' },
     ]);
+
+  return { busy, error, pick, ask };
+}
+
+/** The photo section of the meal sheet. Changes are kept here until the meal is saved. */
+export function MealPhotoField({ value, onChange, disabled }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
+  const { busy, error, pick, ask } = usePhotoPicker(onChange);
 
   return (
     <View style={styles.section}>
@@ -64,7 +71,7 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
             ) : null}
           </View>
           <View style={styles.actions}>
-            <Button label="Change photo" variant="secondary" compact icon="camera" onPress={replace} disabled={busy || disabled} />
+            <Button label="Change photo" variant="secondary" compact icon="camera" onPress={() => ask('Change photo')} disabled={busy || disabled} />
             <Button label="Remove photo" variant="ghost" compact onPress={() => onChange(null)} disabled={busy || disabled} />
           </View>
         </>

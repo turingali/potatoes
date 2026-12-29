@@ -205,7 +205,7 @@ export function firstInvalidItem(errors: FormErrors): number {
 
 // ---- Conversions ----
 
-function itemToForm(item: Item | ItemInput): ItemFormValues {
+export function itemToForm(item: Item | ItemInput): ItemFormValues {
   const str = (v: number | null | undefined) => (v == null ? '' : String(v));
   const form = newItem({
     name: item.name,
@@ -221,7 +221,7 @@ function itemToForm(item: Item | ItemInput): ItemFormValues {
 }
 
 export function emptyMealForm(mealType: MealType): MealFormValues {
-  return { name: '', mealType, items: [newItem()] };
+  return { name: '', mealType, items: [] };
 }
 
 export function mealToForm(meal: Meal): MealFormValues {

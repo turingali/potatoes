@@ -18,11 +18,13 @@ type Props = {
   header?: ReactNode;
   /** Pinned to the bottom, above the keyboard — for totals and the main action. */
   footer?: ReactNode;
+  /** What the close button does, when it isn't closing the page. */
+  onClose?: () => void;
   children: ReactNode;
 };
 
 /** Chrome for form sheets: header with close button, scroll area, optional sticky footer. */
-export function SheetFrame({ title, header, footer, children }: Props) {
+export function SheetFrame({ title, header, footer, onClose, children }: Props) {
   const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -38,7 +40,7 @@ export function SheetFrame({ title, header, footer, children }: Props) {
             </HandText>
           )}
         </View>
-        <RoundButton icon="close" label="Close" onPress={() => router.back()} />
+        <RoundButton icon="close" label="Close" onPress={onClose ?? (() => router.back())} />
       </View>
 
       <ScrollView

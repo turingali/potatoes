@@ -29,8 +29,6 @@ type Props = {
   /** What leaving the amount blank means, e.g. "1 serving". Without it, an amount is needed. */
   blankAmount?: string;
   autoFocus?: boolean;
-  /** Colour of this food in the meal's "Made of" bar. */
-  swatch?: string;
 };
 
 const FIELDS: ItemField[] = ['name', 'amount', 'unit', 'kcal', 'proteinG', 'carbsG', 'fatG', 'fiberG'];
@@ -48,7 +46,6 @@ export function FoodRow({
   onRemove,
   blankAmount,
   autoFocus,
-  swatch,
 }: Props) {
   const styles = useStyles();
   const name = item.name.trim();
@@ -87,7 +84,6 @@ export function FoodRow({
         accessibilityHint="Opens this food to edit"
         style={({ pressed }) => [styles.card, hasError && styles.cardError, pressed && styles.pressed]}>
         <View style={styles.topLine}>
-          {swatch ? <View style={[styles.swatch, { backgroundColor: swatch }]} /> : null}
           <AppText variant="row" color={name ? 'text' : 'textTertiary'} numberOfLines={1} style={styles.flex}>
             {name || 'Unnamed food'}
           </AppText>
@@ -244,11 +240,6 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     gap: spacing.sm,
     minHeight: 24,
-  },
-  swatch: {
-    width: 10,
-    height: 10,
-    borderRadius: 2,
   },
   nutritionLine: {
     flexDirection: 'row',

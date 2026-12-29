@@ -1,47 +1,46 @@
 import { format, isToday, isYesterday } from 'date-fns';
-import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Keyboard, TextInput, View } from 'react-native';
 
-import type { Meal, SavedMeal } from '@/api/generated/model';
+import type { Item, Meal, SavedMeal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { showAlert } from '@/components/dialog';
+import { Chip } from '@/components/chip';
 import { Dropdown } from '@/components/dropdown';
 import { ErrorBanner } from '@/components/error-banner';
-import { FoodRow } from '@/components/food-row';
-import { Icon } from '@/components/icon';
-import { MacroLine } from '@/components/macro-line';
-import { MealPhotoField } from '@/components/meal-photo';
+import { FOOD_ICON_WIDTH, FoodIcon } from '@/components/food-icon';
+import { ListGroup, ListRow } from '@/components/list-group';
+import { macroA11y, MacroLine } from '@/components/macro-line';
+import { MealPhotoField, usePhotoPicker } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
-import { SwitchRow } from '@/components/switch-row';
 import { AddButton } from '@/components/add-button';
-import { fonts, iconSize, radius, size, spacing } from '@/constants/theme';
+import { fonts, size, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import {
   BLANK_AMOUNT,
   defaultMealName,
   firstInvalidItem,
-  itemErrorKey,
+  itemToForm,
   newItem,
   savedMealToForm,
   settleAmount,
-  updateItem,
   validateMealForm,
-  type ItemField,
   type ItemFormValues,
   type MealFormValues,
 } from '@/lib/meal-form';
 import { defaultEatenAt, formatAmount, formatNumber, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
-import { formTotals } from '@/lib/nutrition';
+import { checkEnergy, formTotals, parseNumber, parseNutrients } from '@/lib/nutrition';
 import type { PhotoDraft } from '@/lib/photos';
 import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
 import { useConfirmDiscard } from '@/lib/unsaved-changes';
 
-import { CompositionBar, swatchFor } from './composition-bar';
-import { SavedMealPicker } from './saved-meal-picker';
+import { FoodFinder } from './food-finder';
+import { NumberSheet } from './number-sheet';
 import { useLoggedMealActions, useSavedMealActions, type SavedMealRef } from './use-meal-actions';
+import { useStep } from './use-step';
 
 export type MealEditorMode =
   /** Logging a meal for `day`, or editing `meal` if given. */
@@ -56,6 +55,10 @@ type Props = {
   fromSaved?: SavedMealRef;
 };
 
+/** Naming a food, typing its numbers, or looking at the whole meal. */
+type Step = 'name' | 'numbers' | 'plate';
+
+/** Asks one thing at a time: what the food is, then its numbers. Then shows the meal to save. */
 export function MealEditor({ mode, initial, fromSaved }: Props) {
   const colors = useColors();
   const styles = useStyles();
@@ -66,18 +69,14 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const isNewLog = isLog && !mode.meal;
 
   const [values, setValues] = useState(initial);
-  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
-  // Fresh forms open their first food; existing meals start collapsed unless there's just one food.
-  const [expandedKey, setExpandedKey] = useState<string | null>(
-    !editing && !fromSaved
-      ? initial.items[0].key
-      : initial.items.length === 1
-        ? initial.items[0].key
-        : null,
-  );
-  // Only "Add another food" focuses a field; opening the sheet leaves the keyboard closed.
-  const [justAddedKey, setJustAddedKey] = useState<string | null>(null);
+  const { step, setStep, isSecondTap } = useStep<Step>(initial.items.length > 0 ? 'plate' : 'name');
+  /** The food being named or numbered. It joins the meal on Done. */
+  const [draft, setDraft] = useState(newItem);
+  /** Which food in the meal `draft` is, or null for a new one. */
+  const [draftIndex, setDraftIndex] = useState<number | null>(null);
+  // Opening the sheet leaves the keyboard closed, so foods from before are in view.
+  const [focusName, setFocusName] = useState(false);
   // The saved meal this log started from, if any.
   const [pickedSaved, setPickedSaved] = useState<SavedMealRef | undefined>(fromSaved);
   const [addToSaved, setAddToSaved] = useState(false);
@@ -85,6 +84,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const [alsoUpdateSaved, setAlsoUpdateSaved] = useState(false);
   const savedPhoto = isLog ? mode.meal?.photo : undefined;
   const [photo, setPhoto] = useState<PhotoDraft>(savedPhoto ? { kind: 'saved', photo: savedPhoto } : null);
+  const photoPicker = usePhotoPicker(setPhoto);
   const { state: session } = useSession();
   const cookName = session.status === 'signedIn' ? session.user.username : null;
   const wasPinned = isLog && !!mode.meal?.sharedAt;
@@ -105,60 +105,108 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const savedMeal = useSavedMealActions();
   const saving = loggedMeal.saving || savedMeal.saving;
   const deleting = loggedMeal.deleting || savedMeal.deleting;
+  const busy = saving || deleting;
   const saveError = loggedMeal.saveError ?? savedMeal.updateError ?? savedMeal.createError;
   const deleteError = loggedMeal.deleteError ?? savedMeal.deleteError;
-  const allowClosing = useConfirmDiscard({ values, photo, pinned }, saving || deleting);
+  const unfinished =
+    draftIndex != null ? draft !== values.items[draftIndex] && draft : draft.name.trim() !== '' && draft;
+  const allowClosing = useConfirmDiscard({ values, photo, pinned, unfinished }, busy);
 
   const { data: parsed, errors } = validateMealForm(values, { requireName: !isLog });
-  const visible = (key: string) => (touched[key] || submitted ? errors[key] : undefined);
+  const visible = (key: string) => (submitted ? errors[key] : undefined);
   const totals = formTotals(values.items);
   const autoName = defaultMealName(values.items);
 
-  // ---- Updates ----
+  // ---- Steps ----
 
-  const updateItemAt = (index: number, update: (item: ItemFormValues) => ItemFormValues) =>
-    setValues((v) => ({ ...v, items: v.items.map((it, i) => (i === index ? update(it) : it)) }));
-
-  const setItemField = (index: number, field: ItemField, value: string) =>
-    updateItemAt(index, (it) => updateItem(it, field, value));
-
-  const touch = (key: string) => setTouched((t) => (t[key] ? t : { ...t, [key]: true }));
-
-  const blurItemField = (index: number, field: ItemField) => {
-    touch(itemErrorKey(index, field));
-    if (field === 'amount') updateItemAt(index, settleAmount);
+  const showPlate = () => {
+    setDraft(newItem());
+    setDraftIndex(null);
+    setStep('plate');
   };
 
-  const addFood = () => {
-    const item = newItem();
-    setValues((v) => ({ ...v, items: [...v.items, item] }));
-    setExpandedKey(item.key);
-    setJustAddedKey(item.key);
+  const startFood = (focus: boolean) => {
+    setDraft(newItem());
+    setDraftIndex(null);
+    setFocusName(focus);
+    setStep('name');
   };
 
-  const removeFood = (index: number) => {
-    setValues((v) => ({ ...v, items: v.items.filter((_, i) => i !== index) }));
-    // Error/touched keys are index-based; reset so they don't land on the wrong food.
-    setTouched({});
+  const openFood = (index: number) => {
+    setDraft(values.items[index]);
+    setDraftIndex(index);
+    setStep('numbers');
   };
+
+  const rename = () => {
+    setFocusName(true);
+    setStep('name');
+  };
+
+  const nameDone = () => {
+    if (isSecondTap() || !draft.name.trim()) return;
+    Keyboard.dismiss();
+    setDraft({ ...draft, name: draft.name.trim() });
+    setStep('numbers');
+  };
+
+  const putFood = (food: ItemFormValues) => {
+    setValues((v) => ({
+      ...v,
+      items: draftIndex == null ? [...v.items, food] : v.items.map((it, i) => (i === draftIndex ? food : it)),
+    }));
+    Keyboard.dismiss();
+    showPlate();
+  };
+
+  const removeFood = () => {
+    const items = values.items.filter((_, i) => i !== draftIndex);
+    setValues({ ...values, items });
+    if (items.length > 0) showPlate();
+    else startFood(false);
+  };
+
+  /** One step back. False when there's none, so the page itself closes. */
+  const stepBack = () => {
+    if (step === 'numbers') {
+      if (draftIndex == null) rename();
+      else showPlate();
+      return true;
+    }
+    if (step === 'name' && draftIndex != null) {
+      setStep('numbers');
+      return true;
+    }
+    if (step === 'name' && values.items.length > 0) {
+      showPlate();
+      return true;
+    }
+    return false;
+  };
+
+  // Android's back button goes one step back first.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', stepBack);
+    return () => subscription.remove();
+  });
 
   const applySavedMeal = (saved: SavedMeal) => {
     setValues(savedMealToForm(saved, values.mealType));
     setPickedSaved({ id: saved.id, name: saved.name });
     setAlsoUpdateSaved(false);
-    setExpandedKey(null);
-    setJustAddedKey(null);
-    setTouched({});
     setSubmitted(false);
+    Keyboard.dismiss();
+    showPlate();
   };
 
   // ---- Save / delete ----
 
   const save = async () => {
+    if (isSecondTap()) return;
     setSubmitted(true);
     if (!parsed) {
       const bad = firstInvalidItem(errors);
-      if (bad >= 0) setExpandedKey(values.items[bad].key);
+      if (bad >= 0) openFood(bad);
       return;
     }
 
@@ -207,12 +255,26 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
 
   // ---- Render ----
 
+  const numberSheet = (
+    <NumberSheet
+      item={draft}
+      onChange={(item) => {
+        if (!isSecondTap()) setDraft(item);
+      }}
+      onBack={stepBack}
+      onRename={rename}
+      onDone={() => {
+        if (!isSecondTap()) putFood(settleAmount(draft));
+      }}
+      onRemove={draftIndex == null ? undefined : removeFood}
+    />
+  );
+
   const header = (
     <View style={styles.headerContent}>
       <TextInput
         value={values.name}
         onChangeText={(t) => setValues((v) => ({ ...v, name: t }))}
-        onBlur={() => touch('name')}
         placeholder={isLog ? autoName || 'New meal' : 'Name this meal'}
         placeholderTextColor={colors.textTertiary}
         accessibilityLabel={isLog ? 'Meal name, optional' : 'Saved meal name'}
@@ -249,135 +311,162 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
     </View>
   );
 
-  const footer = (
-    <>
-      {saveError || deleteError ? (
-        <ErrorBanner title={deleteError ? 'Couldn’t delete' : 'Couldn’t save'} error={saveError ?? deleteError} />
-      ) : null}
-      <View style={styles.footerRow}>
-        <View
-          style={styles.flex}
-          accessible
-          accessibilityLabel={`Total ${totals.kcal} calories, protein ${Math.round(totals.proteinG)} grams, carbs ${Math.round(totals.carbsG)} grams, fat ${Math.round(totals.fatG)} grams, fiber ${Math.round(totals.fiberG)} grams`}>
-          <AppText variant="heading">
-            {formatNumber(totals.kcal)} kcal
-          </AppText>
-          <MacroLine grams={totals} />
-        </View>
-        <Button
-          label={saveLabel(mode)}
-          onPress={save}
-          loading={saving}
-          disabled={deleting}
-        />
+  if (step === 'name' || (step === 'numbers' && draftIndex == null)) {
+    const first = values.items.length === 0;
+    const renaming = draftIndex != null;
+    return (
+      <View style={styles.flex}>
+        <SheetFrame
+          title={renaming ? 'Change the name' : !first ? 'What else?' : isLog ? 'What did you eat?' : 'What’s in it?'}
+          onClose={renaming || !first ? stepBack : undefined}
+          footer={<Button label="Next" onPress={nameDone} disabled={!draft.name.trim()} />}>
+          <FoodFinder
+            name={draft.name}
+            onChangeName={(name) => setDraft({ ...draft, name })}
+            onNext={nameDone}
+            autoFocus={focusName}
+            onPickFood={renaming ? undefined : (food: Item) => putFood(itemToForm(food))}
+            onPickSaved={isNewLog && first ? applySavedMeal : undefined}
+          />
+        </SheetFrame>
+        {step === 'numbers' ? numberSheet : null}
       </View>
-    </>
-  );
+    );
+  }
 
   return (
-    <SheetFrame header={header} footer={footer}>
-      {isNewLog && !pickedSaved ? <SavedMealPicker onPick={applySavedMeal} /> : null}
-
-      {pickedSaved ? (
-        <View style={styles.notice}>
-          <Icon name="bookmark" size={iconSize.sm} color="accentPressed" />
-          <AppText variant="caption" color="accentPressed" style={styles.flex}>
-            {alsoUpdateSaved
-              ? `From “${pickedSaved.name}”. Saving also updates the saved meal.`
-              : `From “${pickedSaved.name}”. Changes here only affect this entry.`}
-          </AppText>
-        </View>
-      ) : null}
-
-      {isLog ? <MealPhotoField value={photo} onChange={setPhoto} disabled={saving || deleting} /> : null}
-
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <AppText variant="heading" accessibilityRole="header">
-            Made of
-          </AppText>
-          <AppText variant="caption" color="textSecondary">
-            {values.items.length} {values.items.length === 1 ? 'food' : 'foods'}
-            {totals.missingKcal > 0 && values.items.length > 1
-              ? ` · ${totals.missingKcal} without calories`
-              : ''}
-          </AppText>
+    <View style={styles.flex}>
+      <SheetFrame
+        header={header}
+        footer={
+          <>
+            {saveError || deleteError ? (
+              <ErrorBanner title={deleteError ? 'Couldn’t delete' : 'Couldn’t save'} error={saveError ?? deleteError} />
+            ) : null}
+            <Button label={saveLabel(mode)} onPress={save} loading={saving} disabled={deleting} />
+          </>
+        }>
+        <View
+          style={styles.total}
+          accessible
+          accessibilityLabel={`Total ${totals.kcal} calories, ${macroA11y(totals)}`}>
+          <View style={styles.totalRow}>
+            <AppText style={styles.totalNumber} maxFontSizeMultiplier={1.2}>
+              {formatNumber(totals.kcal)}
+            </AppText>
+            <AppText color="textSecondary">kcal</AppText>
+          </View>
+          <MacroLine grams={totals} />
         </View>
 
-        <CompositionBar items={values.items} />
+        {isLog && photo ? <MealPhotoField value={photo} onChange={setPhoto} disabled={busy} /> : null}
 
-        {values.items.map((item, index) => (
-          <FoodRow
-            key={item.key}
-            item={item}
-            swatch={values.items.length > 1 ? swatchFor(index, colors) : undefined}
-            expanded={expandedKey === item.key}
-            onExpand={() => setExpandedKey(item.key)}
-            onCollapse={() => setExpandedKey(null)}
-            onChange={(field, value) => setItemField(index, field, value)}
-            onBlur={(field) => blurItemField(index, field)}
-            errorFor={(field) => visible(itemErrorKey(index, field))}
-            onRemove={values.items.length > 1 ? () => removeFood(index) : undefined}
-            blankAmount={formatAmount(BLANK_AMOUNT.amount, BLANK_AMOUNT.unit)}
-            autoFocus={justAddedKey === item.key}
-          />
-        ))}
+        <View style={styles.section}>
+          <ListGroup inset={spacing.lg + FOOD_ICON_WIDTH + spacing.md}>
+            {values.items.map((item, index) => (
+              <Food key={item.key} item={item} onPress={() => {
+                  if (!isSecondTap()) openFood(index);
+                }} />
+            ))}
+          </ListGroup>
+          <AddButton label="Add a food" onPress={() => {
+              if (!isSecondTap()) startFood(true);
+            }} />
+          {visible('items') ? (
+            <AppText variant="caption" color="danger">
+              {visible('items')}
+            </AppText>
+          ) : null}
+        </View>
 
-        <AddButton label="Add another food" onPress={addFood} />
-
-        {visible('items') ? (
-          <AppText variant="caption" color="danger">
-            {visible('items')}
-          </AppText>
+        {isLog ? (
+          <View style={styles.extras}>
+            <View style={styles.chips}>
+              {photo ? null : <Chip icon="camera" label="Photo" onPress={() => photoPicker.ask('Add a photo')} />}
+              <Chip
+                icon="tavern"
+                label="Tavern"
+                selected={pinned}
+                onPress={() => togglePin(!pinned)}
+                accessibilityLabel="Pin to the Tavern"
+              />
+              {pickedSaved ? (
+                <Chip
+                  icon="bookmark"
+                  label="Update saved meal"
+                  selected={alsoUpdateSaved}
+                  onPress={() => setAlsoUpdateSaved(!alsoUpdateSaved)}
+                />
+              ) : (
+                <Chip
+                  icon="bookmark"
+                  label="Keep for later"
+                  selected={addToSaved}
+                  onPress={() => setAddToSaved(!addToSaved)}
+                  accessibilityLabel="Add to saved meals"
+                />
+              )}
+            </View>
+            {photoPicker.error ? (
+              <AppText variant="caption" color="danger" accessibilityLiveRegion="polite">
+                {photoPicker.error}
+              </AppText>
+            ) : null}
+            {pinned ? (
+              <AppText variant="caption" color="textSecondary">
+                Everyone in the Tavern sees this dish{cookName ? ` from @${cookName}` : ''}, with its photo.
+              </AppText>
+            ) : null}
+            {alsoUpdateSaved && pickedSaved ? (
+              <AppText variant="caption" color="textSecondary">
+                “{pickedSaved.name}” in your saved meals changes too.
+              </AppText>
+            ) : null}
+            {addToSaved && !pickedSaved ? (
+              <AppText variant="caption" color="textSecondary">
+                Goes in your saved meals, to log in one tap next time.
+              </AppText>
+            ) : null}
+          </View>
         ) : null}
-      </View>
 
-      {isLog ? (
-        <SwitchRow
-          label="Pin to the Tavern"
-          description={
-            pinned
-              ? `Everyone in the Tavern sees this dish${cookName ? ` from @${cookName}` : ''}, with its photo.`
-              : 'Off: only you can see this meal.'
-          }
-          value={pinned}
-          onChange={togglePin}
-        />
-      ) : null}
+        {editing ? (
+          <View style={styles.deleteRow}>
+            <Button
+              label={isLog ? 'Delete meal' : 'Delete saved meal'}
+              variant="ghost"
+              icon="trash"
+              compact
+              onPress={confirmDelete}
+              loading={deleting}
+              disabled={saving}
+            />
+          </View>
+        ) : null}
+      </SheetFrame>
+      {step === 'numbers' ? numberSheet : null}
+    </View>
+  );
+}
 
-      {isLog && pickedSaved ? (
-        <SwitchRow
-          label={`Also update “${pickedSaved.name}”`}
-          description="Save this name and these foods to the saved meal too"
-          value={alsoUpdateSaved}
-          onChange={setAlsoUpdateSaved}
-          accessibilityLabel={`Also update the saved meal ${pickedSaved.name}`}
-        />
-      ) : null}
-
-      {isLog && !pickedSaved ? (
-        <SwitchRow
-          label="Add to saved meals"
-          description="Log it again in one tap next time"
-          value={addToSaved}
-          onChange={setAddToSaved}
-        />
-      ) : null}
-
-      {editing ? (
-        <View style={styles.deleteRow}>
-          <Button
-            label={isLog ? 'Delete meal' : 'Delete saved meal'}
-            variant="ghost"
-            icon="trash"
-            compact
-            onPress={confirmDelete}
-            loading={deleting}
-            disabled={saving}
-          />
-        </View>
-      ) : null}
-    </SheetFrame>
+/** One food in the meal. Tap it to change its numbers. */
+function Food({ item, onPress }: { item: ItemFormValues; onPress: () => void }) {
+  const { amount, unit } = item.amount.trim() ? { amount: parseNumber(item.amount), unit: item.unit } : BLANK_AMOUNT;
+  const amountText = amount == null ? item.amount : formatAmount(amount, unit);
+  const kcal = parseNumber(item.kcal);
+  const energy = checkEnergy(parseNutrients(item));
+  const problem =
+    energy.kind === 'low' || energy.kind === 'high' ? 'Calories don’t match' : kcal == null ? 'No calories yet' : null;
+  return (
+    <ListRow
+      title={item.name}
+      subtitle={problem ? `${amountText} · ${problem}` : amountText}
+      value={kcal == null ? undefined : `${formatNumber(kcal)} kcal`}
+      leading={<FoodIcon name={item.name} />}
+      onPress={onPress}
+      accessibilityLabel={[item.name, amountText, kcal == null ? null : `${kcal} calories`, problem].filter(Boolean).join(', ')}
+      accessibilityHint="Changes its numbers"
+    />
   );
 }
 
@@ -420,25 +509,30 @@ const useStyles = themedStyles((colors) => ({
   section: {
     gap: spacing.md,
   },
-  sectionHeader: {
+  total: {
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  totalRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    justifyContent: 'space-between',
+    gap: spacing.xs,
   },
-  notice: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  totalNumber: {
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 56,
+    lineHeight: 68,
+    letterSpacing: -1,
+  },
+  extras: {
     gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.accentSoft,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
   deleteRow: {
     alignItems: 'center',
-  },
-  footerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
   },
 }));
