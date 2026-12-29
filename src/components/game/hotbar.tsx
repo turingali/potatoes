@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, FadeOutUp } from 'react-native-reanimated';
 
@@ -9,6 +8,7 @@ import { MealIcon } from '@/components/meal-icon';
 import { border, card, radius, spacing } from '@/constants/theme';
 import type { HotbarEntry } from '@/lib/game';
 import { toDayParam } from '@/lib/meals';
+import { useRouter } from '@/lib/navigation';
 import { themedStyles } from '@/lib/theme';
 
 import { useHotbar } from './use-hotbar';

@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { isToday, setHours, startOfDay } from 'date-fns';
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
@@ -13,6 +12,7 @@ import {
 import type { SupplementIntake } from '@/api/generated/model';
 import { card, iconSize, radius, size, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
+import { useRouter } from '@/lib/navigation';
 import { SUPPLEMENT_INTAKES_KEY } from '@/lib/query-client';
 import { formatDose, type DoseUnit } from '@/lib/supplements';
 import { themedStyles, useColors } from '@/lib/theme';

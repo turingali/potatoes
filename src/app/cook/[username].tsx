@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,6 +12,7 @@ import { HandText } from '@/components/hand-drawn';
 import { Skeleton } from '@/components/skeleton';
 import { TavernFeed } from '@/components/tavern-feed';
 import { card, spacing } from '@/constants/theme';
+import { useRouter } from '@/lib/navigation';
 import { themedStyles } from '@/lib/theme';
 
 /** A cook's character card and the dishes they've pinned. */

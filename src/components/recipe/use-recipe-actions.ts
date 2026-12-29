@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { describeError } from '@/api/client';
@@ -8,6 +7,7 @@ import type { Recipe } from '@/api/generated/model';
 import { showAlert } from '@/components/dialog';
 import { track } from '@/lib/analytics';
 import { scaledItems, validateMealForm } from '@/lib/meal-form';
+import { useRouter } from '@/lib/navigation';
 import { RECIPES_KEY, SAVED_MEALS_LIST_KEY } from '@/lib/query-client';
 
 /** Saves one serving of the recipe as a saved meal, which can then be logged from Saved. */

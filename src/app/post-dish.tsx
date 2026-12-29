@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
@@ -16,6 +15,7 @@ import { TextField } from '@/components/text-field';
 import { spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import { mealTypeForTime } from '@/lib/meals';
+import { useRouter } from '@/lib/navigation';
 import { nutrientSchema } from '@/lib/nutrition';
 import { startPhotoUpload } from '@/lib/photo-uploads';
 import type { PhotoDraft } from '@/lib/photos';

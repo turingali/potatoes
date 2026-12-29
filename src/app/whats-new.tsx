@@ -1,7 +1,7 @@
-import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
 import { Stories } from '@/components/stories';
+import { useRouter } from '@/lib/navigation';
 import { markNewsSeen, NEWS } from '@/lib/whats-new';
 
 /** The latest update, told like the welcome stories. Opening it is enough to count as seen. */

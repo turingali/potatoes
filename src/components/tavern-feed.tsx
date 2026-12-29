@@ -1,4 +1,4 @@
-import { useIsFocused, useRouter } from 'expo-router';
+import { useIsFocused } from 'expo-router';
 import { memo, useState, type ReactElement } from 'react';
 import {
   ActivityIndicator,
@@ -14,6 +14,7 @@ import { describeError } from '@/api/client';
 import type { TavernPost } from '@/api/generated/model';
 import { spacing } from '@/constants/theme';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
+import { useRouter } from '@/lib/navigation';
 import { useTavernFeed, type TavernSource } from '@/lib/tavern';
 import { themedStyles, useColors } from '@/lib/theme';
 

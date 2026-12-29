@@ -1,5 +1,4 @@
 import { format, isToday, isYesterday } from 'date-fns';
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
@@ -33,6 +32,7 @@ import {
   type MealFormValues,
 } from '@/lib/meal-form';
 import { defaultEatenAt, formatAmount, formatNumber, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
+import { useRouter } from '@/lib/navigation';
 import { formTotals } from '@/lib/nutrition';
 import type { PhotoDraft } from '@/lib/photos';
 import { useSession } from '@/lib/session';

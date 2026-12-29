@@ -1,9 +1,10 @@
-import { useRoute, useRouter } from 'expo-router';
+import { useRoute } from 'expo-router';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BAR_TITLE, border, radius, size, spacing } from '@/constants/theme';
+import { useRouter } from '@/lib/navigation';
 import { themedStyles } from '@/lib/theme';
 import { isDrawnSheet } from '@/lib/typing-sheets';
 

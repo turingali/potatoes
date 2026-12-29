@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { border, faded, iconSize, radius, size, spacing, type ColorName } from '@/constants/theme';
@@ -24,6 +25,9 @@ type Props = {
   compact?: boolean;
 };
 
+/** A second tap this soon after the first is the same tap, so nothing is saved or deleted twice. */
+const SAME_TAP_MS = 400;
+
 export function Button({
   label,
   onPress,
@@ -34,13 +38,18 @@ export function Button({
   compact,
 }: Props) {
   const colors = useColors();
+  const tappedAt = useRef(0);
   const v = VARIANTS[variant];
   const inactive = disabled || loading;
   const fill = (name?: ColorName) => (name ? colors[name] : 'transparent');
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        if (Date.now() - tappedAt.current < SAME_TAP_MS) return;
+        tappedAt.current = Date.now();
+        onPress();
+      }}
       disabled={inactive}
       accessibilityRole="button"
       accessibilityLabel={label}

@@ -1,9 +1,9 @@
-import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
 import type { SavedMeal } from '@/api/generated/model';
 import { radius, spacing } from '@/constants/theme';
 import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
+import { useRouter } from '@/lib/navigation';
 import { themedStyles } from '@/lib/theme';
 
 import { Button } from './button';

@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -14,6 +13,7 @@ import { spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import { useGoals } from '@/lib/goals';
 import { formatNumber } from '@/lib/meals';
+import { useRouter } from '@/lib/navigation';
 import { MAX_GRAMS, MAX_KCAL, NUTRIENT_KEYS, parseNumber, type NutrientKey, type NutrientText } from '@/lib/nutrition';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/theme';

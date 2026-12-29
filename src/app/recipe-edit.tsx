@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
@@ -30,6 +30,7 @@ import {
   type ItemFormValues,
   type RecipeFormValues,
 } from '@/lib/meal-form';
+import { useRouter } from '@/lib/navigation';
 import { uploadRecipePhoto, type PhotoDraft } from '@/lib/photos';
 import { RECIPES_KEY } from '@/lib/query-client';
 import { themedStyles } from '@/lib/theme';

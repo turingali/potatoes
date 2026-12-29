@@ -1,12 +1,12 @@
 import { format } from 'date-fns';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
 import { Image as PixelImage, Pressable, View } from 'react-native';
 
 import type { TavernPost } from '@/api/generated/model';
 import { faded, radius, spacing } from '@/constants/theme';
 import { FOOD_SPRITES } from '@/lib/food-sprites';
 import { mealSprite } from '@/lib/meal-sprite';
+import { useRouter } from '@/lib/navigation';
 import { usePendingPhoto } from '@/lib/photo-uploads';
 import { themedStyles } from '@/lib/theme';
 
