@@ -23,7 +23,7 @@ function set(next: RemovedMeals) {
   removed = next;
   listeners.forEach((l) => l());
   try {
-    file().write(JSON.stringify(next));
+    file().writeSync(JSON.stringify(next));
   } catch (e) {
     // They only come back the next time the app opens.
     console.warn('Could not keep removed meals', e);
