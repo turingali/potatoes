@@ -1,4 +1,4 @@
-import { Children, Fragment, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { border, card, iconSize, size, spacing } from '@/constants/theme';
@@ -14,7 +14,7 @@ export function ListGroup({ children, inset = spacing.lg }: { children: ReactNod
   return (
     <View style={styles.group}>
       {rows.map((row, i) => (
-        <Fragment key={i}>
+        <Fragment key={isValidElement(row) ? row.key : i}>
           {i > 0 ? <View style={[styles.divider, { marginLeft: inset }]} /> : null}
           {row}
         </Fragment>

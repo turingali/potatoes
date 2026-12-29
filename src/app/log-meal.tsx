@@ -54,7 +54,7 @@ function LogFromSaved({ savedId, day, mealType }: { savedId: string; day: Date; 
       key={query.data.id}
       mode={{ kind: 'log', day }}
       initial={savedMealToForm(query.data, mealType)}
-      fromSaved={{ id: query.data.id, name: query.data.name }}
+      fromSaved={query.data.id}
     />
   );
 }

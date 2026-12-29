@@ -23,9 +23,6 @@ import { removeMealPhoto, type PhotoDraft } from '@/lib/photos';
 import { COOKS_KEY, MEALS_LIST_KEY, SAVED_MEALS_LIST_KEY, TAVERN_KEY } from '@/lib/query-client';
 import { keepSavedMealPhoto } from '@/lib/saved-meal-photos';
 
-/** The saved meal a log entry was filled in from. */
-export type SavedMealRef = { id: string; name: string };
-
 /**
  * Saves and deletes a logged meal. The meal is saved first and throws if that fails. A photo
  * that can’t be removed only shows an alert, because the meal is already safe.

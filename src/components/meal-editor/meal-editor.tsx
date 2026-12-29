@@ -38,7 +38,7 @@ import { FoodFinder } from './food-finder';
 import { FoodList } from './food-list';
 import { NumberSheet } from './number-sheet';
 import { PhotoFrame } from './photo-frame';
-import { useLoggedMealActions, useSavedMealActions, type SavedMealRef } from './use-meal-actions';
+import { useLoggedMealActions, useSavedMealActions } from './use-meal-actions';
 import { useStep } from './use-step';
 
 export type MealEditorMode =
@@ -50,8 +50,8 @@ export type MealEditorMode =
 type Props = {
   mode: MealEditorMode;
   initial: MealFormValues;
-  /** Set when the form was pre-filled from a saved meal. */
-  fromSaved?: SavedMealRef;
+  /** Id of the saved meal the form was pre-filled from. */
+  fromSaved?: string;
 };
 
 /** Naming a food, typing its numbers, or looking at the whole meal. */
@@ -63,7 +63,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const styles = useStyles();
   const router = useRouter();
 
-  const narrow = useWindowDimensions().width < 360;
+  const narrow = useWindowDimensions().width <= 360;
 
   const isLog = mode.kind === 'log';
   const editing = isLog ? mode.meal : mode.saved;
@@ -78,21 +78,23 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const [draftIndex, setDraftIndex] = useState<number | null>(null);
   // Opening the sheet leaves the keyboard closed, so foods from before are in view.
   const [focusName, setFocusName] = useState(false);
-  // The saved meal this log started from, if any.
-  const [pickedSaved, setPickedSaved] = useState<SavedMealRef | undefined>(fromSaved);
+  // Id of the saved meal this log started from, if any.
+  const [pickedSaved, setPickedSaved] = useState<string | undefined>(fromSaved);
   const [photo, setPhoto] = useState<PhotoDraft>(() => {
     if (isLog && mode.meal?.photo) return { kind: 'saved', photo: mode.meal.photo };
-    return isNewLog && fromSaved ? photoFrom(fromSaved.id) : null;
+    return isNewLog && fromSaved ? photoFrom(fromSaved) : null;
   });
   /** A photo added while logging a saved meal stays with it, even if this entry isn't saved. */
   const changePhoto = (next: PhotoDraft) => {
     setPhoto(next);
-    if (pickedSaved) keepSavedMealPhoto(pickedSaved.id, next?.kind === 'picked' ? next.picked : null);
+    if (pickedSaved) keepSavedMealPhoto(pickedSaved, next?.kind === 'picked' ? next.picked : null);
   };
   const photoPicker = usePhotoPicker(changePhoto);
   const [photoTurned, setPhotoTurned] = useState(false);
   /** Foods added since the page opened, newest last. */
   const [added, setAdded] = useState<string[]>([]);
+  /** The food just added, until the next thing is opened. */
+  const [arriving, setArriving] = useState<string | null>(null);
   const loggedMeal = useLoggedMealActions(isLog ? mode.meal : undefined);
   const savedMeal = useSavedMealActions();
   const saving = loggedMeal.saving || savedMeal.saving;
@@ -125,6 +127,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
 
   const startFood = (focus: boolean) => {
     setLastTotal(totals.kcal);
+    setArriving(null);
     setDraft(newItem());
     setDraftIndex(null);
     setFocusName(focus);
@@ -132,12 +135,14 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   };
 
   const openFood = (index: number) => {
+    setArriving(null);
     setDraft(values.items[index]);
     setDraftIndex(index);
     setStep('numbers');
   };
 
   const rename = () => {
+    setLastTotal(totals.kcal);
     setFocusName(true);
     setStep('name');
   };
@@ -154,7 +159,10 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
       ...v,
       items: draftIndex == null ? [...v.items, food] : v.items.map((it, i) => (i === draftIndex ? food : it)),
     }));
-    if (draftIndex == null) setAdded([...added, food.key]);
+    if (draftIndex == null) {
+      setAdded([...added, food.key]);
+      setArriving(food.key);
+    }
     Keyboard.dismiss();
     showPlate();
   };
@@ -198,7 +206,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
     const form = savedMealToForm(saved, values.mealType);
     setValues(form);
     setLastTotal(formTotals(form.items).kcal);
-    setPickedSaved({ id: saved.id, name: saved.name });
+    setPickedSaved(saved.id);
     if (!photo) setPhoto(photoFrom(saved.id));
     setSubmitted(false);
     Keyboard.dismiss();
@@ -405,6 +413,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
           <FoodList
             items={values.items}
             added={added}
+            arriving={arriving}
             onOpen={(index) => {
               if (!isSecondTap()) openFood(index);
             }}
@@ -467,6 +476,8 @@ const useStyles = themedStyles((colors) => ({
     letterSpacing: -0.6,
     color: colors.text,
     minHeight: size.compact,
+    // About three lines; a longer name scrolls instead of pushing the meal away.
+    maxHeight: 104,
     paddingVertical: 2,
     paddingHorizontal: 0,
     textAlignVertical: 'center',

@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState } from 'react';
+import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
@@ -17,6 +17,8 @@ import { photoSource, usePhotoPicker } from '@/components/meal-photo';
 import { border, iconSize, radius, spacing } from '@/constants/theme';
 import type { PhotoDraft } from '@/lib/photos';
 import { ThemeContext, themedStyles, useColors } from '@/lib/theme';
+
+import { useSecondTap } from './use-step';
 
 type Props = {
   value: PhotoDraft;
@@ -36,26 +38,36 @@ const NARROW = 360;
  * from, or, once there is one, to change or remove it.
  */
 export function PhotoFrame(props: Props) {
+  const theme = use(ThemeContext);
+  /** A removed photo, still drawn while it falls. */
+  const [falling, setFalling] = useState<PhotoDraft>(null);
+  const print = props.value ?? falling;
   // A print is white paper in both themes; an empty place takes the page's colours.
-  return props.value ? (
-    <ThemeContext value="day">
-      <Frame {...props} />
+  return (
+    <ThemeContext value={print ? 'day' : theme}>
+      <Frame {...props} print={print} onFall={setFalling} />
     </ThemeContext>
-  ) : (
-    <Frame {...props} />
   );
 }
 
-function Frame({ value, onChange, picker, disabled, turned, onTurn }: Props) {
+type FrameProps = Props & {
+  /** The photo to draw: the meal's, or one that is falling off. */
+  print: PhotoDraft;
+  onFall: (photo: PhotoDraft) => void;
+};
+
+function Frame({ value, print, onFall, onChange, picker, disabled, turned, onTurn }: FrameProps) {
   const colors = useColors();
   const styles = useStyles();
   const reduceMotion = useReducedMotion();
-  const width = useWindowDimensions().width < NARROW ? 112 : 132;
+  const width = useWindowDimensions().width <= NARROW ? 112 : 132;
   /** "Change" was tapped, so the back asks where the new photo comes from. */
   const [changing, setChanging] = useState(false);
-  const inactive = disabled || picker.busy;
+  // Turning it over, or tapping Change, puts new choices under the same finger.
+  const { mark, isSecondTap } = useSecondTap();
+  const inactive = disabled || picker.busy || (!value && !!print);
 
-  const uri = value ? (value.kind === 'saved' ? value.photo.id : value.picked.uri) : null;
+  const uri = print ? (print.kind === 'saved' ? print.photo.id : print.picked.uri) : null;
   const turn = useSharedValue(turned ? 1 : 0);
   const fall = useSharedValue(0);
   const blank = useSharedValue(0);
@@ -64,17 +76,18 @@ function Frame({ value, onChange, picker, disabled, turned, onTurn }: Props) {
     turn.set(reduceMotion ? Number(turned) : withTiming(Number(turned), { duration: 380, easing: Easing.inOut(Easing.cubic) }));
   }, [turned, reduceMotion, turn]);
 
-  // A new photo develops out of white.
+  // A new photo develops out of white, and the empty place is back where it was once one has fallen.
   const developed = useRef(uri);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (developed.current === uri) return;
     developed.current = uri;
+    if (!uri) fall.set(0);
     if (!uri || reduceMotion) return;
     blank.set(1);
     blank.set(withTiming(0, { duration: 1100, easing: Easing.out(Easing.quad) }));
-  }, [uri, reduceMotion, blank]);
+  }, [uri, reduceMotion, blank, fall]);
 
-  const tilt = value ? TILT.photo : TILT.empty;
+  const tilt = print ? TILT.photo : TILT.empty;
   const drop = useAnimatedStyle(() => ({
     opacity: 1 - fall.get(),
     transform: [{ translateY: 260 * fall.get() }, { rotate: `${38 * fall.get()}deg` }],
@@ -90,6 +103,7 @@ function Frame({ value, onChange, picker, disabled, turned, onTurn }: Props) {
   const white = useAnimatedStyle(() => ({ opacity: interpolate(blank.get(), [0, 0.8, 1], [0, 0.9, 1]) }));
 
   const turnTo = (next: boolean) => {
+    mark();
     setChanging(false);
     onTurn(next);
   };
@@ -101,22 +115,26 @@ function Frame({ value, onChange, picker, disabled, turned, onTurn }: Props) {
 
   const remove = () => {
     turnTo(false);
-    if (reduceMotion) return onChange(null);
-    const gone = () => {
-      onChange(null);
-      fall.set(0);
-    };
+    // Removed right away, so saving or leaving while it falls already counts it as gone.
+    onChange(null);
+    if (reduceMotion) return;
+    onFall(value);
     fall.set(
       withTiming(1, { duration: 450, easing: Easing.in(Easing.quad) }, () => {
-        scheduleOnRN(gone);
+        scheduleOnRN(onFall, null);
       }),
     );
+  };
+
+  const change = () => {
+    mark();
+    setChanging(true);
   };
 
   const choices =
     value && !changing
       ? [
-          { label: 'Change', hint: 'Change photo', onPress: () => setChanging(true) },
+          { label: 'Change', hint: 'Change photo', onPress: change },
           { label: 'Remove', hint: 'Remove photo', onPress: remove, danger: true },
         ]
       : [
@@ -124,7 +142,7 @@ function Frame({ value, onChange, picker, disabled, turned, onTurn }: Props) {
           { label: 'Gallery', hint: 'Choose a photo from your phone', onPress: () => get('library') },
         ];
 
-  const paper = [styles.paper, value ? styles.print : styles.empty];
+  const paper = [styles.paper, print ? styles.print : styles.empty];
 
   return (
     <Animated.View style={[{ width }, drop]}>
@@ -134,16 +152,18 @@ function Frame({ value, onChange, picker, disabled, turned, onTurn }: Props) {
         accessibilityElementsHidden={turned}
         importantForAccessibility={turned ? 'no-hide-descendants' : 'auto'}>
         <Pressable
-          onPress={() => turnTo(true)}
+          onPress={() => {
+            if (!isSecondTap()) turnTo(true);
+          }}
           disabled={inactive}
           accessibilityRole="button"
           accessibilityLabel={value ? 'Your photo' : 'Add a photo'}
           accessibilityHint={value ? 'Shows how to change or remove it' : 'Shows where to get one from'}>
           <View style={styles.picture}>
-            {value ? (
+            {print ? (
               <>
                 <Image
-                  source={value.kind === 'saved' ? photoSource(value.photo) : { uri: value.picked.uri }}
+                  source={print.kind === 'saved' ? photoSource(print.photo) : { uri: print.picked.uri }}
                   style={StyleSheet.absoluteFill}
                   contentFit="cover"
                 />
@@ -151,13 +171,13 @@ function Frame({ value, onChange, picker, disabled, turned, onTurn }: Props) {
               </>
             ) : null}
             {picker.busy ? (
-              <ActivityIndicator color={value ? colors.onPhoto : colors.accent} />
-            ) : value ? null : (
+              <ActivityIndicator color={print ? colors.onPhoto : colors.accent} />
+            ) : print ? null : (
               <Icon name="camera" size={iconSize.lg} color="accent" />
             )}
           </View>
           <HandText size={19} style={styles.caption} maxFontSizeMultiplier={1.1}>
-            {value ? 'yum!' : 'add a photo'}
+            {print ? 'yum!' : 'add a photo'}
           </HandText>
         </Pressable>
       </Animated.View>
@@ -170,10 +190,15 @@ function Frame({ value, onChange, picker, disabled, turned, onTurn }: Props) {
         {choices.map((choice, i) => (
           <Pressable
             key={choice.label}
-            onPress={choice.onPress}
+            onPress={() => {
+              if (!isSecondTap()) choice.onPress();
+            }}
             disabled={inactive}
             accessibilityRole="button"
             accessibilityLabel={choice.hint}
+            // Touching elsewhere turns it back; a screen reader needs its own way.
+            accessibilityActions={[{ name: 'turnBack', label: 'Turn the photo back' }]}
+            onAccessibilityAction={() => turnTo(false)}
             style={({ pressed }) => [styles.choice, i > 0 && styles.second, pressed && styles.pressed]}>
             <HandText size={26} color={choice.danger ? 'danger' : 'ink'} maxFontSizeMultiplier={1.1}>
               {choice.label}
@@ -200,10 +225,7 @@ const useStyles = themedStyles((colors) => ({
     paddingBottom: spacing.xs,
     borderColor: colors.surface,
     backgroundColor: colors.surface,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
+    boxShadow: `0px 4px 12px ${colors.shadow}33`,
   },
   picture: {
     aspectRatio: 1,

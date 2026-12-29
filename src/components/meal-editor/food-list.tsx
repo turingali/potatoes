@@ -23,11 +23,13 @@ type Props = {
   items: ItemFormValues[];
   /** Foods added since the page opened, newest last. In a folded list they come first, to be in view. */
   added: string[];
+  /** The food that was just added, which slides in. */
+  arriving: string | null;
   onOpen: (index: number) => void;
 };
 
 /** What the meal is made of. */
-export function FoodList({ items, added, onOpen }: Props) {
+export function FoodList({ items, added, arriving, onOpen }: Props) {
   const [open, setOpen] = useState(false);
   const foods = items.map((item, index) => ({ item, index }));
   const folds = foods.length > FOLDS_OVER;
@@ -45,7 +47,7 @@ export function FoodList({ items, added, onOpen }: Props) {
             entering={
               unfolded
                 ? FadeInDown.duration(220).delay((place - SHOWN) * 28)
-                : item.key === added.at(-1)
+                : item.key === arriving
                   ? (folds ? FadeInUp : FadeInDown).springify().delay(120)
                   : undefined
             }>
