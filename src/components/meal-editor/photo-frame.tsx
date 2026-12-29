@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -14,6 +14,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { HandText } from '@/components/hand-drawn';
 import { Icon } from '@/components/icon';
 import { photoSource, usePhotoPicker } from '@/components/meal-photo';
+import { PRINT_RATIO, printShadow, usePrintWidth } from '@/components/print';
 import { border, iconSize, radius, spacing } from '@/constants/theme';
 import type { PhotoDraft } from '@/lib/photos';
 import { ThemeContext, themedStyles, useColors } from '@/lib/theme';
@@ -35,14 +36,9 @@ type Props = {
 };
 
 const TILT = { empty: '2deg', photo: '-2.5deg' };
-const MAX_WIDTH = 292;
-/** Room for its tilted corners at the page's edges. */
-const MARGIN = 28;
 /** Far enough that a corner coming forward stays under the page's top edge. */
 const PERSPECTIVE = 2400;
 const EMPTY_HEIGHT = 120;
-/** How tall a photo is for its width. */
-const RATIO = 0.84;
 
 /**
  * The meal's photo as an instant print. Tap it to turn it over: the back says where to get a photo
@@ -74,7 +70,7 @@ function Frame({ value, print, shadow, onFall, onChange, picker, disabled, turne
   const colors = useColors();
   const styles = useStyles();
   const reduceMotion = useReducedMotion();
-  const width = Math.min(MAX_WIDTH, useWindowDimensions().width - 2 * MARGIN);
+  const width = usePrintWidth();
   /** "Change" was tapped, so the back asks where the new photo comes from. */
   const [changing, setChanging] = useState(false);
   // Turning it over, or tapping Change, puts new choices under the same finger.
@@ -85,7 +81,7 @@ function Frame({ value, print, shadow, onFall, onChange, picker, disabled, turne
   const turn = useSharedValue(turned ? 1 : 0);
   const fall = useSharedValue(0);
   const blank = useSharedValue(0);
-  const pictureHeight = print ? (width - 2 * spacing.md) * RATIO : EMPTY_HEIGHT;
+  const pictureHeight = print ? (width - 2 * spacing.md) * PRINT_RATIO : EMPTY_HEIGHT;
   const height = useSharedValue(pictureHeight);
 
   useEffect(() => {
@@ -164,7 +160,7 @@ function Frame({ value, print, shadow, onFall, onChange, picker, disabled, turne
           { label: 'Gallery', hint: 'Choose a photo from your phone', onPress: () => get('library') },
         ];
 
-  const paper = [styles.paper, print ? [styles.print, { boxShadow: `0px 8px 20px ${shadow}4D` }] : styles.empty];
+  const paper = [styles.paper, print ? [styles.print, { boxShadow: printShadow(shadow) }] : styles.empty];
 
   return (
     <Animated.View style={[{ width }, drop]}>

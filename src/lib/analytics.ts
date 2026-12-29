@@ -37,7 +37,11 @@ type Events = {
   supplement_taken: Record<string, never>;
   cook_name_changed: Record<string, never>;
   goals_changed: Record<string, never>;
-  card_shared: { has_photo: boolean; format: 'post' | 'story' };
+  card_shared: {
+    has_photo: boolean;
+    card: 'recipe' | 'print' | 'photo' | 'sticker' | 'day';
+    from: 'meal' | 'tavern' | 'recipe';
+  };
   recipe_import_started: { source: 'text' | 'link' | 'share' | 'upload' | 'retry' | 'retry_upload' };
   recipe_imported: { ok: boolean; failure?: string };
   recipe_edited: Record<string, never>;

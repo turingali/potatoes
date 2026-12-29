@@ -1,29 +1,31 @@
 import { formatDistanceToNowStrict } from 'date-fns';
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Image as PixelImage, Pressable, View } from 'react-native';
 
 import { describeError } from '@/api/client';
 import type { TavernPost } from '@/api/generated/model';
-import { faded, iconSize, note, radius, spacing } from '@/constants/theme';
+import { card, faded, spacing } from '@/constants/theme';
+import { FOOD_SPRITES } from '@/lib/food-sprites';
+import { mealSprite } from '@/lib/meal-sprite';
 import { formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { usePendingPhoto } from '@/lib/photo-uploads';
+import { dishFromPost } from '@/lib/share-dish';
 import { aboutPost, hasMacros, useRemovePost } from '@/lib/tavern';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
-import { CookBadge } from './cook-badge';
 import { showAlert } from './dialog';
-import { Icon } from './icon';
+import { HandButton } from './hand-button';
+import { HandText } from './hand-drawn';
 import { LikeButton } from './like-button';
 import { MacroLine } from './macro-line';
 import { photoSource } from './meal-photo';
 import { PhotoPeek } from './photo-peek';
-import { Sketch } from './hand-drawn';
+import { Print } from './print';
 import { QualityStar } from './quality-star';
-import { ShareCardSheet } from './share-card/share-card-sheet';
-import { RoundButton } from './round-button';
+import { ShareSheet } from './share-card/share-sheet';
 
 type Props = {
   post: TavernPost;
@@ -46,105 +48,103 @@ export function TavernCard({ post, onRemoved }: Props) {
       ? { source: photoSource(post.photo), width: post.photo.width, height: post.photo.height }
       : null;
   const kcal = post.totals.kcal > 0 ? `${formatNumber(post.totals.kcal)} kcal` : null;
-  const ratio = photo?.width && photo.height ? photo.width / photo.height : 4 / 3;
+  const nutrition = kcal || hasMacros(post.totals);
 
   const openCook = () =>
     router.push({ pathname: '/cook/[username]', params: { username: post.cook.username } });
 
   return (
-    <View style={styles.note}>
-      <View style={styles.pin} importantForAccessibility="no-hide-descendants">
-        <Sketch name="pin" size={30} />
-      </View>
-
-      {photo ? (
-        <>
-          <Pressable
-            onPress={() => setPeeking(true)}
-            accessibilityRole="imagebutton"
-            accessibilityLabel={`Photo of ${post.name}. Opens it larger.`}>
-            <Image
-              source={photo.source}
-              style={[styles.photo, { aspectRatio: Math.min(Math.max(ratio, 0.9), 1.6) }]}
-              contentFit="cover"
-              transition={150}
-            />
-          </Pressable>
-          <PhotoPeek
-            visible={peeking}
-            onClose={() => setPeeking(false)}
-            source={photo.source}
-            width={photo.width}
-            height={photo.height}
-            title={post.name}
-            subtitle={`@${post.cook.username}${kcal ? ` · ${kcal}` : ''}`}
-          />
-        </>
-      ) : null}
-
-      <View style={styles.body}>
-        {!post.mine ? (
-          <View style={styles.cookRow}>
+    <View style={styles.dish}>
+      <Print
+        tilt="1.5deg"
+        pinned
+        photo={
+          photo ? (
+            <Pressable
+              onPress={() => setPeeking(true)}
+              accessibilityRole="imagebutton"
+              accessibilityLabel={`Photo of ${post.name}. Opens it larger.`}
+              style={styles.flex}>
+              <Image source={photo.source} style={styles.flex} contentFit="cover" transition={150} />
+            </Pressable>
+          ) : (
+            <View style={styles.noPhoto}>
+              <PixelImage
+                source={{ uri: FOOD_SPRITES[mealSprite(post.name, post.items.map((i) => i.name))] }}
+                style={styles.food}
+                fadeDuration={0}
+                accessible={false}
+              />
+            </View>
+          )
+        }>
+        <HandText size={33} accessibilityRole="header">
+          {post.name}
+        </HandText>
+        <View style={styles.row}>
+          <View style={styles.cookLine}>
             <Pressable
               onPress={openCook}
-              hitSlop={6}
-              accessibilityRole="link"
-              accessibilityLabel={`Cook ${post.cook.username}. Opens their profile.`}
-              style={({ pressed }) => [styles.cook, pressed && styles.pressed]}>
-              <CookBadge username={post.cook.username} pictureUrl={post.cook.pictureUrl} size={28} />
-              <AppText variant="label" numberOfLines={1} style={styles.flexShrink}>
+              disabled={post.mine}
+              hitSlop={12}
+              accessibilityRole={post.mine ? 'text' : 'link'}
+              accessibilityLabel={post.mine ? 'By you' : `Cook ${post.cook.username}. Opens their profile.`}
+              style={({ pressed }) => [styles.flexShrink, pressed && styles.pressed]}>
+              <AppText variant="caption" color="textSecondary" numberOfLines={1}>
                 @{post.cook.username}
               </AppText>
             </Pressable>
             <AppText variant="caption" color="textSecondary">
+              {' · '}
               {when}
             </AppText>
           </View>
-        ) : (
-          <View style={styles.cookRow}>
-            <AppText variant="caption" color="textSecondary">
-              {post.tavernOnly ? 'Posted' : 'Pinned'} {when}
-            </AppText>
-            <RemoveButton post={post} onRemoved={onRemoved} />
-          </View>
-        )}
-
-        <View style={styles.titleRow}>
-          <AppText variant="heading" style={styles.flex}>
-            {post.name}
-          </AppText>
-          <QualityStar totals={post.totals} />
+          <LikeButton post={post} compact />
         </View>
+      </Print>
 
-        {about ? (
-          <AppText variant="caption" color="textSecondary">
-            {about}
-          </AppText>
-        ) : null}
+      {photo ? (
+        <PhotoPeek
+          visible={peeking}
+          onClose={() => setPeeking(false)}
+          source={photo.source}
+          width={photo.width}
+          height={photo.height}
+          title={post.name}
+          subtitle={`@${post.cook.username}${kcal ? ` · ${kcal}` : ''}`}
+        />
+      ) : null}
 
-        <View style={styles.bottomRow}>
-          <View style={styles.macros}>
-            {kcal ? (
-              <AppText variant="label">
-                {kcal}
-              </AppText>
-            ) : null}
-            {hasMacros(post.totals) ? <MacroLine grams={post.totals} /> : null}
-          </View>
-          <LikeButton post={post} />
-          {post.mine ? (
-            <RoundButton icon="share" label={`Share ${post.name} as a picture`} onPress={() => setSharing(true)} />
+      {about || nutrition ? (
+        <View style={styles.details}>
+          {about ? <AppText variant="body">{about}</AppText> : null}
+          {nutrition ? (
+            <View style={styles.numbers}>
+              <View style={styles.flex}>
+                {kcal ? <AppText variant="label">{kcal}</AppText> : null}
+                {hasMacros(post.totals) ? <MacroLine grams={post.totals} /> : null}
+              </View>
+              <QualityStar totals={post.totals} />
+            </View>
           ) : null}
         </View>
-      </View>
-      {post.mine ? <ShareCardSheet post={post} visible={sharing} onClose={() => setSharing(false)} /> : null}
+      ) : null}
+
+      {post.mine ? (
+        <View style={styles.actions}>
+          <HandButton label="Share" hint={`Share ${post.name} as a picture`} onPress={() => setSharing(true)} />
+          <RemoveButton post={post} onRemoved={onRemoved} />
+        </View>
+      ) : null}
+      {post.mine ? (
+        <ShareSheet dish={dishFromPost(post, pending)} visible={sharing} onClose={() => setSharing(false)} />
+      ) : null}
     </View>
   );
 }
 
 /** Takes your dish off the board: deletes a posted dish, or unpins a logged meal. */
 function RemoveButton({ post, onRemoved }: { post: TavernPost; onRemoved: () => void }) {
-  const styles = useStyles();
   const remove = useRemovePost(post);
   const confirm = () =>
     showAlert(
@@ -162,67 +162,56 @@ function RemoveButton({ post, onRemoved }: { post: TavernPost; onRemoved: () => 
       ],
     );
   return (
-    <Pressable
+    <HandButton
+      label={post.tavernOnly ? 'Delete' : 'Take down'}
+      hint={post.tavernOnly ? `Delete ${post.name}` : `Take ${post.name} off the Tavern`}
+      color="danger"
       onPress={confirm}
       disabled={remove.isPending}
-      hitSlop={12}
-      accessibilityRole="button"
-      accessibilityLabel={post.tavernOnly ? `Delete ${post.name}` : `Take ${post.name} off the Tavern`}
-      style={({ pressed }) => (pressed || remove.isPending) && styles.pressed}>
-      <Icon name="trash" size={iconSize.md} color="textSecondary" />
-    </Pressable>
+    />
   );
 }
 
 const useStyles = themedStyles((colors) => ({
-  note: {
-    ...note(colors),
-    paddingTop: spacing.md,
+  dish: {
+    gap: spacing.xl,
   },
-  pin: {
-    position: 'absolute',
-    top: -14,
-    alignSelf: 'center',
-    zIndex: 1,
-  },
-  photo: {
-    width: 'auto',
-    marginHorizontal: spacing.md,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceMuted,
-  },
-  body: {
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  cookRow: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  cook: {
+  cookLine: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  noPhoto: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  food: {
+    width: 96,
+    height: 96,
+  },
+  details: {
+    ...card(colors),
+    gap: spacing.sm,
+    padding: spacing.lg,
+  },
+  numbers: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    flexShrink: 1,
+  },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: spacing.xxl,
   },
   pressed: {
     opacity: faded.pressed,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  bottomRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: spacing.sm,
-  },
-  macros: {
-    flex: 1,
-    gap: spacing.xs,
   },
   flex: {
     flex: 1,
