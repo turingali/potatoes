@@ -1,4 +1,4 @@
-import { addDays, format, isValid, parse, setHours, setMinutes, startOfDay } from 'date-fns';
+import { addDays, format, isToday, isValid, parse, setHours, setMinutes, startOfDay } from 'date-fns';
 
 import { ItemInputUnit, MealInputMealType } from '@/api/generated/model';
 
@@ -69,6 +69,11 @@ const DAY_PARAM_FORMAT = 'yyyy-MM-dd';
 
 export function toDayParam(date: Date): string {
   return format(date, DAY_PARAM_FORMAT);
+}
+
+/** The day Today shows. Today itself is left out, so the page moves on to the new day at midnight. */
+export function pickedDayParam(date: Date): string | undefined {
+  return isToday(date) ? undefined : toDayParam(date);
 }
 
 export function fromDayParam(value: string | string[] | undefined): Date | null {

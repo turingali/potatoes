@@ -2,12 +2,14 @@ import { TabList, Tabs, TabSlot, TabTrigger } from 'expo-router/ui';
 
 import { TabBar, TabButton } from '@/components/tab-bar';
 import { useRecipeShares } from '@/lib/incoming-share';
+import { usePreloadHistory } from '@/lib/preload-history';
 import { usePreloadTavern } from '@/lib/tavern';
 import { themedStyles } from '@/lib/theme';
 
 export default function TabsLayout() {
   const styles = useStyles();
   useRecipeShares();
+  usePreloadHistory();
   usePreloadTavern();
   return (
     <Tabs style={styles.root}>
