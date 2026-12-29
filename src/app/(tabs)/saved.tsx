@@ -1,5 +1,5 @@
-import { useLocalSearchParams, useNavigation } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useCallback, useState, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
 
 import { useListRecipes } from '@/api/generated/endpoints';
@@ -12,6 +12,7 @@ import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { useRouter } from '@/lib/navigation';
 import { useColors } from '@/lib/theme';
 import { useUsualMeals } from '@/lib/use-usual-meals';
+import { inOrder } from '@/lib/usual-meals';
 
 type SavedTab = 'meals' | 'recipes';
 
@@ -27,6 +28,11 @@ export default function SavedScreen() {
   const { tab } = useLocalSearchParams<{ tab?: string }>();
 
   const usual = useUsualMeals();
+  // Logging one changes which is eaten most. The order waits until you come back, so rows stay under your finger.
+  const [order, setOrder] = useState<string[] | null>(null);
+  useFocusEffect(useCallback(() => setOrder(null), []));
+  if (!order && !usual.pending) setOrder(usual.meals.map((m) => m.key));
+  const meals = order ? inOrder(usual.meals, order) : usual.meals;
   const recipes = useListRecipes({
     query: {
       refetchInterval: (q) => (q.state.data?.recipes.some((r) => r.status === 'processing') ? POLL_MS : false),
@@ -45,7 +51,7 @@ export default function SavedScreen() {
           count: usual.pending ? undefined : usual.meals.length,
           page: (
             <Page refreshing={usual.refreshing} onRefresh={usual.refresh}>
-              <UsualMealList meals={usual.meals} pending={usual.pending} failed={usual.failed} retry={usual.refresh} />
+              <UsualMealList meals={meals} pending={usual.pending} failed={usual.failed} retry={usual.refresh} />
             </Page>
           ),
         },

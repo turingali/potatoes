@@ -48,8 +48,8 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
             <Pressable
               key={entry.key}
               onPress={() => {
-                const { name, items, photo } = entry.latest;
-                void logAgain({ name, items, photo: photo ? { kind: 'saved', photo } : null }, day);
+                const { latest, photo } = entry;
+                logAgain({ name: latest.name, items: latest.items, photo: photo && { kind: 'saved', photo } }, day);
               }}
               disabled={busy}
               accessibilityRole="button"

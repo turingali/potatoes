@@ -65,7 +65,7 @@ export function startPhotoUpload(mealId: string, mealName: string, from: PickedP
     if (!wanted()) return undefined;
     const limit = setTimeout(() => abort.abort(), TIME_LIMIT_MS);
     try {
-      const picked = 'url' in from ? await downloadPhoto(from, abort.signal) : from;
+      const picked = 'url' in from ? await downloadPhoto(from, mealId, abort.signal) : from;
       if (!wanted()) return undefined;
       return await uploadMealPhoto(mealId, picked, abort.signal);
     } finally {

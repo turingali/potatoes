@@ -57,3 +57,9 @@ export function matchNames<T extends { name: string }>(list: T[], typed: string)
   const start = keyOf(typed);
   return list.filter((one) => ` ${keyOf(one.name)}`.includes(` ${start}`));
 }
+
+/** The same meals in the order of these keys. Ones that aren't among them come last. */
+export function inOrder(meals: UsualMeal[], keys: string[]): UsualMeal[] {
+  const place = new Map(keys.map((key, i) => [key, i]));
+  return [...meals].sort((a, b) => (place.get(a.key) ?? keys.length) - (place.get(b.key) ?? keys.length));
+}

@@ -72,7 +72,7 @@ export function UsualMealList({ meals, pending, failed, retry }: Props) {
     <View style={styles.list}>
       <ListGroup inset={spacing.lg + THUMB + spacing.md}>
         {meals.map((meal) => (
-          <UsualMealRow key={meal.key} meal={meal} onPress={() => void logAgain({ ...meal, photo: usualMealPhoto(meal) }, new Date())} removable />
+          <UsualMealRow key={meal.key} meal={meal} onPress={() => logAgain({ ...meal, photo: usualMealPhoto(meal) }, new Date())} removable />
         ))}
       </ListGroup>
       <AppText variant="caption" color="textSecondary" style={styles.hint}>

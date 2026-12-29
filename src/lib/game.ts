@@ -4,7 +4,7 @@
  */
 import { addDays, differenceInMinutes, getISOWeek, isAfter, isSameDay, startOfDay, startOfWeek } from 'date-fns';
 
-import type { Goals, Meal, SupplementIntake } from '@/api/generated/model';
+import type { Goals, Meal, Photo, SupplementIntake } from '@/api/generated/model';
 import { formatNumber, toDayParam } from '@/lib/meals';
 import { dayTotals, type DayTotals } from '@/lib/nutrition';
 
@@ -185,19 +185,21 @@ export type HotbarEntry = {
   count: number;
   /** Most recent time it was logged — re-logging copies its foods. */
   latest: Meal;
+  /** From the last time it had one. */
+  photo: Photo | null;
 };
 
 /** Most-logged meals (by name), most frequent first, ties to the most recent. */
 export function hotbarEntries(meals: Meal[], limit = 6): HotbarEntry[] {
   const byName = new Map<string, HotbarEntry>();
-  for (const m of meals) {
+  for (const m of [...meals].sort((a, b) => Date.parse(b.eatenAt) - Date.parse(a.eatenAt))) {
     const key = m.name.trim().toLowerCase();
     const entry = byName.get(key);
     if (!entry) {
-      byName.set(key, { key, name: m.name.trim(), count: 1, latest: m });
+      byName.set(key, { key, name: m.name.trim(), count: 1, latest: m, photo: m.photo ?? null });
     } else {
       entry.count += 1;
-      if (isAfter(new Date(m.eatenAt), new Date(entry.latest.eatenAt))) entry.latest = m;
+      entry.photo ??= m.photo ?? null;
     }
   }
   return [...byName.values()]

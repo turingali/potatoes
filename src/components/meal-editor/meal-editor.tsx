@@ -186,7 +186,8 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
   /** One tap logs a meal from before as it was, so the page has nothing left to ask. */
   const pickMeal = (usual: UsualMeal) => {
     if (isSecondTap()) return;
-    void logAgain({ ...usual, photo: usualMealPhoto(usual) }, day, values.mealType);
+    Keyboard.dismiss();
+    logAgain({ ...usual, photo: usualMealPhoto(usual) }, day, values.mealType);
     allowClosing();
     router.back();
   };
