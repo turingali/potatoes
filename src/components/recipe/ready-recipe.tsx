@@ -9,13 +9,18 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { DoneTick } from '@/components/done-tick';
 import { FOOD_ICON_WIDTH, FoodIcon } from '@/components/food-icon';
+import { HandText } from '@/components/hand-drawn';
 import { Icon, type IconName } from '@/components/icon';
 import { ListGroup } from '@/components/list-group';
 import { photoSource } from '@/components/meal-photo';
+import { Print } from '@/components/print';
 import { SegmentedControl } from '@/components/segmented-control';
+import { ShareSheet } from '@/components/share-card/share-sheet';
 import { border, faded, iconSize, radius, size, spacing } from '@/constants/theme';
-import { formatAmount } from '@/lib/meals';
+import { formatAmount, formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
+import { useSession } from '@/lib/session';
+import { dishFromRecipe } from '@/lib/share-dish';
 import { themedStyles } from '@/lib/theme';
 
 import { NutritionCard } from './nutrition-card';
@@ -36,9 +41,13 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
   const [servings, setServings] = useState(recipe.servings);
   const [celebrating, setCelebrating] = useState(justSaved);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  const [sharing, setSharing] = useState(false);
   const factor = servings / recipe.servings;
 
   const cover = recipe.cover ?? recipe.images[0];
+  const { state } = useSession();
+  const cookName = state.status === 'signedIn' ? state.user.username : null;
+  const about = `Serves ${formatNumber(recipe.servings)} · ${recipe.ingredients.length} ${recipe.ingredients.length === 1 ? 'ingredient' : 'ingredients'}`;
   const others = recipe.images.filter((i) => i.id !== cover?.id);
 
   const toggle = (id: string) =>
@@ -53,22 +62,36 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={[styles.content, styles.readyContent]}>
         {cover ? (
-          <Image
-            source={photoSource(cover)}
-            style={[styles.cover, { aspectRatio: clampRatio(cover.width, cover.height) }]}
-            contentFit="cover"
-            transition={150}
-            accessibilityIgnoresInvertColors
-            accessible={false}
-          />
-        ) : null}
-
-        <View style={styles.titleBlock}>
-          <AppText variant="title" accessibilityRole="header">
-            {recipe.title}
-          </AppText>
-          <SourceLink recipe={recipe} />
-        </View>
+          <View style={styles.printBlock}>
+            <Print
+              tilt="-1.5deg"
+              photo={
+                <Image
+                  source={photoSource(cover)}
+                  style={styles.flex}
+                  contentFit="cover"
+                  transition={150}
+                  accessibilityIgnoresInvertColors
+                  accessible={false}
+                />
+              }>
+              <HandText size={33} accessibilityRole="header">
+                {recipe.title}
+              </HandText>
+              <AppText variant="caption" color="textSecondary">
+                {about}
+              </AppText>
+            </Print>
+            <SourceLink recipe={recipe} />
+          </View>
+        ) : (
+          <View style={styles.titleBlock}>
+            <AppText variant="title" accessibilityRole="header">
+              {recipe.title}
+            </AppText>
+            <SourceLink recipe={recipe} />
+          </View>
+        )}
 
         <NutritionCard recipe={recipe} />
 
@@ -142,7 +165,7 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
             <Button
               label="Share"
               icon="share"
-              onPress={() => router.push({ pathname: '/share-recipe', params: { id: recipe.id } })}
+              onPress={() => setSharing(true)}
             />
           ) : save.saved ? (
             <Button label="Saved · View in Saved" icon="check" variant="secondary" onPress={() => router.push('/saved')} />
@@ -158,6 +181,9 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
             disabled={save.pending}
           />
         ) : null}
+        {recipe.written ? null : (
+          <IconButton icon="share" label="Share as a picture" onPress={() => setSharing(true)} />
+        )}
         <IconButton
           icon="edit"
           label="Edit recipe"
@@ -165,6 +191,19 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
         />
         <IconButton icon="trash" label="Delete recipe" onPress={remove.confirm} disabled={remove.pending} />
       </View>
+      <ShareSheet
+        dish={dishFromRecipe(recipe, cookName)}
+        visible={sharing}
+        onClose={() => setSharing(false)}
+        onSendLink={
+          recipe.written
+            ? () => {
+                setSharing(false);
+                router.push({ pathname: '/share-recipe', params: { id: recipe.id } });
+              }
+            : undefined
+        }
+      />
       {celebrating ? <DoneTick label="Saved" onGone={() => setCelebrating(false)} /> : null}
     </View>
   );
@@ -285,10 +324,11 @@ const useStyles = themedStyles((colors) => ({
   titleBlock: {
     gap: spacing.xs,
   },
-  cover: {
-    width: '100%',
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceMuted,
+  printBlock: {
+    alignItems: 'center',
+    gap: spacing.lg,
+    // Its tilted corner reaches above it.
+    paddingTop: spacing.sm,
   },
   // Ingredients
   servingsRow: {
