@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { Item } from '@/api/generated/model';
 
-import { matchFoods, pastFoods } from './past-foods.ts';
+import { pastFoods } from './past-foods.ts';
 
 const food = (name: string, kcal: number) => ({ name, kcal, amount: 100, unit: 'g' }) as Item;
 const meal = (eatenAt: string, ...items: Item[]) => ({ eatenAt, items });
@@ -24,11 +24,4 @@ test('eaten most first, then newest', () => {
     meal('2026-12-03T08:00:00Z', food('Curd', 100)),
   ]);
   assert.deepEqual(names(foods), ['Roti', 'Curd', 'Dal']);
-});
-
-test('matches the start of any word', () => {
-  const foods = [food('Paneer bhurji', 320), food('Egg bhurji', 200), food('Trail mix', 150)];
-  assert.deepEqual(names(matchFoods(foods, 'BHU')), ['Paneer bhurji', 'Egg bhurji']);
-  assert.deepEqual(names(matchFoods(foods, 'rail')), []);
-  assert.equal(matchFoods(foods, ' ').length, 3);
 });

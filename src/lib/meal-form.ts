@@ -1,9 +1,10 @@
 import { z } from 'zod';
 
-import type { Item, ItemInput, Meal, Recipe, RecipeIngredientInput, SavedMeal } from '@/api/generated/model';
+import type { Item, ItemInput, Meal, Recipe, RecipeIngredientInput } from '@/api/generated/model';
 
 import { MEAL_TYPES, UNITS, type MealType, type Unit } from './meals';
 import { nutrientSchema, parseNumber, portionOf, rescale, type Portion } from './nutrition';
+import type { UsualMeal } from './usual-meals';
 
 /** One item while editing — numbers stay strings while typing. `key` is a stable React key. */
 export type ItemFormValues = {
@@ -224,7 +225,7 @@ export function emptyMealForm(mealType: MealType): MealFormValues {
   return { name: '', mealType, items: [] };
 }
 
-export function mealToForm(meal: Meal): MealFormValues {
+export function mealToForm(meal: Pick<Meal, 'name' | 'items' | 'mealType'>): MealFormValues {
   // Single-item meals named after their item: leave the name blank so it keeps following the item.
   const autoNamed = meal.items.length === 1 && meal.items[0].name === meal.name;
   return {
@@ -234,8 +235,9 @@ export function mealToForm(meal: Meal): MealFormValues {
   };
 }
 
-export function savedMealToForm(saved: SavedMeal, mealType: MealType): MealFormValues {
-  return { name: saved.name, mealType, items: saved.items.map(itemToForm) };
+/** A meal eaten before, to log again now. */
+export function usualMealToForm(meal: UsualMeal, mealType: MealType): MealFormValues {
+  return mealToForm({ ...meal, mealType });
 }
 
 export function hasNutrition(item: ItemFormValues): boolean {

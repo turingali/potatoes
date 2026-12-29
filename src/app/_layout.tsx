@@ -122,7 +122,6 @@ function RootNavigator() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="whats-new" options={{ headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="log-meal" options={typingSheetOptions} />
-          <Stack.Screen name="saved-meal" options={typingSheetOptions} />
           <Stack.Screen name="supplements" options={{ title: 'Supplements', headerBackTitle: 'Back' }} />
           <Stack.Screen name="supplement" options={typingSheetOptions} />
           <Stack.Screen name="post-dish" options={typingSheetOptions} />

@@ -94,10 +94,8 @@ function AddButton() {
   const { date, tab } = useGlobalSearchParams<{ date?: string; tab?: string }>();
 
   const action = (() => {
-    if (pathname.startsWith('/saved')) {
-      return tab === 'recipes'
-        ? { label: 'New recipe', run: () => router.push('/write-recipe') }
-        : { label: 'Create saved meal', run: () => router.push('/saved-meal') };
+    if (pathname.startsWith('/saved') && tab === 'recipes') {
+      return { label: 'New recipe', run: () => router.push('/write-recipe') };
     }
     if (pathname.startsWith('/tavern')) {
       return { label: 'Post a dish', run: () => router.push('/post-dish') };
@@ -108,7 +106,7 @@ function AddButton() {
         router.push({
           pathname: '/log-meal',
           params: {
-            // Today follows the day picked in the strip; History logs to today.
+            // Today follows the day picked in the strip; the other tabs log to today.
             date: pathname === '/' && date ? date : toDayParam(new Date()),
             mealType: mealTypeForTime(new Date()),
           },

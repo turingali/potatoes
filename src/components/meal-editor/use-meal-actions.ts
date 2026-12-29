@@ -4,30 +4,24 @@ import { useState } from 'react';
 import { describeError } from '@/api/client';
 import {
   getGetMealQueryKey,
-  getGetSavedMealQueryKey,
-  getListSavedMealsQueryKey,
   useCreateMeal,
-  useCreateSavedMeal,
   useDeleteMeal,
-  useDeleteSavedMeal,
   useUpdateMeal,
-  useUpdateSavedMeal,
 } from '@/api/generated/endpoints';
-import type { ListSavedMealsOutputBody, Meal, SavedMeal } from '@/api/generated/model';
+import type { Meal } from '@/api/generated/model';
 import { showAlert } from '@/components/dialog';
 import { track } from '@/lib/analytics';
 import type { ParsedMeal } from '@/lib/meal-form';
 import { defaultEatenAt } from '@/lib/meals';
 import { startPhotoUpload } from '@/lib/photo-uploads';
 import { removeMealPhoto, type PhotoDraft } from '@/lib/photos';
-import { COOKS_KEY, MEALS_LIST_KEY, SAVED_MEALS_LIST_KEY, TAVERN_KEY } from '@/lib/query-client';
-import { keepSavedMealPhoto } from '@/lib/saved-meal-photos';
+import { COOKS_KEY, MEALS_LIST_KEY, TAVERN_KEY } from '@/lib/query-client';
 
 /**
  * Saves and deletes a logged meal. The meal is saved first and throws if that fails. A photo
  * that can’t be removed only shows an alert, because the meal is already safe.
  */
-export function useLoggedMealActions(meal: Meal | undefined) {
+export function useMealActions(meal: Meal | undefined) {
   const queryClient = useQueryClient();
   const createMeal = useCreateMeal();
   const updateMeal = useUpdateMeal();
@@ -46,6 +40,11 @@ export function useLoggedMealActions(meal: Meal | undefined) {
       startPhotoUpload(saved.id, saved.name, photo.picked);
       return saved;
     }
+    // Logging a meal again copies its photo.
+    if (photo && !meal) {
+      startPhotoUpload(saved.id, saved.name, photo.photo);
+      return saved;
+    }
     const removed = !photo && !!meal?.photo;
     if (!removed) return saved;
 
@@ -60,7 +59,7 @@ export function useLoggedMealActions(meal: Meal | undefined) {
     }
   };
 
-  const save = async (day: Date, parsed: ParsedMeal, { photo, fromSaved }: { photo: PhotoDraft; fromSaved: boolean }) => {
+  const save = async (day: Date, parsed: ParsedMeal, { photo, again }: { photo: PhotoDraft; again: boolean }) => {
     const eatenAt = meal ? meal.eatenAt : defaultEatenAt(day, parsed.mealType).toISOString();
     const data = { ...parsed, eatenAt, note: meal?.note ?? null };
 
@@ -72,8 +71,8 @@ export function useLoggedMealActions(meal: Meal | undefined) {
       track('meal_logged', {
         meal_type: parsed.mealType,
         items: parsed.items.length,
-        has_photo: photo?.kind === 'picked',
-        from_saved: fromSaved,
+        has_photo: !!photo,
+        again,
       });
     }
 
@@ -97,52 +96,5 @@ export function useLoggedMealActions(meal: Meal | undefined) {
     deleting: deleteMeal.isPending,
     saveError: createMeal.error ?? updateMeal.error,
     deleteError: deleteMeal.error,
-  };
-}
-
-/** Creates, updates and deletes saved meals, keeping the Saved tab in step. Each throws if it fails. */
-export function useSavedMealActions() {
-  const queryClient = useQueryClient();
-  const createSaved = useCreateSavedMeal();
-  const updateSaved = useUpdateSavedMeal();
-  const deleteSaved = useDeleteSavedMeal();
-
-  const refreshList = () => queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
-
-  /** Put an updated saved meal into the cache right away, so the Saved tab never shows the old name. */
-  const showNow = (updated: SavedMeal) => {
-    queryClient.setQueryData(getGetSavedMealQueryKey(updated.id), updated);
-    queryClient.setQueryData<ListSavedMealsOutputBody>(getListSavedMealsQueryKey(), (old) =>
-      old ? { ...old, savedMeals: old.savedMeals.map((m) => (m.id === updated.id ? updated : m)) } : old,
-    );
-  };
-
-  const create = async ({ name, items }: ParsedMeal) => {
-    const created = await createSaved.mutateAsync({ data: { name, items } });
-    void refreshList();
-    return created;
-  };
-
-  const update = async (id: string, { name, items }: ParsedMeal) => {
-    showNow(await updateSaved.mutateAsync({ id, data: { name, items } }));
-    void refreshList();
-  };
-
-  const remove = async (id: string) => {
-    await deleteSaved.mutateAsync({ id });
-    keepSavedMealPhoto(id, null);
-    queryClient.removeQueries({ queryKey: getGetSavedMealQueryKey(id) });
-    void refreshList();
-  };
-
-  return {
-    create,
-    update,
-    remove,
-    saving: createSaved.isPending || updateSaved.isPending,
-    deleting: deleteSaved.isPending,
-    createError: createSaved.error,
-    updateError: updateSaved.error,
-    deleteError: deleteSaved.error,
   };
 }
