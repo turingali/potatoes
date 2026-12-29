@@ -6,14 +6,13 @@ import type { Item } from '@/api/generated/model';
 import { showAlert } from '@/components/dialog';
 
 import { track } from './analytics';
-import { showTabBar } from './hide-on-scroll';
 import { defaultEatenAt, mealTypeForTime, type MealType } from './meals';
 import { dropPhotoUpload, startPhotoUpload } from './photo-uploads';
 import type { PhotoDraft } from './photos';
 import { MEALS_LIST_KEY, queryClient } from './query-client';
 
 /** Long enough to read it and reach Undo. */
-const SHOWN_MS = 6000;
+const SHOWN_MS = 8000;
 
 export type MealToLog = { name: string; items: Item[]; photo: PhotoDraft };
 
@@ -49,7 +48,7 @@ export function useJustLogged() {
 
 export const hideJustLogged = () => show(null);
 
-/** Logs a meal eaten before, with last time's numbers and photo. The message with Undo and Edit shows over the tabs. */
+/** Logs a meal eaten before, with last time's numbers and photo. The message with Undo and Edit shows by the tab bar. */
 export function logAgain(meal: MealToLog, day: Date, mealType = mealTypeForTime(new Date())) {
   const key = mealKey(meal.name);
   const now = new Date();
@@ -63,7 +62,6 @@ export function logAgain(meal: MealToLog, day: Date, mealType = mealTypeForTime(
 
 async function send(meal: MealToLog, shown: JustLogged, retry = false) {
   show(shown);
-  showTabBar();
   const abort = new AbortController();
   const limit = setTimeout(() => abort.abort(), TIME_LIMIT_MS);
   try {

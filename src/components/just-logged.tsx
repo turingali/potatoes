@@ -1,51 +1,65 @@
 import { format, isToday, isYesterday } from 'date-fns';
 import { Pressable, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle } from 'react-native-reanimated';
 
-import { faded, radius, spacing } from '@/constants/theme';
-import { hideJustLogged, undoLogged, useJustLogged } from '@/lib/log-again';
+import { border, faded, iconSize, radius, spacing } from '@/constants/theme';
+import { useSqueezed } from '@/lib/hide-on-scroll';
+import { hideJustLogged, undoLogged, type JustLogged as Logged } from '@/lib/log-again';
 import { MEAL_TYPE_LABELS } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
+import { Icon } from './icon';
 
-/** Says a meal was logged in one tap, with Undo and Edit, just above the tab bar. */
-export function JustLogged({ bottom }: { bottom: number }) {
+type Props = {
+  logged: Logged | null;
+  /** The tab bar's. */
+  width: number;
+  /** The tab bar's height, which the message shares, and the space between the two. */
+  height: number;
+  gap: number;
+};
+
+/** Says a meal was logged in one tap, with Undo and Edit. It sits above the tabs, and beside them once they're squeezed. */
+export function JustLogged({ logged, width, height, gap }: Props) {
   const styles = useStyles();
   const router = useRouter();
-  const logged = useJustLogged();
+  const squeezed = useSqueezed();
+  const place = useAnimatedStyle(() => {
+    const beside = squeezed.get();
+    return { width: width - (height + gap) * beside, bottom: (height + gap) * (1 - beside) };
+  });
   if (!logged) return null;
 
   const { name, mealId, eatenAt, mealType } = logged;
-  const day = isToday(eatenAt) ? 'Today' : isYesterday(eatenAt) ? 'Yesterday' : format(eatenAt, 'EEE d MMM');
+  const day = isToday(eatenAt) ? 'today' : isYesterday(eatenAt) ? 'yesterday' : format(eatenAt, 'd MMM');
   return (
-    <Animated.View
-      entering={FadeInDown.duration(180)}
-      exiting={FadeOutDown.duration(150)}
-      accessibilityLiveRegion="polite"
-      style={[styles.toast, { bottom }]}>
-      <View style={styles.text}>
-        <AppText variant="row" color="onAccent" numberOfLines={1}>
-          {mealId ? 'Logged' : 'Logging'} {name}
-        </AppText>
-        <AppText variant="caption" color="onAccent" numberOfLines={1}>
-          {day} · {MEAL_TYPE_LABELS[mealType]}
-        </AppText>
-      </View>
-      {mealId ? (
-        <>
-          <Action label="Undo" hint={`Undo logging ${name}`} onPress={() => void undoLogged(logged)} />
-          <Action
-            label="Edit"
-            hint={`Edit ${name}`}
-            onPress={() => {
-              hideJustLogged();
-              router.push({ pathname: '/log-meal', params: { id: mealId } });
-            }}
-          />
-        </>
-      ) : null}
+    <Animated.View pointerEvents="box-none" entering={FadeInDown.duration(200)} exiting={FadeOutDown.duration(150)} style={styles.stage}>
+      <Animated.View accessibilityLiveRegion="polite" style={[styles.pill, { height }, place]}>
+        <Icon name="check" size={iconSize.md} color="accent" />
+        <View style={styles.text}>
+          <AppText variant="row" numberOfLines={1}>
+            {name}
+          </AppText>
+          <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+            {mealId ? `Logged ${day} · ${MEAL_TYPE_LABELS[mealType]}` : 'Logging…'}
+          </AppText>
+        </View>
+        {mealId ? (
+          <>
+            <Action label="Undo" hint={`Undo logging ${name}`} onPress={() => void undoLogged(logged)} />
+            <Action
+              label="Edit"
+              hint={`Edit ${name}`}
+              onPress={() => {
+                hideJustLogged();
+                router.push({ pathname: '/log-meal', params: { id: mealId } });
+              }}
+            />
+          </>
+        ) : null}
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -58,7 +72,7 @@ function Action({ label, hint, onPress }: { label: string; hint: string; onPress
       accessibilityRole="button"
       accessibilityLabel={hint}
       style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-      <AppText variant="label" color="onAccent" style={styles.actionText}>
+      <AppText variant="label" color="accent">
         {label}
       </AppText>
     </Pressable>
@@ -66,30 +80,33 @@ function Action({ label, hint, onPress }: { label: string; hint: string; onPress
 }
 
 const useStyles = themedStyles((colors) => ({
-  toast: {
+  stage: {
     position: 'absolute',
-    left: spacing.lg,
-    right: spacing.lg,
-    maxWidth: 480,
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+  },
+  pill: {
+    position: 'absolute',
+    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 56,
     paddingLeft: spacing.lg,
-    paddingRight: spacing.xs,
-    backgroundColor: colors.accentFill,
-    borderRadius: radius.lg,
+    paddingRight: spacing.sm,
+    borderRadius: radius.pill,
+    borderWidth: border.hold,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   text: {
     flex: 1,
-    paddingVertical: spacing.sm,
+    marginLeft: spacing.md,
   },
   action: {
     minHeight: 48,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm,
     justifyContent: 'center',
-  },
-  actionText: {
-    textDecorationLine: 'underline',
   },
   pressed: {
     opacity: faded.pressed,

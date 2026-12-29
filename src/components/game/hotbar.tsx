@@ -1,5 +1,4 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeOutUp } from 'react-native-reanimated';
 
 import type { Meal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
@@ -42,8 +41,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
         style={styles.bleed}>
         {entries.map((entry, i) => {
           const count = dayMeals.filter((m) => mealKey(m.name) === entry.key).length;
-          const mine = justLogged?.key === entry.key ? justLogged : null;
-          const busy = !!mine && !mine.mealId;
+          const busy = justLogged?.key === entry.key && !justLogged.mealId;
           return (
             <Pressable
               key={entry.key}
@@ -73,17 +71,6 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
                     {entry.name}
                   </AppText>
                   {busy ? <View style={styles.slotBusy} /> : null}
-                  {mine?.mealId ? (
-                    <Animated.View
-                      key={mine.mealId}
-                      entering={FadeIn.duration(120)}
-                      exiting={FadeOutUp.duration(500)}
-                      style={styles.pop}>
-                      <HandText size={26} color="accent">
-                        +1
-                      </HandText>
-                    </Animated.View>
-                  ) : null}
                 </View>
               )}
             </Pressable>
@@ -156,11 +143,6 @@ const useStyles = themedStyles((colors) => ({
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.surface,
     opacity: 0.6,
-  },
-  pop: {
-    position: 'absolute',
-    top: 14,
-    alignSelf: 'center',
   },
   // How many are logged on the selected day.
   dayCount: {
