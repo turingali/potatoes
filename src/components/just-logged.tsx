@@ -4,7 +4,7 @@ import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle } from 'react-nativ
 
 import { border, faded, iconSize, radius, spacing } from '@/constants/theme';
 import { useSqueezed } from '@/lib/hide-on-scroll';
-import { hideJustLogged, undoLogged, type JustLogged as Logged } from '@/lib/log-again';
+import { hideJustLogged, isBusy, undoLast, type JustLogged as Logged } from '@/lib/log-again';
 import { MEAL_TYPE_LABELS } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { themedStyles, useColors } from '@/lib/theme';
@@ -21,7 +21,7 @@ type Props = {
   gap: number;
 };
 
-/** Says a meal was logged in one tap, by its check mark, with Undo and Edit. It sits above the tabs, and beside them once they're squeezed. */
+/** Says a meal was logged in one tap, or removed, with Undo. It sits above the tabs, and beside them once they're squeezed. */
 export function JustLogged({ logged, width, height, gap }: Props) {
   const styles = useStyles();
   const colors = useColors();
@@ -33,15 +33,18 @@ export function JustLogged({ logged, width, height, gap }: Props) {
   });
   if (!logged) return null;
 
-  const { name, mealId, eatenAt, mealType } = logged;
+  const { name, mealId, eatenAt, mealType, removed, none } = logged;
+  const busy = isBusy(logged);
+  const added = !removed && !none;
+  const doing = removed ? 'Removing…' : 'Logging…';
   const day = isToday(eatenAt) ? 'Today' : isYesterday(eatenAt) ? 'Yesterday' : format(eatenAt, 'd MMM');
   return (
     <Animated.View pointerEvents="box-none" entering={FadeInDown.duration(200)} exiting={FadeOutDown.duration(150)} style={styles.stage}>
       <Animated.View accessibilityLiveRegion="polite" style={[styles.pill, { height }, place]}>
-        {mealId ? (
-          <Icon name="check" size={iconSize.md} color="accent" />
-        ) : (
+        {busy ? (
           <ActivityIndicator size={iconSize.md} color={colors.accent} />
+        ) : (
+          <Icon name={added ? 'check' : 'trash'} size={iconSize.md} color={added ? 'accent' : 'textSecondary'} />
         )}
         <View style={styles.text}>
           <AppText variant="row" numberOfLines={1} maxFontSizeMultiplier={1.3}>
@@ -52,21 +55,23 @@ export function JustLogged({ logged, width, height, gap }: Props) {
             color="textSecondary"
             numberOfLines={1}
             maxFontSizeMultiplier={1.3}
-            accessibilityLabel={mealId ? `Logged, ${day}, ${MEAL_TYPE_LABELS[mealType]}` : undefined}>
-            {mealId ? `${day} · ${MEAL_TYPE_LABELS[mealType]}` : 'Logging…'}
+            accessibilityLabel={mealId ? `${removed ? 'Removed' : 'Logged'}, ${day}, ${MEAL_TYPE_LABELS[mealType]}` : undefined}>
+            {busy ? doing : none ? `None to remove · ${day}` : removed ? `Removed · ${day}` : `${day} · ${MEAL_TYPE_LABELS[mealType]}`}
           </AppText>
         </View>
         {mealId ? (
           <>
-            <Action label="Undo" hint={`Undo logging ${name}`} onPress={() => void undoLogged(logged)} />
-            <Action
-              label="Edit"
-              hint={`Edit ${name}`}
-              onPress={() => {
-                hideJustLogged();
-                router.push({ pathname: '/log-meal', params: { id: mealId } });
-              }}
-            />
+            <Action label="Undo" hint={`Undo ${removed ? 'removing' : 'logging'} ${name}`} onPress={() => void undoLast(logged)} />
+            {removed ? null : (
+              <Action
+                label="Edit"
+                hint={`Edit ${name}`}
+                onPress={() => {
+                  hideJustLogged();
+                  router.push({ pathname: '/log-meal', params: { id: mealId } });
+                }}
+              />
+            )}
           </>
         ) : null}
       </Animated.View>

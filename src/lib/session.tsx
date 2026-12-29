@@ -21,7 +21,7 @@ import {
   signOut as endServerSession,
 } from '@/api/generated/endpoints';
 import type { User } from '@/api/generated/model';
-import { hideJustLogged } from '@/lib/log-again';
+import { forgetJustLogged } from '@/lib/log-again';
 import { runBrowserAuth, type BrowserProvider } from '@/lib/oauth';
 import { queryClient } from '@/lib/query-client';
 import { forgetRemovedMeals } from '@/lib/removed-meals';
@@ -71,7 +71,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSessionToken(null);
     await Promise.all([SecureStore.deleteItemAsync(TOKEN_KEY), SecureStore.deleteItemAsync(USER_KEY)]);
     queryClient.clear(); // never show one person's cached data to the next
-    hideJustLogged();
+    forgetJustLogged();
     setState({ status: 'signedOut' });
   }, []);
 

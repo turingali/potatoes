@@ -29,6 +29,8 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+export const pendingPhoto = (mealId: string) => pending.get(mealId)?.photo;
+
 /** The photo still uploading for this meal, if any. */
 export function usePendingPhoto(mealId: string): PendingPhoto | undefined {
   return useSyncExternalStore(subscribe, () => pending.get(mealId));

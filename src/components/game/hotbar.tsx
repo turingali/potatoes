@@ -6,19 +6,26 @@ import { HandText } from '@/components/hand-drawn';
 import { MealIcon } from '@/components/meal-icon';
 import { border, card, spacing } from '@/constants/theme';
 import type { HotbarEntry } from '@/lib/game';
-import { logAgain, mealKey, useJustLogged } from '@/lib/log-again';
+import { isBusy, logAgain, mealKey, removeLast, useJustLogged } from '@/lib/log-again';
 import { toDayParam } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { themedStyles } from '@/lib/theme';
+import { useDoubleTap } from '@/lib/use-double-tap';
 
 const HOTBAR_SLOTS = 6;
 const SLOT_SIZE = 88;
 
-/** Your most-logged meals as slots: a tap logs one more on the selected day. */
+/** Your most-logged meals as slots, for the selected day: a tap logs one more, a double tap removes the latest. */
 export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day: Date; dayMeals: Meal[] }) {
   const styles = useStyles();
   const router = useRouter();
   const justLogged = useJustLogged();
+  const tap = useDoubleTap();
+  const isLogged = (entry: HotbarEntry) => dayMeals.some((m) => mealKey(m.name) === entry.key);
+
+  const add = ({ latest, photo }: HotbarEntry) =>
+    logAgain({ name: latest.name, items: latest.items, photo: photo && { kind: 'saved', photo } }, day);
+  const remove = (entry: HotbarEntry) => removeLast(entry.name, day, dayMeals);
   const empty = Math.max(HOTBAR_SLOTS - entries.length, 0);
 
   return (
@@ -31,6 +38,10 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
           <AppText variant="caption" color="textSecondary">
             Your go-to meals land here
           </AppText>
+        ) : entries.some(isLogged) ? (
+          <AppText variant="caption" color="textSecondary">
+            Double tap to remove
+          </AppText>
         ) : null}
       </View>
 
@@ -41,18 +52,17 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
         style={styles.bleed}>
         {entries.map((entry, i) => {
           const count = dayMeals.filter((m) => mealKey(m.name) === entry.key).length;
-          const busy = justLogged?.key === entry.key && !justLogged.mealId;
+          const busy = justLogged?.key === entry.key && isBusy(justLogged);
           return (
             <Pressable
               key={entry.key}
-              onPress={() => {
-                const { latest, photo } = entry;
-                logAgain({ name: latest.name, items: latest.items, photo: photo && { kind: 'saved', photo } }, day);
-              }}
+              onPress={() => tap(entry.key, () => add(entry), () => remove(entry))}
               disabled={busy}
               accessibilityRole="button"
               accessibilityLabel={`${entry.name}, ${count} logged this day`}
               accessibilityHint="Logs one more"
+              accessibilityActions={[{ name: 'activate' }, { name: 'decrement', label: `Remove one ${entry.name}` }]}
+              onAccessibilityAction={({ nativeEvent }) => (nativeEvent.actionName === 'decrement' ? remove(entry) : add(entry))}
               accessibilityState={{ busy }}>
               {({ pressed }) => (
                 <View style={[styles.slot, pressed && styles.slotPressed]}>
@@ -90,7 +100,6 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
           </Pressable>
         ))}
       </ScrollView>
-
     </View>
   );
 }
