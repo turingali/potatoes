@@ -1,6 +1,7 @@
 import { format, isToday, isYesterday } from 'date-fns';
 import { useEffect, useState } from 'react';
-import { BackHandler, Keyboard, TextInput, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Keyboard, TextInput, View } from 'react-native';
+import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 
 import type { Item, Meal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
@@ -9,7 +10,8 @@ import { showAlert } from '@/components/dialog';
 import { Dropdown } from '@/components/dropdown';
 import { ErrorBanner } from '@/components/error-banner';
 import { HandButton } from '@/components/hand-button';
-import { macroA11y, MacroLine } from '@/components/macro-line';
+import { HandText } from '@/components/hand-drawn';
+import { macroA11y, MacroNotes } from '@/components/macro-line';
 import { usePhotoPicker } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
 import { fonts, size, spacing } from '@/constants/theme';
@@ -19,6 +21,7 @@ import {
   itemToForm,
   newItem,
   settleAmount,
+  typedIn,
   usualMealToForm,
   validateMealForm,
   type ItemFormValues,
@@ -60,8 +63,6 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
   const styles = useStyles();
   const router = useRouter();
 
-  const narrow = useWindowDimensions().width <= 360;
-
   const [values, setValues] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
   const { step, setStep, isSecondTap } = useStep<Step>(initial.items.length > 0 ? 'plate' : 'name');
@@ -73,6 +74,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
   const [focusName, setFocusName] = useState(false);
   const [loggedAgain, setLoggedAgain] = useState(again);
   const [photo, setPhoto] = useState(initialPhoto);
+  const [openedPhoto] = useState(initialPhoto);
   const photoPicker = usePhotoPicker(setPhoto);
   const [photoTurned, setPhotoTurned] = useState(false);
   /** Foods added since the page opened, newest last. */
@@ -81,9 +83,16 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
   const [arriving, setArriving] = useState<string | null>(null);
   const { saving, deleting, saveError, deleteError, ...actions } = useMealActions(meal);
   const busy = saving || deleting;
-  const unfinished =
-    draftIndex != null ? draft !== values.items[draftIndex] && draft : draft.name.trim() !== '' && draft;
-  const allowClosing = useConfirmDiscard({ values, photo, unfinished }, busy);
+  /** A logged meal is mostly opened to look at, so Save shows up once something is different. */
+  const contentsWith = (items: ItemFormValues[]) => JSON.stringify({ values: typedIn({ ...values, items }), photo });
+  const contents = contentsWith(values.items);
+  const [opened] = useState(contents);
+  const canSave = !meal || contents !== opened;
+  /** The open food counts too, once it differs from the one in the meal. */
+  const contentsWithDraft =
+    draftIndex != null ? contentsWith(values.items.map((it, i) => (i === draftIndex ? draft : it))) : contents;
+  const newFood = draftIndex == null && draft.name.trim() !== '' && draft;
+  const allowClosing = useConfirmDiscard({ contents: contentsWithDraft, newFood }, busy);
 
   const { data: parsed, errors } = validateMealForm(values);
   const visible = (key: string) => (submitted ? errors[key] : undefined);
@@ -200,11 +209,11 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
     }
 
     try {
-      await actions.save(day, parsed, { photo, again: loggedAgain });
+      await actions.save(day, parsed, { photo, photoChanged: photo !== openedPhoto, again: loggedAgain });
       allowClosing();
       router.back();
     } catch {
-      // The failed mutation's error is shown in the footer.
+      // The failed mutation's error is shown above Save.
     }
   };
 
@@ -221,7 +230,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
             allowClosing();
             router.back();
           } catch {
-            // Shown in the footer.
+            // Shown at the bottom of the page.
           }
         },
       },
@@ -246,7 +255,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
   );
 
   const header = (
-    <View style={styles.headerContent}>
+    <View>
       <TextInput
         value={values.name}
         onChangeText={(t) => setValues((v) => ({ ...v, name: t.replace(/\n/g, ' ') }))}
@@ -267,6 +276,17 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
           {visible('name')}
         </AppText>
       ) : null}
+      <View style={styles.metaRow}>
+        <Dropdown<MealType>
+          value={values.mealType}
+          options={MEAL_TYPES.map((t) => ({ value: t, label: MEAL_TYPE_LABELS[t] }))}
+          onChange={(t) => setValues((v) => ({ ...v, mealType: t }))}
+          accessibilityLabel="Meal"
+        />
+        <AppText variant="caption" color="textSecondary">
+          {whenText(day, meal, values.mealType)}
+        </AppText>
+      </View>
     </View>
   );
 
@@ -276,6 +296,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
     return (
       <View style={styles.flex}>
         <SheetFrame
+          key="food"
           title={renaming ? 'Change the name' : first ? 'What did you eat?' : 'What else?'}
           onClose={renaming || !first ? stepBack : undefined}
           footer={<Button label="Next" onPress={nameDone} disabled={!draft.name.trim()} />}>
@@ -296,40 +317,23 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
   return (
     <View style={styles.flex} onTouchStart={() => setPhotoTurned(false)}>
       <SheetFrame
+        key="meal"
         header={header}
-        footer={
+        floating={
           <>
-            {saveError || deleteError ? (
-              <ErrorBanner title={deleteError ? 'Couldn’t delete' : 'Couldn’t save'} error={saveError ?? deleteError} />
+            {(canSave && saveError) || deleteError ? (
+              <View style={styles.error}>
+                <ErrorBanner title={deleteError ? 'Couldn’t delete' : 'Couldn’t save'} error={saveError ?? deleteError} />
+              </View>
             ) : null}
-            <Button label={meal ? 'Save changes' : 'Save meal'} onPress={save} loading={saving} disabled={deleting} />
+            {canSave ? (
+              <Animated.View entering={meal ? FadeInDown.springify() : undefined} exiting={FadeOutDown.duration(150)}>
+                <Button floating icon="check" label="Save" onPress={save} loading={saving} disabled={deleting} />
+              </Animated.View>
+            ) : null}
           </>
         }>
-        <View style={styles.metaRow}>
-          <Dropdown<MealType>
-            value={values.mealType}
-            options={MEAL_TYPES.map((t) => ({ value: t, label: MEAL_TYPE_LABELS[t] }))}
-            onChange={(t) => setValues((v) => ({ ...v, mealType: t }))}
-            accessibilityLabel="Meal"
-          />
-          <AppText variant="caption" color="textSecondary">
-            {whenText(day, meal, values.mealType)}
-          </AppText>
-        </View>
-
         <View style={styles.hero}>
-          <View style={styles.total} accessible accessibilityLabel={`Total ${totals.kcal} calories, ${macroA11y(totals)}`}>
-            <View style={styles.totalRow}>
-              <CountUp
-                value={totals.kcal}
-                from={lastTotal}
-                style={[styles.totalNumber, narrow && styles.totalNarrow]}
-                maxFontSizeMultiplier={1.1}
-              />
-              <AppText color="textSecondary">kcal</AppText>
-            </View>
-            <MacroLine grams={totals} />
-          </View>
           {/* Touches on the frame reach it first, then the page, which turns it back over. */}
           <View onTouchStart={(e) => e.stopPropagation()}>
             <PhotoFrame
@@ -339,7 +343,15 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
               disabled={busy}
               turned={photoTurned}
               onTurn={setPhotoTurned}
-            />
+              summary={`${totals.kcal} calories, ${macroA11y(totals)}`}>
+              <View style={styles.kcal}>
+                <CountUp value={totals.kcal} from={lastTotal} size={40} />
+                <HandText size={26} color="textSecondary" maxFontSizeMultiplier={1.1}>
+                  kcal
+                </HandText>
+              </View>
+              <MacroNotes grams={totals} />
+            </PhotoFrame>
           </View>
         </View>
         {photoPicker.error ? (
@@ -378,14 +390,12 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
 
         {meal ? (
           <View style={styles.deleteRow}>
-            <Button
-              label="Delete meal"
-              variant="ghost"
-              icon="trash"
-              compact
+            <HandButton
+              label={deleting ? 'Deleting…' : 'Delete'}
+              hint="Delete meal"
+              color="danger"
               onPress={confirmDelete}
-              loading={deleting}
-              disabled={saving}
+              disabled={busy}
             />
           </View>
         ) : null}
@@ -405,9 +415,6 @@ function whenText(day: Date, meal: Meal | undefined, mealType: MealType) {
 const useStyles = themedStyles((colors) => ({
   flex: {
     flex: 1,
-  },
-  headerContent: {
-    gap: spacing.sm,
   },
   titleInput: {
     // No lineHeight: on Android a TextInput with a tight line height clips the top of its text.
@@ -438,29 +445,18 @@ const useStyles = themedStyles((colors) => ({
   hero: {
     // A removed photo falls in front of the list.
     zIndex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
+    // Its tilted corner reaches above it.
+    paddingTop: spacing.lg,
   },
-  total: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  totalRow: {
+  kcal: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: spacing.xs,
+    justifyContent: 'center',
+    gap: spacing.sm,
   },
-  totalNumber: {
-    fontFamily: fonts.sansSemiBold,
-    fontSize: 56,
-    lineHeight: 68,
-    letterSpacing: -1,
-  },
-  totalNarrow: {
-    fontSize: 44,
-    lineHeight: 54,
+  error: {
+    alignSelf: 'stretch',
   },
   deleteRow: {
     alignItems: 'center',

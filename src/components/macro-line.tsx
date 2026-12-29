@@ -4,6 +4,7 @@ import { spacing } from '@/constants/theme';
 import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
+import { HandText } from './hand-drawn';
 import { MACROS } from './nutrition-fields';
 
 type Grams = { proteinG: number; carbsG: number; fatG: number; fiberG: number };
@@ -28,11 +29,37 @@ export function MacroLine({ grams }: { grams: Grams }) {
   );
 }
 
+/** The same four with their names, all handwritten, for writing on a meal's photo. */
+export function MacroNotes({ grams }: { grams: Grams }) {
+  return (
+    <View style={styles.notes}>
+      {MACROS.map(({ field, label, color }) => (
+        <View key={field} style={styles.note}>
+          <HandText size={27} color={color} maxFontSizeMultiplier={1.1}>
+            {`${Math.round(grams[field])}g`}
+          </HandText>
+          <HandText size={18} color="textSecondary" maxFontSizeMultiplier={1.1}>
+            {label}
+          </HandText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function macroA11y(g: Grams) {
   return `protein ${Math.round(g.proteinG)} grams, carbs ${Math.round(g.carbsG)} grams, fat ${Math.round(g.fatG)} grams, fiber ${Math.round(g.fiberG)} grams`;
 }
 
 const styles = StyleSheet.create({
+  notes: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+  },
+  note: {
+    flex: 1,
+    alignItems: 'center',
+  },
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',

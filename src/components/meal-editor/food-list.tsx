@@ -15,13 +15,13 @@ import { checkEnergy, parseNumber, parseNutrients } from '@/lib/nutrition';
 import { themedStyles } from '@/lib/theme';
 
 /** A longer list folds down to its first few foods. */
-const FOLDS_OVER = 5;
-const SHOWN = 4;
+const FOLDS_OVER = 4;
+const SHOWN = 3;
 const PILE = 4;
 
 type Props = {
   items: ItemFormValues[];
-  /** Foods added since the page opened, newest last. In a folded list they come first, to be in view. */
+  /** Foods added since the page opened, newest last. */
   added: string[];
   /** The food that was just added, which slides in. */
   arriving: string | null;
@@ -33,7 +33,11 @@ export function FoodList({ items, added, arriving, onOpen }: Props) {
   const [open, setOpen] = useState(false);
   const foods = items.map((item, index) => ({ item, index }));
   const folds = foods.length > FOLDS_OVER;
-  if (folds) foods.sort((a, b) => added.indexOf(b.item.key) - added.indexOf(a.item.key));
+  // What was just added comes first, to be in view, then the foods that count most.
+  if (folds) {
+    const kcal = (item: ItemFormValues) => parseNumber(item.kcal) ?? 0;
+    foods.sort((a, b) => added.indexOf(b.item.key) - added.indexOf(a.item.key) || kcal(b.item) - kcal(a.item));
+  }
   const shown = folds && !open ? foods.slice(0, SHOWN) : foods;
   const hidden = foods.slice(shown.length);
 

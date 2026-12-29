@@ -23,10 +23,12 @@ type Props = {
   loading?: boolean;
   disabled?: boolean;
   compact?: boolean;
+  /** A pill over the page instead of a button in it. */
+  floating?: boolean;
 };
 
 /** A second tap this soon after the first is the same tap, so nothing is saved or deleted twice. */
-const SAME_TAP_MS = 400;
+export const SAME_TAP_MS = 400;
 
 export function Button({
   label,
@@ -36,6 +38,7 @@ export function Button({
   loading,
   disabled,
   compact,
+  floating,
 }: Props) {
   const colors = useColors();
   const tappedAt = useRef(0);
@@ -57,6 +60,7 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         compact && styles.compact,
+        floating && [styles.floating, { boxShadow: `0px 6px 16px ${colors.shadow}4D` }],
         {
           backgroundColor: fill(pressed ? v.pressedBg : v.bg),
           borderColor: fill(v.border),
@@ -88,6 +92,11 @@ const styles = StyleSheet.create({
   compact: {
     minHeight: size.compact,
     paddingHorizontal: spacing.md,
+  },
+  floating: {
+    minHeight: size.line,
+    paddingHorizontal: spacing.xxl,
+    borderRadius: radius.pill,
   },
   content: {
     flexDirection: 'row',

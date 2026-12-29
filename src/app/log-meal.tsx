@@ -8,6 +8,7 @@ import { MealEditor } from '@/components/meal-editor/meal-editor';
 import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
 import { emptyMealForm, mealToForm, recipeServingToForm, usualMealToForm } from '@/lib/meal-form';
 import { fromDayParam, MEAL_TYPES, mealTypeForTime, type MealType } from '@/lib/meals';
+import { usePendingPhoto } from '@/lib/photo-uploads';
 import { usualMealPhoto } from '@/lib/photos';
 import { useUsualMeals } from '@/lib/use-usual-meals';
 import type { UsualMeal } from '@/lib/usual-meals';
@@ -34,17 +35,19 @@ export default function LogMealScreen() {
 
 function EditMeal({ id }: { id: string }) {
   const query = useGetMeal(id);
+  const uploading = usePendingPhoto(id)?.photo;
   if (query.isPending) return <LoadingSheet title="Edit meal" />;
-  if (query.isError) {
+  if (!query.data) {
     return <ErrorSheet title="Edit meal" message={describeError(query.error)} retry={query.refetch} />;
   }
+  const { photo } = query.data;
   return (
     <MealEditor
       key={query.data.id}
       day={new Date(query.data.eatenAt)}
       meal={query.data}
       initial={mealToForm(query.data)}
-      initialPhoto={query.data.photo && { kind: 'saved', photo: query.data.photo }}
+      initialPhoto={uploading ? { kind: 'picked', picked: uploading } : photo && { kind: 'saved', photo }}
     />
   );
 }
@@ -80,7 +83,7 @@ function LogAgain({ again, day, mealType }: { again: string; day: Date; mealType
 function LogFromRecipe({ recipeId, day, mealType }: { recipeId: string; day: Date; mealType: MealType }) {
   const query = useGetRecipe(recipeId);
   if (query.isPending) return <LoadingSheet title="Log a meal" />;
-  if (query.isError) {
+  if (!query.data) {
     return <ErrorSheet title="Log a meal" message={describeError(query.error)} retry={query.refetch} />;
   }
   return <MealEditor key={query.data.id} day={day} initial={recipeServingToForm(query.data, mealType)} />;

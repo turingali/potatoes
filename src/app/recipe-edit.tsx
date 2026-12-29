@@ -45,7 +45,7 @@ export default function RecipeEditScreen() {
   const title = check ? 'Check it' : 'Edit recipe';
   const query = useGetRecipe(id);
   if (query.isPending) return <LoadingSheet title={title} />;
-  if (query.isError) {
+  if (!query.data) {
     return <ErrorSheet title={title} message={describeError(query.error)} retry={query.refetch} />;
   }
   return <RecipeEditor key={query.data.id} recipe={query.data} title={title} checking={!!check} />;

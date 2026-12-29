@@ -5,6 +5,7 @@ import { deleteMeal, getGetMealQueryKey, likePost, listCookPosts, listTavern, sh
 import type { LikeState, TavernPage, TavernPost, Totals } from '@/api/generated/model';
 import { track } from '@/lib/analytics';
 import { MEAL_TYPE_LABELS, type MealType } from '@/lib/meals';
+import { dropPhotoUpload } from '@/lib/photo-uploads';
 import { COOKS_KEY, MEALS_LIST_KEY, TAVERN_KEY } from '@/lib/query-client';
 
 export type StarTier = 'silver' | 'gold' | 'top';
@@ -172,7 +173,10 @@ export function useRemovePost(post: TavernPost) {
       else await shareMeal(post.id, { shared: false });
     },
     onSuccess: async () => {
-      if (post.tavernOnly) track('dish_deleted');
+      if (post.tavernOnly) {
+        void dropPhotoUpload(post.id);
+        track('dish_deleted');
+      }
       else track('meal_pinned', { pinned: false });
       await Promise.all(
         [TAVERN_KEY, COOKS_KEY, MEALS_LIST_KEY, getGetMealQueryKey(post.id)].map((queryKey) =>

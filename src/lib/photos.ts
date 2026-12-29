@@ -58,8 +58,8 @@ async function shrink(asset: ImagePicker.ImagePickerAsset): Promise<PickedPhoto>
 }
 
 /** Uploads a picked photo as the meal's photo and returns the updated meal. */
-export function uploadMealPhoto(mealId: string, photo: PickedPhoto): Promise<Meal> {
-  return setMealPhoto(mealId, { photo: asFormFile(photo) });
+export function uploadMealPhoto(mealId: string, photo: PickedPhoto, signal?: AbortSignal): Promise<Meal> {
+  return setMealPhoto(mealId, { photo: asFormFile(photo) }, { signal });
 }
 
 /** The same, for a recipe the person wrote. */
@@ -79,9 +79,14 @@ export function usualMealPhoto(meal: UsualMeal): PhotoDraft {
 }
 
 /** Downloads a photo that's already on the server, to upload it again for another meal. */
-export async function downloadPhoto(photo: Photo): Promise<PickedPhoto> {
-  const file = await File.downloadFileAsync(photo.url, new File(Paths.cache, `again-${photo.id}.jpg`), { idempotent: true });
-  return { uri: file.uri, width: photo.width, height: photo.height };
+export async function downloadPhoto(photo: Photo, signal?: AbortSignal): Promise<PickedPhoto> {
+  try {
+    const to = new File(Paths.cache, `again-${photo.id}.jpg`);
+    const file = await File.downloadFileAsync(photo.url, to, { idempotent: true, signal });
+    return { uri: file.uri, width: photo.width, height: photo.height };
+  } catch {
+    throw new Error('Couldn’t copy the photo from last time. Check your internet and try again.');
+  }
 }
 
 export function removeMealPhoto(mealId: string): Promise<Meal> {
