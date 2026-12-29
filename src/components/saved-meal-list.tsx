@@ -8,7 +8,7 @@ import { themedStyles } from '@/lib/theme';
 
 import { Button } from './button';
 import { GentleError } from './gentle-error';
-import { AddRow, ListGroup, ListRow } from './list-group';
+import { ListGroup, ListRow } from './list-group';
 import { MealIcon } from './meal-icon';
 import { Skeleton } from './skeleton';
 
@@ -71,7 +71,6 @@ export function SavedMealList({ meals, pending, failed, retry }: Props) {
       {meals.map((s) => (
         <SavedMealRow key={s.id} saved={s} onLog={() => log(s)} onEdit={() => edit(s)} />
       ))}
-      <AddRow label="New saved meal" onPress={create} />
     </ListGroup>
   );
 }

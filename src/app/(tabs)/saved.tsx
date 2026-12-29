@@ -43,6 +43,7 @@ export default function SavedScreen() {
           key: 'meals',
           label: 'Meals',
           count: meals.data?.savedMeals.length,
+          action: { label: 'Add', hint: 'New saved meal', onPress: () => router.push('/saved-meal') },
           page: (
             <Page refreshing={meals.isRefetching} onRefresh={() => void meals.refetch()}>
               <SavedMealList

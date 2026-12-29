@@ -85,23 +85,6 @@ export function ListRow({ title, subtitle, leading, value, onPress, accessibilit
   );
 }
 
-/** The last row of a group that adds another item. */
-export function AddRow({ label, onPress }: { label: string; onPress: () => void }) {
-  const styles = useStyles();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
-      <Icon name="add" size={iconSize.sm} color="accent" />
-      <AppText variant="label" color="accent">
-        {label}
-      </AppText>
-    </Pressable>
-  );
-}
-
 const useStyles = themedStyles((colors) => ({
   group: {
     ...card(colors),
@@ -136,12 +119,5 @@ const useStyles = themedStyles((colors) => ({
   },
   pressed: {
     backgroundColor: colors.surfaceMuted,
-  },
-  add: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: size.line,
-    paddingHorizontal: spacing.lg,
   },
 }));

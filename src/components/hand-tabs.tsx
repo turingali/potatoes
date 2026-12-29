@@ -23,7 +23,7 @@ export type HandTab<K extends string> = {
   key: K;
   label: string;
   count?: number;
-  /** A handwritten word across from the titles, there only while this tab is open. */
+  /** A handwritten word across from the titles, for the open tab. */
   action?: HandAction;
 };
 
@@ -58,6 +58,7 @@ const shrunkBy = (width: number, open: number) => {
 export function HandTabs<K extends string>({ tabs, selected, onSelect, position }: Props<K>) {
   /** How wide each title is when open. */
   const [widths, setWidths] = useState<number[]>([]);
+  const action = tabs.find((tab) => tab.key === selected)?.action;
   return (
     <View style={styles.row} accessibilityRole="tablist">
       {tabs.map((tab, index) => (
@@ -72,29 +73,15 @@ export function HandTabs<K extends string>({ tabs, selected, onSelect, position 
           onMeasure={(width) => setWidths((all) => Object.assign([...all], { [index]: width }))}
         />
       ))}
-      {tabs.map((tab, index) =>
-        tab.action ? (
-          <Action key={tab.key} index={index} selected={tab.key === selected} position={position} action={tab.action} />
-        ) : null,
-      )}
+      {action ? <Action action={action} /> : null}
     </View>
   );
 }
 
-type ActionProps = { index: number; selected: boolean; position: SharedValue<number>; action: HandAction };
-
-/** Slides in from the edge along with its tab's page. */
-function Action({ index, selected, position, action }: ActionProps) {
-  const slide = useAnimatedStyle(() => {
-    const open = openness(position.get(), index);
-    return { opacity: open, transform: [{ translateX: 48 * (1 - open) }] };
-  });
+/** Stays put while the pages slide; what it adds follows the open tab. */
+function Action({ action }: { action: HandAction }) {
   return (
-    <Animated.View
-      style={[styles.action, slide]}
-      pointerEvents={selected ? 'auto' : 'none'}
-      accessibilityElementsHidden={!selected}
-      importantForAccessibility={selected ? 'auto' : 'no-hide-descendants'}>
+    <View style={styles.action}>
       <Pressable
         onPress={action.onPress}
         hitSlop={8}
@@ -105,7 +92,7 @@ function Action({ index, selected, position, action }: ActionProps) {
           {action.label}
         </HandText>
       </Pressable>
-    </Animated.View>
+    </View>
   );
 }
 
