@@ -71,6 +71,12 @@ export function updateItem(item: ItemFormValues, field: ItemField, value: string
   return next;
 }
 
+/** The form without its own bookkeeping, to tell whether anything was changed: typing 15 and then 150 again is no change. */
+export const typedIn = (values: MealFormValues) => ({
+  ...values,
+  items: values.items.map((item) => ({ ...item, guessed: undefined, lastAmount: undefined })),
+});
+
 /** When the amount is done being typed: if numbers were entered before the amount, tie them to it now. */
 export function settleAmount(item: ItemFormValues): ItemFormValues {
   return item.portion ? item : { ...item, portion: portionOf(item.amount, item.unit, item) };

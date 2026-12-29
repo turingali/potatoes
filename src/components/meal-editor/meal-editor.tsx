@@ -21,6 +21,7 @@ import {
   itemToForm,
   newItem,
   settleAmount,
+  typedIn,
   usualMealToForm,
   validateMealForm,
   type ItemFormValues,
@@ -73,6 +74,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
   const [focusName, setFocusName] = useState(false);
   const [loggedAgain, setLoggedAgain] = useState(again);
   const [photo, setPhoto] = useState(initialPhoto);
+  const [openedPhoto] = useState(initialPhoto);
   const photoPicker = usePhotoPicker(setPhoto);
   const [photoTurned, setPhotoTurned] = useState(false);
   /** Foods added since the page opened, newest last. */
@@ -82,12 +84,14 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
   const { saving, deleting, saveError, deleteError, ...actions } = useMealActions(meal);
   const busy = saving || deleting;
   const unfinished =
-    draftIndex != null ? draft !== values.items[draftIndex] && draft : draft.name.trim() !== '' && draft;
+    draftIndex != null
+      ? typedIn({ ...values, items: values.items.map((it, i) => (i === draftIndex ? draft : it)) })
+      : draft.name.trim() !== '' && draft;
   /** A logged meal is mostly opened to look at, so Save shows up once something is different. */
-  const contents = JSON.stringify({ values, photo });
+  const contents = JSON.stringify({ values: typedIn(values), photo });
   const [opened] = useState(contents);
   const canSave = !meal || contents !== opened;
-  const allowClosing = useConfirmDiscard({ values, photo, unfinished }, busy);
+  const allowClosing = useConfirmDiscard({ contents, unfinished }, busy);
 
   const { data: parsed, errors } = validateMealForm(values);
   const visible = (key: string) => (submitted ? errors[key] : undefined);
@@ -204,7 +208,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
     }
 
     try {
-      await actions.save(day, parsed, { photo, again: loggedAgain });
+      await actions.save(day, parsed, { photo, photoChanged: photo !== openedPhoto, again: loggedAgain });
       allowClosing();
       router.back();
     } catch {
@@ -291,6 +295,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
     return (
       <View style={styles.flex}>
         <SheetFrame
+          key="food"
           title={renaming ? 'Change the name' : first ? 'What did you eat?' : 'What else?'}
           onClose={renaming || !first ? stepBack : undefined}
           footer={<Button label="Next" onPress={nameDone} disabled={!draft.name.trim()} />}>
@@ -311,10 +316,11 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
   return (
     <View style={styles.flex} onTouchStart={() => setPhotoTurned(false)}>
       <SheetFrame
+        key="meal"
         header={header}
         floating={
           <>
-            {saveError || deleteError ? (
+            {(canSave && saveError) || deleteError ? (
               <View style={styles.error}>
                 <ErrorBanner title={deleteError ? 'Couldn’t delete' : 'Couldn’t save'} error={saveError ?? deleteError} />
               </View>
@@ -439,7 +445,7 @@ const useStyles = themedStyles((colors) => ({
     zIndex: 1,
     alignItems: 'center',
     // Its tilted corner reaches above it.
-    paddingTop: spacing.sm,
+    paddingTop: spacing.lg,
     gap: spacing.xl,
   },
   error: {

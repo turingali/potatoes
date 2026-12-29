@@ -28,7 +28,7 @@ type Props = {
 };
 
 /** A second tap this soon after the first is the same tap, so nothing is saved or deleted twice. */
-const SAME_TAP_MS = 400;
+export const SAME_TAP_MS = 400;
 
 export function Button({
   label,

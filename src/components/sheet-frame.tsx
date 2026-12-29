@@ -1,5 +1,5 @@
 import { useRoute } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -30,6 +30,7 @@ export function SheetFrame({ title, header, footer, floating, onClose, children 
   const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [floatingHeight, setFloatingHeight] = useState(0);
   const drawn = isDrawnSheet(useRoute().name);
 
   const content = (
@@ -49,14 +50,17 @@ export function SheetFrame({ title, header, footer, floating, onClose, children 
         style={styles.flex}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: (footer ? 0 : insets.bottom) + spacing.xl + (floating ? size.line + spacing.lg : 0) },
+          { paddingBottom: (footer ? 0 : insets.bottom) + spacing.xl + (floatingHeight > 0 ? floatingHeight + spacing.lg : 0) },
         ]}
         keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
 
       {floating ? (
-        <View style={[styles.floating, { bottom: insets.bottom + spacing.lg }]} pointerEvents="box-none">
+        <View
+          style={[styles.floating, { bottom: insets.bottom + spacing.lg }]}
+          pointerEvents="box-none"
+          onLayout={(e) => setFloatingHeight(e.nativeEvent.layout.height)}>
           {floating}
         </View>
       ) : null}

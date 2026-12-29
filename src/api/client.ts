@@ -98,12 +98,13 @@ export function describeError(error: unknown): string {
     return fieldErrors?.length ? `${error.detail}: ${fieldErrors.join(', ')}` : error.detail;
   }
   if (isNetworkError(error)) {
+    if (!__DEV__) return 'Couldn’t connect. Check your internet and try again.';
     return `Couldn't reach the server at ${API_BASE_URL}. Check that it's running and your phone is on the same Wi-Fi.`;
   }
   return error instanceof Error ? error.message : String(error);
 }
 
-/** React Native's fetch rejects with this TypeError when no connection could be made. */
+/** Expo's fetch, React Native's and the browser's each say it their own way when no connection could be made. */
 function isNetworkError(error: unknown): boolean {
-  return error instanceof TypeError && /network request failed/i.test(error.message);
+  return error instanceof Error && /^fetch failed:|network request failed|^failed to fetch/i.test(error.message);
 }

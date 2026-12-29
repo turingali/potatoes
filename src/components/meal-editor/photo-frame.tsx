@@ -36,6 +36,8 @@ const TILT = { empty: '2deg', photo: '-2.5deg' };
 const MAX_WIDTH = 292;
 /** Room for its tilted corners at the page's edges. */
 const MARGIN = 28;
+/** Far enough that a corner coming forward stays under the page's top edge. */
+const PERSPECTIVE = 2400;
 const EMPTY_HEIGHT = 120;
 /** How tall a photo is for its width. */
 const RATIO = 0.88;
@@ -110,11 +112,11 @@ function Frame({ value, print, shadow, onFall, onChange, picker, disabled, turne
   }));
   const front = useAnimatedStyle(() => ({
     opacity: turn.get() < 0.5 ? 1 : 0,
-    transform: [{ perspective: 1000 }, { rotateZ: tilt }, { rotateY: `${180 * turn.get()}deg` }],
+    transform: [{ perspective: PERSPECTIVE }, { rotateZ: tilt }, { rotateY: `${180 * turn.get()}deg` }],
   }));
   const back = useAnimatedStyle(() => ({
     opacity: turn.get() < 0.5 ? 0 : 1,
-    transform: [{ perspective: 1000 }, { rotateZ: tilt }, { rotateY: `${180 * turn.get() - 180}deg` }],
+    transform: [{ perspective: PERSPECTIVE }, { rotateZ: tilt }, { rotateY: `${180 * turn.get() - 180}deg` }],
   }));
   const white = useAnimatedStyle(() => ({ opacity: interpolate(blank.get(), [0, 0.8, 1], [0, 0.9, 1]) }));
 
