@@ -78,6 +78,7 @@ const BoardNote = memo(function BoardNote({ post, index, width, clock, source, d
 export function TavernFeed({ source, active = true, header, mineTab, empty, paddingTop = 0, paddingBottom = 0 }: Props) {
   const colors = useColors();
   const styles = useStyles();
+  const router = useRouter();
   const slideTo = useSlideToTab();
   const visible = useIsFocused() && active;
   const [nearTop, setNearTop] = useState(true);
@@ -121,7 +122,7 @@ export function TavernFeed({ source, active = true, header, mineTab, empty, padd
       renderItem={({ item, index }) =>
         item === 'mine' ? (
           <PinnedNote clock={clock} index={index} width={width}>
-            <MyDishesNote live={live} onOpen={() => mineTab && slideTo(mineTab)} />
+            <MyDishesNote live={live} onOpen={() => mineTab && slideTo(mineTab)} onPost={() => router.push('/post-dish')} />
           </PinnedNote>
         ) : typeof item === 'number' ? (
           <PinnedNote clock={clock} index={index} width={width}>

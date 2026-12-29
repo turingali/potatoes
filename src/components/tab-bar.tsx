@@ -12,6 +12,7 @@ import { useRouter } from '@/lib/navigation';
 import { themedStyles } from '@/lib/theme';
 
 import { Icon, type IconName } from './icon';
+import { JustLogged } from './just-logged';
 
 const BAR_HEIGHT = 60;
 /** Space between the bar's edge and the pill or ＋ inside it. */
@@ -29,8 +30,8 @@ export function useTabBarSpace() {
 }
 
 /**
- * Wide floating bar: evenly spaced tab icons with a round ＋ in the middle for the current tab's
- * main action. Scrolling down hides it; scrolling up, or going to another screen, tab or day,
+ * Wide floating bar: evenly spaced tab icons with a round ＋ in the middle that logs a
+ * meal. Scrolling down hides it; scrolling up, or going to another screen, tab or day,
  * brings it back. Receives TabList's props via `asChild`; children are the triggers.
  */
 export function TabBar({ children }: { children?: ReactNode }) {
@@ -48,14 +49,17 @@ export function TabBar({ children }: { children?: ReactNode }) {
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: tabBarHidden.get() * away }] }));
 
   return (
-    <Animated.View pointerEvents="box-none" style={[styles.bar, { bottom }, slide]}>
-      <View pointerEvents="none" style={[styles.fade, { bottom: -bottom, height: away }]} />
-      <View style={styles.track} accessibilityRole="tablist">
-        {tabs.slice(0, middle)}
-        <AddButton />
-        {tabs.slice(middle)}
-      </View>
-    </Animated.View>
+    <>
+      <Animated.View pointerEvents="box-none" style={[styles.bar, { bottom }, slide]}>
+        <View pointerEvents="none" style={[styles.fade, { bottom: -bottom, height: away }]} />
+        <View style={styles.track} accessibilityRole="tablist">
+          {tabs.slice(0, middle)}
+          <AddButton />
+          {tabs.slice(middle)}
+        </View>
+      </Animated.View>
+      <JustLogged bottom={bottom + BAR_HEIGHT + spacing.sm} />
+    </>
   );
 }
 
@@ -86,39 +90,28 @@ export function TabButton({
   );
 }
 
-/** ＋ does the obvious thing for the tab you're on. */
+/** ＋ always logs a meal, whichever tab you're on. */
 function AddButton() {
   const styles = useStyles();
   const router = useRouter();
   const pathname = usePathname();
-  const { date, tab } = useGlobalSearchParams<{ date?: string; tab?: string }>();
+  const { date } = useGlobalSearchParams<{ date?: string }>();
 
-  const action = (() => {
-    if (pathname.startsWith('/saved') && tab === 'recipes') {
-      return { label: 'New recipe', run: () => router.push('/write-recipe') };
-    }
-    if (pathname.startsWith('/tavern')) {
-      return { label: 'Post a dish', run: () => router.push('/post-dish') };
-    }
-    return {
-      label: 'Log a meal',
-      run: () =>
-        router.push({
-          pathname: '/log-meal',
-          params: {
-            // Today follows the day picked in the strip; the other tabs log to today.
-            date: pathname === '/' && date ? date : toDayParam(new Date()),
-            mealType: mealTypeForTime(new Date()),
-          },
-        }),
-    };
-  })();
+  const log = () =>
+    router.push({
+      pathname: '/log-meal',
+      params: {
+        // Today follows the day picked in the strip; the other tabs log to today.
+        date: pathname === '/' && date ? date : toDayParam(new Date()),
+        mealType: mealTypeForTime(new Date()),
+      },
+    });
 
   return (
     <Pressable
-      onPress={action.run}
+      onPress={log}
       accessibilityRole="button"
-      accessibilityLabel={action.label}
+      accessibilityLabel="Log a meal"
       style={({ pressed }) => [styles.add, pressed && styles.addPressed]}>
       <Icon name="add" size={iconSize.lg} color="onAccent" />
     </Pressable>

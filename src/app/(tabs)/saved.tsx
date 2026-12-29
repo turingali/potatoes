@@ -19,8 +19,7 @@ type SavedTab = 'meals' | 'recipes';
 const POLL_MS = 5000;
 
 /**
- * What you usually eat and your recipes, side by side. The tab lives in the URL (?tab=recipes) so
- * the floating ＋ knows whether to log a meal or add a recipe.
+ * What you usually eat and your recipes, side by side. The tab lives in the URL (?tab=recipes).
  */
 export default function SavedScreen() {
   const router = useRouter();

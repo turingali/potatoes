@@ -5,8 +5,10 @@ import { View } from 'react-native';
 import { describeError } from '@/api/client';
 import { useDeleteSavedMeal } from '@/api/generated/endpoints';
 import { radius, spacing } from '@/constants/theme';
-import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
+import { logAgain } from '@/lib/log-again';
+import { formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
+import { usualMealPhoto } from '@/lib/photos';
 import { removeUsualMeal } from '@/lib/removed-meals';
 import { SAVED_MEALS_LIST_KEY } from '@/lib/query-client';
 import { deleteSavedMealPhoto, savedMealPhoto } from '@/lib/saved-meal-photos';
@@ -36,11 +38,6 @@ export function UsualMealList({ meals, pending, failed, retry }: Props) {
   const styles = useStyles();
   const router = useRouter();
 
-  const log = (again?: string) => {
-    const now = new Date();
-    router.push({ pathname: '/log-meal', params: { again, date: toDayParam(now), mealType: mealTypeForTime(now) } });
-  };
-
   if (pending) {
     return (
       <ListGroup>
@@ -67,7 +64,7 @@ export function UsualMealList({ meals, pending, failed, retry }: Props) {
         sketch="potato"
         title="No meals yet"
         body="Every meal you log shows up here by itself, so next time it takes one tap.">
-        <Button label="Log a meal" icon="add" compact onPress={() => log()} />
+        <Button label="Log a meal" icon="add" compact onPress={() => router.push('/log-meal')} />
       </GentleError>
     );
   }
@@ -75,11 +72,11 @@ export function UsualMealList({ meals, pending, failed, retry }: Props) {
     <View style={styles.list}>
       <ListGroup inset={spacing.lg + THUMB + spacing.md}>
         {meals.map((meal) => (
-          <UsualMealRow key={meal.key} meal={meal} onPress={() => log(meal.key)} removable />
+          <UsualMealRow key={meal.key} meal={meal} onPress={() => void logAgain({ ...meal, photo: usualMealPhoto(meal) }, new Date())} removable />
         ))}
       </ListGroup>
       <AppText variant="caption" color="textSecondary" style={styles.hint}>
-        Hold a meal to remove it
+        Tap to log it now. Hold to remove it.
       </AppText>
     </View>
   );
@@ -148,7 +145,7 @@ export function UsualMealRow({ meal, onPress, removable }: RowProps) {
       value={kcal}
       onPress={onPress}
       accessibilityLabel={`Log ${meal.name}${kcal ? `, ${kcal}` : ''}: ${items}`}
-      accessibilityHint="Opens it ready to log"
+      accessibilityHint="Logs it with the same numbers as last time"
       hold={removable ? { label: 'Remove from this list', onHold: confirmRemove } : undefined}
     />
   );

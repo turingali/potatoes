@@ -21,7 +21,6 @@ type SaveOptions = {
   photo: PhotoDraft;
   /** It isn't the photo the meal opened with. */
   photoChanged: boolean;
-  again: boolean;
 };
 
 /**
@@ -49,11 +48,6 @@ export function useMealActions(meal: Meal | undefined) {
       startPhotoUpload(saved.id, saved.name, photo.picked);
       return saved;
     }
-    // Logging a meal again copies its photo.
-    if (photo) {
-      startPhotoUpload(saved.id, saved.name, photo.photo);
-      return saved;
-    }
     if (!meal) return saved;
 
     setPhotoSaving(true);
@@ -68,7 +62,7 @@ export function useMealActions(meal: Meal | undefined) {
     }
   };
 
-  const save = async (day: Date, parsed: ParsedMeal, { photo, photoChanged, again }: SaveOptions) => {
+  const save = async (day: Date, parsed: ParsedMeal, { photo, photoChanged }: SaveOptions) => {
     deleteMeal.reset();
     const eatenAt = meal ? meal.eatenAt : defaultEatenAt(day, parsed.mealType).toISOString();
     const data = { ...parsed, eatenAt, note: meal?.note ?? null };
@@ -82,7 +76,6 @@ export function useMealActions(meal: Meal | undefined) {
         meal_type: parsed.mealType,
         items: parsed.items.length,
         has_photo: !!photo,
-        again,
       });
     }
 
