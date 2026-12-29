@@ -23,6 +23,7 @@ import {
 import type { User } from '@/api/generated/model';
 import { runBrowserAuth, type BrowserProvider } from '@/lib/oauth';
 import { queryClient } from '@/lib/query-client';
+import { deleteSavedMealPhotos } from '@/lib/saved-meal-photos';
 
 const TOKEN_KEY = 'potatoes.session';
 const USER_KEY = 'potatoes.user';
@@ -194,6 +195,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         // Not signed in with Google on this device.
       }
     }
+    deleteSavedMealPhotos();
     await clearLocal();
   }, [clearLocal]);
 

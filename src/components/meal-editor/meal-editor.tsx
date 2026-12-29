@@ -33,6 +33,7 @@ import { defaultEatenAt, formatAmount, formatNumber, MEAL_TYPE_LABELS, MEAL_TYPE
 import { useRouter } from '@/lib/navigation';
 import { checkEnergy, formTotals, parseNumber, parseNutrients } from '@/lib/nutrition';
 import type { PhotoDraft } from '@/lib/photos';
+import { keepSavedMealPhoto, savedMealPhoto } from '@/lib/saved-meal-photos';
 import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
 import { useConfirmDiscard } from '@/lib/unsaved-changes';
@@ -82,9 +83,16 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const [addToSaved, setAddToSaved] = useState(false);
   // Off by default: edits while logging from a saved meal only change this entry unless asked.
   const [alsoUpdateSaved, setAlsoUpdateSaved] = useState(false);
-  const savedPhoto = isLog ? mode.meal?.photo : undefined;
-  const [photo, setPhoto] = useState<PhotoDraft>(savedPhoto ? { kind: 'saved', photo: savedPhoto } : null);
-  const photoPicker = usePhotoPicker(setPhoto);
+  const [photo, setPhoto] = useState<PhotoDraft>(() => {
+    if (isLog && mode.meal?.photo) return { kind: 'saved', photo: mode.meal.photo };
+    return isNewLog && fromSaved ? photoFrom(fromSaved.id) : null;
+  });
+  /** A photo added while logging a saved meal stays with it, even if this entry isn't saved. */
+  const changePhoto = (next: PhotoDraft) => {
+    setPhoto(next);
+    if (pickedSaved) keepSavedMealPhoto(pickedSaved.id, next?.kind === 'picked' ? next.picked : null);
+  };
+  const photoPicker = usePhotoPicker(changePhoto);
   const { state: session } = useSession();
   const cookName = session.status === 'signedIn' ? session.user.username : null;
   const wasPinned = isLog && !!mode.meal?.sharedAt;
@@ -110,7 +118,11 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const deleteError = loggedMeal.deleteError ?? savedMeal.deleteError;
   const unfinished =
     draftIndex != null ? draft !== values.items[draftIndex] && draft : draft.name.trim() !== '' && draft;
-  const allowClosing = useConfirmDiscard({ values, photo, pinned, unfinished }, busy);
+  const allowClosing = useConfirmDiscard(
+    // A saved meal keeps its photo either way, so going back doesn't lose it.
+    { values, photo: pickedSaved ? null : photo, pinned, unfinished },
+    busy,
+  );
 
   const { data: parsed, errors } = validateMealForm(values, { requireName: !isLog });
   const visible = (key: string) => (submitted ? errors[key] : undefined);
@@ -198,6 +210,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
     setValues(savedMealToForm(saved, values.mealType));
     setPickedSaved({ id: saved.id, name: saved.name });
     setAlsoUpdateSaved(false);
+    if (!photo) setPhoto(photoFrom(saved.id));
     setSubmitted(false);
     Keyboard.dismiss();
     showPlate();
@@ -363,7 +376,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
           <MacroLine grams={totals} />
         </View>
 
-        {isLog && photo ? <MealPhotoField value={photo} onChange={setPhoto} disabled={busy} /> : null}
+        {isLog && photo ? <MealPhotoField value={photo} onChange={changePhoto} disabled={busy} /> : null}
 
         <View style={styles.section}>
           <ListGroup inset={spacing.lg + FOOD_ICON_WIDTH + spacing.md}>
@@ -472,6 +485,12 @@ function Food({ item, onPress }: { item: ItemFormValues; onPress: () => void }) 
       accessibilityHint="Changes its numbers"
     />
   );
+}
+
+/** The photo kept with a saved meal, ready to go on a new entry. */
+function photoFrom(savedId: string): PhotoDraft {
+  const picked = savedMealPhoto(savedId);
+  return picked && { kind: 'picked', picked };
 }
 
 function saveLabel(mode: MealEditorMode) {

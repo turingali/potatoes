@@ -22,6 +22,7 @@ import { defaultEatenAt } from '@/lib/meals';
 import { startPhotoUpload } from '@/lib/photo-uploads';
 import { removeMealPhoto, type PhotoDraft } from '@/lib/photos';
 import { COOKS_KEY, MEALS_LIST_KEY, SAVED_MEALS_LIST_KEY, TAVERN_KEY } from '@/lib/query-client';
+import { keepSavedMealPhoto } from '@/lib/saved-meal-photos';
 
 /** The saved meal a log entry was filled in from. */
 export type SavedMealRef = { id: string; name: string };
@@ -98,7 +99,8 @@ export function useLoggedMealActions(meal: Meal | undefined) {
       }
     } else if (addToSaved) {
       try {
-        await savedMeals.create(parsed);
+        const created = await savedMeals.create(parsed);
+        if (choices.photo?.kind === 'picked') keepSavedMealPhoto(created.id, choices.photo.picked);
       } catch (e) {
         showAlert(
           'Meal logged',
@@ -172,8 +174,9 @@ export function useSavedMealActions() {
   };
 
   const create = async ({ name, items }: ParsedMeal) => {
-    await createSaved.mutateAsync({ data: { name, items } });
+    const created = await createSaved.mutateAsync({ data: { name, items } });
     void refreshList();
+    return created;
   };
 
   const update = async (id: string, { name, items }: ParsedMeal) => {
@@ -183,6 +186,7 @@ export function useSavedMealActions() {
 
   const remove = async (id: string) => {
     await deleteSaved.mutateAsync({ id });
+    keepSavedMealPhoto(id, null);
     queryClient.removeQueries({ queryKey: getGetSavedMealQueryKey(id) });
     void refreshList();
   };
