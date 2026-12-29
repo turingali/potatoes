@@ -21,7 +21,7 @@ type Props = {
   gap: number;
 };
 
-/** Says a meal was logged in one tap, with Undo and Edit. It sits above the tabs, and beside them once they're squeezed. */
+/** Says a meal was logged in one tap, by its check mark, with Undo and Edit. It sits above the tabs, and beside them once they're squeezed. */
 export function JustLogged({ logged, width, height, gap }: Props) {
   const styles = useStyles();
   const router = useRouter();
@@ -33,17 +33,17 @@ export function JustLogged({ logged, width, height, gap }: Props) {
   if (!logged) return null;
 
   const { name, mealId, eatenAt, mealType } = logged;
-  const day = isToday(eatenAt) ? 'today' : isYesterday(eatenAt) ? 'yesterday' : format(eatenAt, 'd MMM');
+  const day = isToday(eatenAt) ? 'Today' : isYesterday(eatenAt) ? 'Yesterday' : format(eatenAt, 'd MMM');
   return (
     <Animated.View pointerEvents="box-none" entering={FadeInDown.duration(200)} exiting={FadeOutDown.duration(150)} style={styles.stage}>
       <Animated.View accessibilityLiveRegion="polite" style={[styles.pill, { height }, place]}>
         <Icon name="check" size={iconSize.md} color="accent" />
         <View style={styles.text}>
-          <AppText variant="row" numberOfLines={1}>
+          <AppText variant="row" numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {name}
           </AppText>
-          <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-            {mealId ? `Logged ${day} · ${MEAL_TYPE_LABELS[mealType]}` : 'Logging…'}
+          <AppText variant="caption" color="textSecondary" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            {mealId ? `${day} · ${MEAL_TYPE_LABELS[mealType]}` : 'Logging…'}
           </AppText>
         </View>
         {mealId ? (

@@ -1,6 +1,6 @@
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import type { TabTriggerSlotProps } from 'expo-router/ui';
-import { Children, useEffect, type ReactElement, type ReactNode } from 'react';
+import { Children, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -65,7 +65,10 @@ export function TabBar({ children }: { children?: ReactNode }) {
   // How far the open tab's icon is from the middle of the circle.
   const inside = width - border.hold * 2;
   const step = (inside - PAD * 2 - ITEM_HEIGHT - PAD * tabs.length) / tabs.length + PAD;
-  const open = Math.max(0, tabs.findIndex((t) => t.props.href === pathname));
+  // A page opened over the tabs matches none of them; the last one stays.
+  const [open, setOpen] = useState(0);
+  const matched = tabs.findIndex((t) => t.props.href === pathname);
+  if (matched >= 0 && matched !== open) setOpen(matched);
   const center = PAD + step * open + (step - PAD) / 2 + (open >= middle ? ITEM_HEIGHT + PAD : 0);
   const toMiddle = BAR_HEIGHT / 2 - border.hold - center;
 
