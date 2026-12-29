@@ -23,6 +23,7 @@ import {
 import type { User } from '@/api/generated/model';
 import { runBrowserAuth, type BrowserProvider } from '@/lib/oauth';
 import { queryClient } from '@/lib/query-client';
+import { forgetRemovedMeals } from '@/lib/removed-meals';
 import { deleteSavedMealPhotos } from '@/lib/saved-meal-photos';
 
 const TOKEN_KEY = 'potatoes.session';
@@ -196,6 +197,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
     }
     deleteSavedMealPhotos();
+    forgetRemovedMeals();
     await clearLocal();
   }, [clearLocal]);
 

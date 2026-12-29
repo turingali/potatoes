@@ -43,3 +43,12 @@ test('matches the start of any word', () => {
   assert.equal(matchNames(list, 'rail').length, 0);
   assert.equal(matchNames(list, ' ').length, 3);
 });
+
+test('a removed meal stays away until it is logged again', () => {
+  const on = (day: string) => ({ ...meal(`${day}T08:00:00Z`, 'Cake', 300), createdAt: `${day}T08:01:00Z` });
+  const first = on('2026-12-01');
+  const [cake] = usualMeals([first], []);
+  const removed = { [cake.key]: cake.newest };
+  assert.equal(usualMeals([first], [], removed).length, 0);
+  assert.equal(usualMeals([first, on('2026-12-05')], [], removed).length, 1);
+});

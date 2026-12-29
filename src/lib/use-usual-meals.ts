@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 
 import { getListMealsQueryOptions, useListSavedMeals } from '@/api/generated/endpoints';
 
+import { useRemovedMeals } from './removed-meals';
 import { usualMeals } from './usual-meals';
 
 /** The server lists up to 62 days at once, so about a year takes six. */
@@ -27,12 +28,13 @@ export function useUsualMeals() {
     ),
   });
   const saved = useListSavedMeals();
+  const removed = useRemovedMeals();
   const all = [...windows, saved];
 
   const logged = windows.flatMap((w) => w.data?.meals ?? []);
   return {
     logged,
-    meals: usualMeals(logged, saved.data?.savedMeals ?? []),
+    meals: usualMeals(logged, saved.data?.savedMeals ?? [], removed),
     pending: all.some((q) => q.isPending),
     failed: all.some((q) => q.isError && !q.data),
     refreshing: all.some((q) => q.isRefetching),

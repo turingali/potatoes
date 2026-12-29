@@ -12,7 +12,12 @@ export type UsualMeal = {
   savedId: string | null;
   /** How often it was logged. 0 for a saved meal that hasn't been. */
   times: number;
+  /** When its newest entry was made. */
+  newest: number;
 };
+
+/** Meals taken off the list, by key, with what `newest` was then. A newer entry brings one back. */
+export type RemovedMeals = Record<string, number>;
 
 const keyOf = (name: string) => name.trim().toLowerCase();
 
@@ -20,24 +25,31 @@ const keyOf = (name: string) => name.trim().toLowerCase();
  * Every meal once, by name, with the numbers from the last time. The ones eaten most come first,
  * then the newest, then saved meals that were never logged.
  */
-export function usualMeals(logged: Meal[], saved: SavedMeal[]): UsualMeal[] {
+export function usualMeals(logged: Meal[], saved: SavedMeal[], removed: RemovedMeals = {}): UsualMeal[] {
   const meals = new Map<string, UsualMeal>();
   for (const meal of [...logged].sort((a, b) => Date.parse(b.eatenAt) - Date.parse(a.eatenAt))) {
     const known = meals.get(keyOf(meal.name));
+    const newest = Date.parse(meal.createdAt);
     if (known) {
       known.times += 1;
+      known.newest = Math.max(known.newest, newest);
       known.photo ??= meal.photo ?? null;
     } else {
       const { name, items, totals, photo } = meal;
-      meals.set(keyOf(name), { key: keyOf(name), name: name.trim(), items, totals, photo: photo ?? null, savedId: null, times: 1 });
+      meals.set(keyOf(name), { key: keyOf(name), name: name.trim(), items, totals, photo: photo ?? null, savedId: null, times: 1, newest });
     }
   }
-  for (const { id, name, items, totals } of saved) {
+  for (const { id, name, items, totals, createdAt } of saved) {
     const known = meals.get(keyOf(name));
-    if (known) known.savedId ??= id;
-    else meals.set(keyOf(name), { key: keyOf(name), name: name.trim(), items, totals, photo: null, savedId: id, times: 0 });
+    const newest = Date.parse(createdAt);
+    if (known) {
+      known.savedId ??= id;
+      known.newest = Math.max(known.newest, newest);
+    } else meals.set(keyOf(name), { key: keyOf(name), name: name.trim(), items, totals, photo: null, savedId: id, times: 0, newest });
   }
-  return [...meals.values()].sort((a, b) => b.times - a.times);
+  return [...meals.values()]
+    .filter((m) => !(m.key in removed && m.newest <= removed[m.key]))
+    .sort((a, b) => b.times - a.times);
 }
 
 /** Those with a word that starts with what's typed so far. All of them while nothing is. */
