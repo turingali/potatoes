@@ -70,6 +70,7 @@ const SKETCHES = {
   heart: require('@/assets/pixel-icons/heart.png'),
   leaf: require('@/assets/pixel-icons/leaf.png'),
   medal: require('@/assets/pixel-icons/medal.png'),
+  mug: require('@/assets/pixel-icons/mug.png'),
   paneer: require('@/assets/pixel-icons/paneer.png'),
   pin: require('@/assets/pixel-icons/pin.png'),
   pot: require('@/assets/pixel-icons/pot.png'),
