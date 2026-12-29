@@ -1,4 +1,4 @@
-import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
+import { useGlobalSearchParams, usePathname } from 'expo-router';
 import type { TabTriggerSlotProps } from 'expo-router/ui';
 import { Children, useEffect, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { border, faded, iconSize, radius, spacing } from '@/constants/theme';
 import { showTabBar, tabBarHidden, useKeepTabBarForScreenReaders } from '@/lib/hide-on-scroll';
 import { mealTypeForTime, toDayParam } from '@/lib/meals';
+import { useRouter } from '@/lib/navigation';
 import { themedStyles } from '@/lib/theme';
 
 import { Icon, type IconName } from './icon';

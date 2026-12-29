@@ -1,5 +1,4 @@
 import { format } from 'date-fns';
-import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
@@ -8,6 +7,7 @@ import { HandText, SegmentBar, Sketch } from '@/components/hand-drawn';
 import { border, card, radius, spacing } from '@/constants/theme';
 import type { BossDay, weeklyBoss } from '@/lib/game';
 import { useGoals } from '@/lib/goals';
+import { useRouter } from '@/lib/navigation';
 import { themedStyles, useColors } from '@/lib/theme';
 
 type Boss = ReturnType<typeof weeklyBoss>;

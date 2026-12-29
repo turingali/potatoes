@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -16,6 +15,7 @@ import { photoSource } from '@/components/meal-photo';
 import { SegmentedControl } from '@/components/segmented-control';
 import { border, faded, iconSize, radius, size, spacing } from '@/constants/theme';
 import { formatAmount } from '@/lib/meals';
+import { useRouter } from '@/lib/navigation';
 import { themedStyles } from '@/lib/theme';
 
 import { NutritionCard } from './nutrition-card';

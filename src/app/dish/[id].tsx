@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { describeError } from '@/api/client';
 import { StateMessage } from '@/components/state-message';
 import { TavernCard } from '@/components/tavern-card';
 import { spacing } from '@/constants/theme';
+import { useRouter } from '@/lib/navigation';
 import { useTavernFeed } from '@/lib/tavern';
 import { useColors } from '@/lib/theme';
 

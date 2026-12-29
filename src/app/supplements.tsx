@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,6 +11,7 @@ import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { ListGroup } from '@/components/list-group';
 import { iconSize, radius, size, spacing } from '@/constants/theme';
+import { useRouter } from '@/lib/navigation';
 import { formatDose, hasSupplementNutrition, nutritionSummary } from '@/lib/supplements';
 import { themedStyles, useColors } from '@/lib/theme';
 

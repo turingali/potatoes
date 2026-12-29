@@ -1,6 +1,5 @@
 import { formatDistanceToNowStrict } from 'date-fns';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -8,6 +7,7 @@ import { describeError } from '@/api/client';
 import type { TavernPost } from '@/api/generated/model';
 import { faded, iconSize, note, radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
+import { useRouter } from '@/lib/navigation';
 import { usePendingPhoto } from '@/lib/photo-uploads';
 import { aboutPost, hasMacros, useRemovePost } from '@/lib/tavern';
 import { themedStyles } from '@/lib/theme';

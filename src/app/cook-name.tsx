@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -11,6 +10,7 @@ import { SheetFrame } from '@/components/sheet-frame';
 import { TextField } from '@/components/text-field';
 import { spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
+import { useRouter } from '@/lib/navigation';
 import { queryClient, TAVERN_KEY } from '@/lib/query-client';
 import { useSession } from '@/lib/session';
 import { cookNameError } from '@/lib/tavern';

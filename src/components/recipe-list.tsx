@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import Animated, {
@@ -13,6 +12,7 @@ import Animated, {
 import type { RecipeSummary } from '@/api/generated/model';
 import { radius, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
+import { useRouter } from '@/lib/navigation';
 import { FAILURE_COPY, formatServings, WRITTEN_FAILURE_COPY } from '@/lib/recipes';
 import { themedStyles } from '@/lib/theme';
 

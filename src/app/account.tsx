@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -25,6 +24,7 @@ import { ListGroup } from '@/components/list-group';
 import { card, size, spacing } from '@/constants/theme';
 import { useGoals } from '@/lib/goals';
 import { formatNumber } from '@/lib/meals';
+import { useRouter } from '@/lib/navigation';
 import { PROVIDER_LABELS, type BrowserProvider } from '@/lib/oauth';
 import { useSession } from '@/lib/session';
 import { themedStyles } from '@/lib/theme';

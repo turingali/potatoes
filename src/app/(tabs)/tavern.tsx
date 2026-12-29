@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback } from 'react';
 import { BackHandler } from 'react-native';
 
@@ -7,6 +7,7 @@ import { useTabBarSpace } from '@/components/tab-bar';
 import { TavernFeed } from '@/components/tavern-feed';
 import { spacing } from '@/constants/theme';
 import { showTabBar } from '@/lib/hide-on-scroll';
+import { useRouter } from '@/lib/navigation';
 
 type TavernTab = 'everyone' | 'you';
 

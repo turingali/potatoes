@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { format, isToday, isYesterday, startOfMonth } from 'date-fns';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 
 import { describeError } from '@/api/client';
@@ -18,6 +18,7 @@ import { iconSize, radius } from '@/constants/theme';
 import { monthRange } from '@/lib/calendar';
 import { groupByDay, mainMeal, type HistoryDay } from '@/lib/history';
 import { formatNumber, formatTime, toDayParam } from '@/lib/meals';
+import { useRouter } from '@/lib/navigation';
 import { dayTotals, mealHasKcal } from '@/lib/nutrition';
 import { MEALS_LIST_KEY, SUPPLEMENT_INTAKES_KEY } from '@/lib/query-client';
 import { formatDose } from '@/lib/supplements';

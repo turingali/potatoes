@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
 import type { ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
 
@@ -9,6 +9,7 @@ import { SwipeTabs } from '@/components/swipe-tabs';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { spacing } from '@/constants/theme';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
+import { useRouter } from '@/lib/navigation';
 import { useColors } from '@/lib/theme';
 
 type SavedTab = 'meals' | 'recipes';

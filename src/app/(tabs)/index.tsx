@@ -1,5 +1,5 @@
 import { addDays, format, isToday, isYesterday, startOfToday } from 'date-fns';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,6 +27,7 @@ import { useGoals } from '@/lib/goals';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { dayTotals } from '@/lib/nutrition';
 import { dayRange, fromDayParam, MEAL_TYPE_LABELS, MEAL_TYPES, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
+import { useRouter } from '@/lib/navigation';
 import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
 import { useHasNews } from '@/lib/whats-new';

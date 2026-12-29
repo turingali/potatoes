@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import {
@@ -22,6 +21,7 @@ import { TextField } from '@/components/text-field';
 import { RoundButton } from '@/components/round-button';
 import { card, iconSize, size, spacing } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
+import { useRouter } from '@/lib/navigation';
 import { SUPPLEMENT_INTAKES_KEY, SUPPLEMENTS_LIST_KEY } from '@/lib/query-client';
 import {
   DOSE_UNIT_LABELS,

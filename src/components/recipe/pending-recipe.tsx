@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { describeError } from '@/api/client';
@@ -11,6 +11,7 @@ import { showAlert } from '@/components/dialog';
 import { GentleError } from '@/components/gentle-error';
 import { SheetFrame } from '@/components/sheet-frame';
 import { track } from '@/lib/analytics';
+import { useRouter } from '@/lib/navigation';
 import { RECIPES_KEY } from '@/lib/query-client';
 import { FAILURE_COPY, pickVideo, retryWithVideo, WRITTEN_FAILURE_COPY } from '@/lib/recipes';
 
