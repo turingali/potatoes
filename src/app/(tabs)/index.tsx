@@ -30,6 +30,7 @@ import { dayRange, fromDayParam, MEAL_TYPE_LABELS, MEAL_TYPES, mealTypeForTime, 
 import { useRouter } from '@/lib/navigation';
 import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
+import { useToday } from '@/lib/use-today';
 import { useHasNews } from '@/lib/whats-new';
 
 export default function TodayScreen() {
@@ -161,7 +162,7 @@ export default function TodayScreen() {
 
 /** Last 30 days of meals and intakes → streak, hotbar and this week's boss. */
 function useGameData(goals: Goals) {
-  const today = startOfToday();
+  const today = useToday();
   const range = { from: addDays(today, -30).toISOString(), to: addDays(today, 1).toISOString() };
   const meals = useListMeals(range);
   const intakes = useListSupplementIntakes(range);
@@ -169,9 +170,9 @@ function useGameData(goals: Goals) {
 
   const byDay = totalsByDay(meals.data.meals, intakes.data?.intakes ?? []);
   return {
-    streak: currentStreak(byDay),
+    streak: currentStreak(byDay, today),
     hotbar: hotbarEntries(meals.data.meals),
-    boss: weeklyBoss(byDay, goals),
+    boss: weeklyBoss(byDay, goals, today),
   };
 }
 

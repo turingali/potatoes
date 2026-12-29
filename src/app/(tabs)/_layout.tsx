@@ -9,8 +9,8 @@ import { themedStyles } from '@/lib/theme';
 export default function TabsLayout() {
   const styles = useStyles();
   useRecipeShares();
-  usePreloadTavern();
   usePreloadHistory();
+  usePreloadTavern();
   return (
     <Tabs style={styles.root}>
       <TabSlot />

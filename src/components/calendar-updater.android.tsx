@@ -1,13 +1,13 @@
-import { startOfToday, startOfTomorrow } from 'date-fns';
 import { widgetsDirectory } from 'expo-widgets';
 import { use, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { useListMeals } from '@/api/generated/endpoints';
 import { monthRange, photoByDay } from '@/lib/calendar';
 import { deleteCalendarPictures, deleteFile, deleteThumbnails, saveCalendarPicture, thumbnailOf } from '@/lib/calendar-files';
 import { ThemeContext, useColors } from '@/lib/theme';
+import { useToday } from '@/lib/use-today';
 import CalendarWidget from '@/widgets/calendar-widget';
 
 import { CALENDAR_HEIGHT, CALENDAR_INK, CALENDAR_WIDTH, CalendarPicture } from './calendar-picture';
@@ -122,23 +122,6 @@ function CalendarDrawer() {
       />
     </View>
   );
-}
-
-/** Today's date, checked again at midnight and each time the app comes back to the front. */
-function useToday() {
-  const [today, setToday] = useState(startOfToday);
-  useEffect(() => {
-    const check = () => setToday((current) => (current.getTime() === startOfToday().getTime() ? current : startOfToday()));
-    const midnight = setTimeout(check, startOfTomorrow().getTime() - Date.now() + 1000);
-    const subscription = AppState.addEventListener('change', (status) => {
-      if (status === 'active') check();
-    });
-    return () => {
-      clearTimeout(midnight);
-      subscription.remove();
-    };
-  }, [today]);
-  return today;
 }
 
 const styles = StyleSheet.create({
