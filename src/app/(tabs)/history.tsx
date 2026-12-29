@@ -2,29 +2,25 @@ import { useQueryClient } from '@tanstack/react-query';
 import { format, isToday, isYesterday, startOfMonth } from 'date-fns';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
 
 import { describeError } from '@/api/client';
 import { useListMeals, useListSupplementIntakes } from '@/api/generated/endpoints';
-import type { Meal, SupplementIntake } from '@/api/generated/model';
-import { AppText } from '@/components/app-text';
+import type { Meal } from '@/api/generated/model';
+import { DateCard, MealPicture } from '@/components/date-card';
 import { GentleError } from '@/components/gentle-error';
 import { Icon } from '@/components/icon';
 import { LiftSheet } from '@/components/lift-sheet';
-import { ListGroup, ListRow } from '@/components/list-group';
-import { MealSection } from '@/components/meal-section';
 import { PhotoCalendar } from '@/components/photo-calendar';
 import { SegmentedControl, type Segment } from '@/components/segmented-control';
 import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
-import { iconSize, radius, spacing } from '@/constants/theme';
+import { iconSize, radius } from '@/constants/theme';
 import { monthRange } from '@/lib/calendar';
-import { groupByDay, type HistoryDay } from '@/lib/history';
+import { groupByDay, mainMeal, type HistoryDay } from '@/lib/history';
 import { formatNumber, formatTime, toDayParam } from '@/lib/meals';
-import { dayTotals } from '@/lib/nutrition';
+import { dayTotals, mealHasKcal } from '@/lib/nutrition';
 import { MEALS_LIST_KEY, SUPPLEMENT_INTAKES_KEY } from '@/lib/query-client';
 import { formatDose } from '@/lib/supplements';
-import { themedStyles } from '@/lib/theme';
 
 type HistoryTab = 'days' | 'meals' | 'supplements';
 
@@ -38,6 +34,58 @@ const EMPTY: Record<HistoryTab, string> = {
   days: 'Nothing logged',
   meals: 'No meals',
   supplements: 'No supplements',
+};
+
+type Card = {
+  id: string;
+  day: Date;
+  /** Pictured on the card; without one it's a supplement. */
+  meal?: Meal;
+  /** Set when the card is one meal, which it opens. */
+  mealId?: string;
+  title: string;
+  amount?: string;
+  detail: string;
+};
+
+const count = (n: number, thing: string) => (n ? `${n} ${thing}${n === 1 ? '' : 's'}` : null);
+
+/** What one day puts in each tab. */
+const CARDS: Record<HistoryTab, (day: HistoryDay) => Card[]> = {
+  days: ({ day, meals, intakes }) => {
+    const { kcal, hasKcal } = dayTotals(meals, intakes);
+    const main = mainMeal(meals);
+    // The pictured meal is named first.
+    const names = main ? [main, ...meals.filter((m) => m !== main)].map((m) => m.name) : intakes.map((i) => i.displayName);
+    return [
+      {
+        id: String(day.getTime()),
+        day,
+        meal: main,
+        title: names.join(', '),
+        amount: hasKcal ? `${formatNumber(kcal)} kcal` : undefined,
+        detail: count(meals.length, 'meal') ?? count(intakes.length, 'supplement') ?? '',
+      },
+    ];
+  },
+  meals: ({ day, meals }) =>
+    meals.map((meal) => ({
+      id: meal.id,
+      day,
+      meal,
+      mealId: meal.id,
+      title: meal.name,
+      amount: mealHasKcal(meal) ? `${formatNumber(meal.totals.kcal)} kcal` : undefined,
+      detail: formatTime(meal.eatenAt),
+    })),
+  supplements: ({ day, intakes }) =>
+    intakes.map((i) => ({
+      id: i.id,
+      day,
+      title: i.displayName,
+      amount: formatDose(i.doseAmount, i.doseUnit),
+      detail: formatTime(i.takenAt),
+    })),
 };
 
 const dayTitle = (day: Date) => (isToday(day) ? 'Today' : isYesterday(day) ? 'Yesterday' : format(day, 'EEE, d MMM'));
@@ -71,36 +119,32 @@ export default function HistoryScreen() {
   const needed = tab === 'days' ? [mealsQuery, intakesQuery] : [tab === 'meals' ? mealsQuery : intakesQuery];
   const failed = needed.find((q) => q.isError);
   const pending = needed.some((q) => q.isPending);
-  const shown = failed || pending ? [] : days.filter((d) => tab === 'days' || d[tab === 'meals' ? 'meals' : 'intakes'].length > 0);
+  const cards = failed || pending ? [] : days.flatMap(CARDS[tab]);
 
   return (
-    <LiftSheet<HistoryDay[]>
+    <LiftSheet<Card>
       title="History"
       path="/history"
       handle={{ lift: 'Show the whole list', lower: 'Show the calendar' }}
       behind={<PhotoCalendar month={month} onMonth={setMonth} onOpenDay={openDay} />}
       header={<SegmentedControl segments={TABS} selected={tab} onSelect={setTab} />}
       listKey={`${tab} ${month.getTime()}`}
-      // Days are rows of one card; the other tabs give each day its own.
-      data={shown.length === 0 ? [] : tab === 'days' ? [shown] : shown.map((d) => [d])}
-      keyExtractor={(group) => String(group[0].day.getTime())}
-      renderItem={({ item: group }) =>
-        tab === 'days' ? (
-          <ListGroup>
-            {group.map((d) => (
-              <DayRow key={d.day.getTime()} {...d} onPress={() => openDay(d.day)} />
-            ))}
-          </ListGroup>
-        ) : tab === 'meals' ? (
-          <MealSection
-            title={dayTitle(group[0].day)}
-            meals={group[0].meals}
-            onPressMeal={(meal) => router.push({ pathname: '/log-meal', params: { id: meal.id } })}
-          />
-        ) : (
-          <IntakeSection {...group[0]} onPress={() => openDay(group[0].day)} />
-        )
-      }
+      data={cards}
+      keyExtractor={(c) => c.id}
+      renderItem={({ item: { meal, mealId, day, title, amount, detail } }) => (
+        <DateCard
+          picture={meal ? <MealPicture meal={meal} /> : <Icon name="supplement" size={iconSize.lg} color="textSecondary" />}
+          title={title}
+          amount={amount}
+          detail={detail}
+          day={day}
+          onPress={() =>
+            mealId ? router.push({ pathname: '/log-meal', params: { id: mealId } }) : openDay(day)
+          }
+          accessibilityLabel={[dayTitle(day), title, amount, detail].filter(Boolean).join(', ')}
+          accessibilityHint={mealId ? 'Opens the meal to edit' : 'Opens this day'}
+        />
+      )}
       empty={
         failed ? (
           <StateMessage
@@ -122,112 +166,3 @@ export default function HistoryScreen() {
     />
   );
 }
-
-/** The supplements taken on one day. */
-function IntakeSection({ day, intakes, onPress }: HistoryDay & { onPress: () => void }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.section}>
-      <AppText variant="heading" accessibilityRole="header">
-        {dayTitle(day)}
-      </AppText>
-      <ListGroup>
-        {intakes.map((i) => {
-          const detail = `${formatDose(i.doseAmount, i.doseUnit)} · ${formatTime(i.takenAt)}`;
-          return (
-            <ListRow
-              key={i.id}
-              title={i.displayName}
-              subtitle={detail}
-              onPress={onPress}
-              accessibilityLabel={`${i.displayName}, ${detail}`}
-              accessibilityHint="Opens this day"
-            />
-          );
-        })}
-      </ListGroup>
-    </View>
-  );
-}
-
-function DayRow({
-  day,
-  meals,
-  intakes,
-  onPress,
-}: {
-  day: Date;
-  meals: Meal[];
-  intakes: SupplementIntake[];
-  onPress: () => void;
-}) {
-  const styles = useStyles();
-  const { kcal, hasKcal } = dayTotals(meals, intakes);
-  const title = dayTitle(day);
-  const counts = [
-    meals.length ? `${meals.length} ${meals.length === 1 ? 'meal' : 'meals'}` : null,
-    intakes.length ? `${intakes.length} ${intakes.length === 1 ? 'supplement' : 'supplements'}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const kcalText = hasKcal ? `${formatNumber(kcal)} kcal` : null;
-  const names = meals.map((m) => m.name).join(', ');
-
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${counts}${kcalText ? `, ${kcalText}` : ''}${names ? `: ${names}` : ''}`}
-      style={({ pressed }) => [styles.day, pressed && styles.dayPressed]}>
-      <View style={styles.dayText}>
-        <View style={styles.dayTitleRow}>
-          <AppText variant="row" numberOfLines={1} style={styles.dayTitle}>
-            {title}
-          </AppText>
-          {kcalText ? (
-            <AppText variant="label" style={styles.dayKcal}>
-              {kcalText}
-            </AppText>
-          ) : null}
-        </View>
-        <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-          {counts}
-          {names ? ` · ${names}` : ''}
-        </AppText>
-      </View>
-      <Icon name="chevronRight" size={iconSize.sm} color="textTertiary" />
-    </Pressable>
-  );
-}
-
-const useStyles = themedStyles((colors) => ({
-  section: {
-    gap: spacing.sm,
-  },
-  day: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  dayPressed: {
-    backgroundColor: colors.surfaceMuted,
-  },
-  dayText: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  dayKcal: {
-    flexShrink: 0,
-  },
-  dayTitle: {
-    flexShrink: 1,
-  },
-  dayTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-}));

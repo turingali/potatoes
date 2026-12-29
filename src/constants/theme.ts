@@ -43,6 +43,9 @@ const day = {
   onBackdrop: '#FFFFFF',
   onBackdropQuiet: '#B9C4F0',
 
+  /** The strip across the top of a tear-off calendar date. */
+  calendarStrip: '#E5383B',
+
   /** A heart you've tapped, and its count. */
   like: '#D81B52',
 
@@ -90,6 +93,8 @@ const dark: Colors = {
   backdrop: '#28315C',
   onBackdrop: '#FFFFFF',
   onBackdropQuiet: '#B4BEE6',
+
+  calendarStrip: '#E5484D',
 
   like: '#FF6B94',
 

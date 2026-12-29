@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { Meal, SupplementIntake } from '@/api/generated/model';
 
-import { groupByDay } from './history.ts';
+import { groupByDay, mainMeal } from './history.ts';
 
 const at = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOString();
 
@@ -25,4 +25,12 @@ test('days and what is in them are newest first, with meals and supplements toge
       [3, ['old'], []],
     ],
   );
+});
+
+test('a day is pictured by its biggest meal with a photo, or its biggest meal when none has one', () => {
+  const meal = (id: string, kcal: number, photo = false) =>
+    ({ id, eatenAt: at(27, 8), totals: { kcal }, photo: photo ? { id } : undefined }) as Meal;
+  assert.equal(mainMeal([meal('small', 200, true), meal('big', 900), meal('mid', 400, true)])?.id, 'mid');
+  assert.equal(mainMeal([meal('small', 200), meal('big', 900)])?.id, 'big');
+  assert.equal(mainMeal([]), undefined);
 });
