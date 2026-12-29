@@ -13,7 +13,7 @@ import { Chip } from '@/components/chip';
 import { HandText } from '@/components/hand-drawn';
 import { RoundButton } from '@/components/round-button';
 import { SwitchRow } from '@/components/switch-row';
-import { BAR_TITLE, card, faded, radius, spacing } from '@/constants/theme';
+import { BAR_TITLE, card, faded, radius, size, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import { dayRange } from '@/lib/meals';
 import { pickPhoto, type PickedPhoto } from '@/lib/photos';
@@ -106,6 +106,7 @@ function Cards({ dish, onClose, onSendLink }: Omit<Props, 'visible'>) {
   const results = photosOn[kind].map((uri) => photos.get(`${kind} ${uri}`));
   const ready = results.every((ok) => ok);
   const failed = results.includes(false);
+  const message = problem ?? (failed ? 'A photo didn’t load. Check your internet and try again.' : null);
   const { numbers } = dish;
   const hasNumbers = {
     recipe: !!numbers && numbers.kcal > 0,
@@ -132,11 +133,13 @@ function Cards({ dish, onClose, onSendLink }: Omit<Props, 'visible'>) {
   }, [step]);
 
   const loadAgain = () => {
+    setProblem(null);
     setPhotos(new Map());
     setAttempt(attempt + 1);
   };
 
   const goTo = (to: number) => {
+    setProblem(null);
     setIndex(to);
     pages.current?.scrollTo({ x: to * step, animated: true });
   };
@@ -260,19 +263,25 @@ function Cards({ dish, onClose, onSendLink }: Omit<Props, 'visible'>) {
       </ScrollView>
 
       <View style={styles.controls}>
-        <View style={[styles.setting, !hasNumbers && styles.off]} pointerEvents={hasNumbers ? 'auto' : 'none'}>
-          <SwitchRow
-            label="Show the numbers"
-            description={hasNumbers ? 'Calories and nutrients.' : 'This one has no numbers.'}
-            value={showNumbers && hasNumbers}
-            onChange={setShowNumbers}
-          />
-        </View>
-        {problem || failed ? (
-          <AppText variant="caption" color="danger" accessibilityLiveRegion="polite">
-            {problem ?? 'A photo didn’t load. Check your internet and try again.'}
-          </AppText>
-        ) : null}
+        {/* A message takes the switch's place, so the cards above never change size. */}
+        {message ? (
+          <View style={styles.setting}>
+            <View style={styles.message}>
+              <AppText variant="caption" color="danger" numberOfLines={2} accessibilityLiveRegion="polite">
+                {message}
+              </AppText>
+            </View>
+          </View>
+        ) : (
+          <View style={[styles.setting, !hasNumbers && styles.off]} pointerEvents={hasNumbers ? 'auto' : 'none'}>
+            <SwitchRow
+              label="Show the numbers"
+              description={hasNumbers ? 'Calories and nutrients.' : 'This one has no numbers.'}
+              value={showNumbers && hasNumbers}
+              onChange={setShowNumbers}
+            />
+          </View>
+        )}
         {needsPhoto ? (
           <Button label="Choose a photo to put it on" icon="photo" onPress={choosePhoto} loading={picking} />
         ) : failed ? (
@@ -341,6 +350,11 @@ const useStyles = themedStyles((colors) => ({
     marginBottom: spacing.xs,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
+  },
+  // As tall as the switch it stands in for.
+  message: {
+    justifyContent: 'center',
+    minHeight: size.control,
   },
   off: {
     opacity: faded.off,

@@ -18,6 +18,9 @@ export const CARD = { width: 360, height: 640 } as const;
 
 /** Darkens the bottom of a photo, so white words can be read on any. */
 const SHADE = require('@/assets/photo-shade.png');
+/** The narrowest place a name is written: the recipe card's paper. */
+const NAME_WIDTH = CARD.width - 2 * spacing.xl - 2 * spacing.md;
+
 const MARKER = require('@/assets/marker-line.png');
 /** The marker's yellow, for the recipe card. */
 const YELLOW = '#F6C945';
@@ -79,6 +82,17 @@ function CardPhoto({ photo }: { photo: SharePhoto }) {
   );
 }
 
+/** A dish's name on two lines at most, smaller when it's long, so no word is split or cut off. */
+function Name({ size, color, center, children }: { size: number; color?: ColorName; center?: boolean; children: string }) {
+  const longestWord = Math.max(...children.split(' ').map((word) => word.length), 1);
+  const fits = Math.min(NAME_WIDTH / (longestWord * 0.5), (NAME_WIDTH * 1.7) / (children.length * 0.45));
+  return (
+    <Hand size={Math.round(Math.min(size, Math.max(fits, 24)))} color={color} lines={2} center={center}>
+      {children}
+    </Hand>
+  );
+}
+
 function PhotoOrBowl({ photo }: { photo: SharePhoto | null }) {
   return photo ? <CardPhoto photo={photo} /> : <Sketch name="bowl" size={120} />;
 }
@@ -117,9 +131,9 @@ export function PrintCard({ ref, dish, numbers }: CardProps) {
   return (
     <View ref={ref} collapsable={false} style={[styles.card, styles.printCard]}>
       <View style={styles.heading}>
-        <Hand size={42} color="onPhoto" lines={2} center>
+        <Name size={42} color="onPhoto" center>
           {dish.name}
-        </Hand>
+        </Name>
         <Hand size={24} color="onBackdropQuiet" center>
           {dish.detail}
         </Hand>
@@ -167,9 +181,9 @@ export function PhotoCard({ ref, dish, numbers }: CardProps) {
     <View ref={ref} collapsable={false} style={[styles.card, styles.photoCard]}>
       {dish.photo ? <CardPhoto photo={dish.photo} /> : null}
       <Image source={SHADE} style={styles.shade} resizeMode="stretch" fadeDuration={0} />
-      <Hand size={62} color="onPhoto" lines={2}>
+      <Name size={62} color="onPhoto">
         {dish.name}
-      </Hand>
+      </Name>
       <Image source={MARKER} style={styles.marker} resizeMode="stretch" fadeDuration={0} />
       {numbers && mainNumbers(numbers).length > 0 ? (
         <Hand size={27} color="onPhoto">
@@ -192,9 +206,9 @@ export function StickerCard({ ref, dish, numbers, behind }: CardProps & { behind
       {behind ? <CardPhoto photo={behind} /> : null}
       <Image source={SHADE} style={styles.shade} resizeMode="stretch" fadeDuration={0} />
       <Sketch name="bowl" size={88} />
-      <Hand size={52} color="onPhoto" lines={2} center>
+      <Name size={52} color="onPhoto" center>
         {dish.name}
-      </Hand>
+      </Name>
       <Image source={MARKER} style={styles.marker} resizeMode="stretch" fadeDuration={0} />
       {numbers ? (
         <View style={styles.stickerNumbers}>
@@ -248,8 +262,8 @@ export function DayCard({ ref, day, showKcal }: { ref: CardProps['ref']; day: Sh
   );
 }
 
-/** A longer name takes a second line, which leaves room for fewer ingredients. */
-const ONE_LINE_NAME = 20;
+/** A longer name can take a second line, which leaves room for fewer ingredients. */
+const ONE_LINE_NAME = 14;
 
 /** What goes in it, like a card from a recipe box. */
 export function RecipeCard({ ref, dish, numbers }: CardProps) {
@@ -271,9 +285,9 @@ export function RecipeCard({ ref, dish, numbers }: CardProps) {
           </View>
         ) : null}
         <View style={styles.recipeTitle}>
-          <Hand size={36} lines={2}>
+          <Name size={36}>
             {dish.name}
-          </Hand>
+          </Name>
           <Hand size={20} color="textSecondary">
             {dish.recipe.about}
           </Hand>

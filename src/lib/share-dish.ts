@@ -81,6 +81,6 @@ export function dayToShare(date: Date, meals: Meal[], intakes: SupplementIntake[
     date,
     photos: shown.map((m) => ({ id: m.id, label: MEAL_TYPE_LABELS[m.mealType as MealType], photo: fromServer(m.photo) })),
     kcal: Math.round(total.kcal),
-    partial: total.itemsMissingKcal > 0,
+    partial: total.itemsMissingKcal > 0 || total.supplementsMissingKcal > 0,
   };
 }
