@@ -19,8 +19,6 @@ export function usePrintWidth() {
 
 /** The least a print's photo is wide, so its name still fits under a very tall one. */
 const MIN_PHOTO = 160;
-/** The most of the screen's height a photo in its own shape takes. */
-const MAX_HEIGHT = 0.52;
 
 /** The print's shadow falls on the page, so it takes the page's colour. */
 export const printShadow = (color: string) => `0px 8px 20px ${color}4D`;
@@ -28,8 +26,8 @@ export const printShadow = (color: string) => `0px 8px 20px ${color}4D`;
 type Props = {
   /** Fills the photo's place. */
   photo: ReactNode;
-  /** The photo's own size, to show all of it. Otherwise every print has the same shape. */
-  size?: { width: number; height: number };
+  /** The photo's own size and the most height it may take, to show all of it. Otherwise every print has the same shape. */
+  size?: { width: number; height: number; tallest: number };
   tilt: string;
   /** Held up by a pin, like on the Tavern's board. */
   pinned?: boolean;
@@ -41,12 +39,10 @@ type Props = {
 export function Print({ photo, size, tilt, pinned, children }: Props) {
   const { shadow } = useColors();
   const widest = usePrintWidth();
-  const window = useWindowDimensions();
-  const ratio = size?.width && size.height ? size.width / size.height : 1 / PRINT_RATIO;
+  const own = size?.width && size.height ? size.width / size.height : 1 / PRINT_RATIO;
+  const ratio = size ? Math.max(own, MIN_PHOTO / size.tallest) : own;
   const edges = 2 * spacing.md;
-  const width = size
-    ? Math.min(widest, Math.max(MIN_PHOTO, window.height * MAX_HEIGHT * ratio) + edges)
-    : widest;
+  const width = size ? Math.min(widest, size.tallest * ratio + edges) : widest;
   return (
     <ThemeContext value="day">
       <Paper shadow={shadow} width={width} ratio={ratio} tilt={tilt} pinned={pinned} photo={photo}>
