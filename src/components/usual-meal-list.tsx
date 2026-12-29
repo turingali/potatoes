@@ -7,11 +7,13 @@ import { useDeleteSavedMeal } from '@/api/generated/endpoints';
 import { radius, spacing } from '@/constants/theme';
 import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
+import { removeUsualMeal } from '@/lib/removed-meals';
 import { SAVED_MEALS_LIST_KEY } from '@/lib/query-client';
 import { deleteSavedMealPhoto, savedMealPhoto } from '@/lib/saved-meal-photos';
 import { themedStyles } from '@/lib/theme';
 import type { UsualMeal } from '@/lib/usual-meals';
 
+import { AppText } from './app-text';
 import { Button } from './button';
 import { showAlert } from './dialog';
 import { GentleError } from './gentle-error';
@@ -70,18 +72,23 @@ export function UsualMealList({ meals, pending, failed, retry }: Props) {
     );
   }
   return (
-    <ListGroup inset={spacing.lg + THUMB + spacing.md}>
-      {meals.map((meal) => (
-        <UsualMealRow key={meal.key} meal={meal} onPress={() => log(meal.key)} removable />
-      ))}
-    </ListGroup>
+    <View style={styles.list}>
+      <ListGroup inset={spacing.lg + THUMB + spacing.md}>
+        {meals.map((meal) => (
+          <UsualMealRow key={meal.key} meal={meal} onPress={() => log(meal.key)} removable />
+        ))}
+      </ListGroup>
+      <AppText variant="caption" color="textSecondary" style={styles.hint}>
+        Hold a meal to remove it
+      </AppText>
+    </View>
   );
 }
 
 type RowProps = {
   meal: UsualMeal;
   onPress: () => void;
-  /** Offers to remove one that was never logged. The rest are here because they were eaten. */
+  /** Holding it offers to take it off the list. */
   removable?: boolean;
 };
 
@@ -96,26 +103,34 @@ export function UsualMealRow({ meal, onPress, removable }: RowProps) {
   const kept = !meal.photo && meal.savedId ? savedMealPhoto(meal.savedId) : null;
   const picture = meal.photo ? photoSource(meal.photo) : kept && { uri: kept.uri };
 
-  const { savedId } = meal;
-  const confirmRemove = (id: string) =>
-    showAlert(`Remove “${meal.name}”?`, 'You haven’t logged it yet, so it’s only in this list.', [
-      { text: 'Keep', style: 'cancel' },
+  /** One that was never logged is only here, so it's deleted. The rest are just left out. */
+  const onlySaved = meal.times === 0 ? meal.savedId : null;
+  const removeSaved = (id: string) =>
+    remove.mutate(
+      { id },
       {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: () =>
-          remove.mutate(
-            { id },
-            {
-              onSuccess: () => {
-                deleteSavedMealPhoto(id);
-                void queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
-              },
-              onError: (e) => showAlert('Couldn’t remove it', describeError(e)),
-            },
-          ),
+        onSuccess: () => {
+          deleteSavedMealPhoto(id);
+          void queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
+        },
+        onError: (e) => showAlert('Couldn’t remove it', describeError(e)),
       },
-    ]);
+    );
+  const confirmRemove = () =>
+    showAlert(
+      `Remove “${meal.name}” from this list?`,
+      onlySaved
+        ? 'You haven’t logged it in the past year, so it’s only in this list.'
+        : 'The days you ate it stay as they are. It comes back if you log it again.',
+      [
+        { text: 'Keep', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => (onlySaved ? removeSaved(onlySaved) : removeUsualMeal(meal)),
+        },
+      ],
+    );
 
   return (
     <ListRow
@@ -134,11 +149,7 @@ export function UsualMealRow({ meal, onPress, removable }: RowProps) {
       onPress={onPress}
       accessibilityLabel={`Log ${meal.name}${kcal ? `, ${kcal}` : ''}: ${items}`}
       accessibilityHint="Opens it ready to log"
-      action={
-        removable && savedId && meal.times === 0
-          ? { icon: 'trash', label: `Remove ${meal.name}`, onPress: () => confirmRemove(savedId) }
-          : undefined
-      }
+      hold={removable ? { label: 'Remove from this list', onHold: confirmRemove } : undefined}
     />
   );
 }
@@ -151,6 +162,12 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceMuted,
+  },
+  list: {
+    gap: spacing.md,
+  },
+  hint: {
+    textAlign: 'center',
   },
   skeletonRow: {
     gap: spacing.sm,

@@ -1,11 +1,10 @@
 import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { border, card, iconSize, size, spacing } from '@/constants/theme';
+import { border, card, size, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
-import { Icon, type IconName } from './icon';
 
 /** One rounded card holding rows, with hairline dividers between them (inset past any thumbnail). */
 export function ListGroup({ children, inset = spacing.lg }: { children: ReactNode; inset?: number }) {
@@ -31,57 +30,48 @@ type RowProps = {
   /** Small value on the right, e.g. "520 kcal". */
   value?: string;
   onPress: () => void;
+  /** What holding the row does; `label` says it to a screen reader. */
+  hold?: { label: string; onHold: () => void };
   accessibilityLabel: string;
   accessibilityHint?: string;
-  /** A secondary action on the right, e.g. edit. */
-  action?: { icon: IconName; label: string; onPress: () => void };
 };
 
-/** A list row: tap the row for the main action; an optional trailing button for a second one. */
-export function ListRow({ title, subtitle, leading, value, onPress, accessibilityLabel, accessibilityHint, action }: RowProps) {
+/** A list row: tap it for the main action, and hold it for a second one if there is one. */
+export function ListRow({ title, subtitle, leading, value, onPress, hold, accessibilityLabel, accessibilityHint }: RowProps) {
   const styles = useStyles();
   return (
-    <View style={styles.row}>
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        accessibilityHint={accessibilityHint}
-        style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
-        {leading}
-        <View style={styles.text}>
-          {typeof title === 'string' ? (
-            <AppText variant="row" numberOfLines={1}>
-              {title}
-            </AppText>
-          ) : (
-            title
-          )}
-          {typeof subtitle === 'string' ? (
-            <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-              {subtitle}
-            </AppText>
-          ) : (
-            subtitle
-          )}
-        </View>
-        {value ? (
-          <AppText variant="caption" color="textSecondary">
-            {value}
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      onLongPress={hold?.onHold}
+      accessibilityActions={hold && [{ name: 'longpress', label: hold.label }]}
+      onAccessibilityAction={hold && ((e) => e.nativeEvent.actionName === 'longpress' && hold.onHold())}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      {leading}
+      <View style={styles.text}>
+        {typeof title === 'string' ? (
+          <AppText variant="row" numberOfLines={1}>
+            {title}
           </AppText>
-        ) : null}
-      </Pressable>
-      {action ? (
-        <Pressable
-          onPress={action.onPress}
-          hitSlop={4}
-          accessibilityRole="button"
-          accessibilityLabel={action.label}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-          <Icon name={action.icon} size={iconSize.sm} color="textTertiary" />
-        </Pressable>
+        ) : (
+          title
+        )}
+        {typeof subtitle === 'string' ? (
+          <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+            {subtitle}
+          </AppText>
+        ) : (
+          subtitle
+        )}
+      </View>
+      {value ? (
+        <AppText variant="caption" color="textSecondary">
+          {value}
+        </AppText>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 
@@ -96,11 +86,6 @@ const useStyles = themedStyles((colors) => ({
   },
   row: {
     flexDirection: 'row',
-    alignItems: 'stretch',
-  },
-  main: {
-    flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     minHeight: size.row,
@@ -111,11 +96,6 @@ const useStyles = themedStyles((colors) => ({
   text: {
     flex: 1,
     gap: 2,
-  },
-  action: {
-    width: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   pressed: {
     backgroundColor: colors.surfaceMuted,
