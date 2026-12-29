@@ -19,7 +19,6 @@ import { ShareSheet } from '@/components/share-card/share-sheet';
 import { border, faded, iconSize, radius, size, spacing } from '@/constants/theme';
 import { formatAmount, formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
-import { useSession } from '@/lib/session';
 import { dishFromRecipe } from '@/lib/share-dish';
 import { themedStyles } from '@/lib/theme';
 
@@ -45,8 +44,6 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
   const factor = servings / recipe.servings;
 
   const cover = recipe.cover ?? recipe.images[0];
-  const { state } = useSession();
-  const cookName = state.status === 'signedIn' ? state.user.username : null;
   const about = `Serves ${formatNumber(recipe.servings)} · ${recipe.ingredients.length} ${recipe.ingredients.length === 1 ? 'ingredient' : 'ingredients'}`;
   const others = recipe.images.filter((i) => i.id !== cover?.id);
 
@@ -165,7 +162,7 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
             <Button
               label="Share"
               icon="share"
-              onPress={() => setSharing(true)}
+              onPress={() => router.push({ pathname: '/share-recipe', params: { id: recipe.id } })}
             />
           ) : save.saved ? (
             <Button label="Saved · View in Saved" icon="check" variant="secondary" onPress={() => router.push('/saved')} />
@@ -191,19 +188,9 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
         />
         <IconButton icon="trash" label="Delete recipe" onPress={remove.confirm} disabled={remove.pending} />
       </View>
-      <ShareSheet
-        dish={dishFromRecipe(recipe, cookName)}
-        visible={sharing}
-        onClose={() => setSharing(false)}
-        onSendLink={
-          recipe.written
-            ? () => {
-                setSharing(false);
-                router.push({ pathname: '/share-recipe', params: { id: recipe.id } });
-              }
-            : undefined
-        }
-      />
+      {recipe.written ? null : (
+        <ShareSheet dish={dishFromRecipe(recipe)} visible={sharing} onClose={() => setSharing(false)} />
+      )}
       {celebrating ? <DoneTick label="Saved" onGone={() => setCelebrating(false)} /> : null}
     </View>
   );
