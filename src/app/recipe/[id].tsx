@@ -20,14 +20,14 @@ export default function RecipeScreen() {
       <Stack.Screen options={{ title: recipe?.status === 'ready' ? recipe.title : 'Recipe' }} />
       {query.isPending || (query.isFetching && recipe?.status !== 'ready') ? (
         <Loading />
-      ) : query.isError ? (
+      ) : !recipe ? (
         <StateMessage
           title="Couldn’t load this recipe"
           description={describeError(query.error)}
           action={{ label: 'Try again', icon: 'refresh', onPress: () => void query.refetch() }}
         />
-      ) : query.data.status === 'ready' ? (
-        <ReadyRecipe recipe={query.data} justSaved={!!saved} />
+      ) : recipe.status === 'ready' ? (
+        <ReadyRecipe recipe={recipe} justSaved={!!saved} />
       ) : (
         <Redirect href={{ pathname: '/import-recipe', params: { id } }} />
       )}

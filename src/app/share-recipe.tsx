@@ -26,7 +26,8 @@ export default function ShareRecipeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useGetRecipe(id);
   if (query.isPending) return <LoadingSheet title={TITLE} />;
-  if (query.isError) return <ErrorSheet title={TITLE} message={describeError(query.error)} retry={query.refetch} />;
+  // A failed refresh keeps what's already here, and any picture being made from it.
+  if (!query.data) return <ErrorSheet title={TITLE} message={describeError(query.error)} retry={query.refetch} />;
   return <ShareRecipe recipe={query.data} />;
 }
 
@@ -56,7 +57,7 @@ function ShareRecipe({ recipe }: { recipe: Recipe }) {
   const sendOnWhatsApp = () => {
     track('recipe_sent', { to: 'whatsapp' });
     Linking.openURL(`https://wa.me/?text=${encodeURIComponent(message)}`).catch(() =>
-      showAlert('Couldn’t open WhatsApp', 'Try “More ways to share” instead.'),
+      showAlert('Couldn’t open WhatsApp', 'Try “Copy link or share another way” instead.'),
     );
   };
   const sendElsewhere = () => {
@@ -88,7 +89,7 @@ function ShareRecipe({ recipe }: { recipe: Recipe }) {
           <Button label="See the page" icon="openExternal" variant="ghost" onPress={() => void Linking.openURL(link)} />
         ) : (
           <AppText variant="caption" color="textSecondary" style={styles.center}>
-            Turn the link on to send the recipe itself.
+            {on ? 'Turning the link on…' : 'Turn the link on to send the recipe itself.'}
           </AppText>
         )}
       </View>
