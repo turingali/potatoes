@@ -1,3 +1,4 @@
+import { keepPreviousData } from '@tanstack/react-query';
 import { addDays, format, isToday, isYesterday, startOfToday } from 'date-fns';
 import { useLocalSearchParams } from 'expo-router';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
@@ -26,7 +27,7 @@ import { buffsFor, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from 
 import { useGoals } from '@/lib/goals';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { dayTotals } from '@/lib/nutrition';
-import { dayRange, fromDayParam, MEAL_TYPE_LABELS, MEAL_TYPES, mealTypeForTime, toDayParam, type MealType } from '@/lib/meals';
+import { dayRange, fromDayParam, MEAL_TYPE_LABELS, MEAL_TYPES, mealTypeForTime, pickedDayParam, toDayParam, type MealType } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
@@ -57,7 +58,7 @@ export default function TodayScreen() {
   const stack = useListSupplements().data?.supplements ?? [];
   const buffs = buffsFor(dayTotals(meals, intakes), intakes, goals, stack);
 
-  const selectDay = (d: Date) => router.setParams({ date: toDayParam(d) });
+  const selectDay = (d: Date) => router.setParams({ date: pickedDayParam(d) });
 
   const openLog = (mealType?: MealType) =>
     router.push({
@@ -164,8 +165,9 @@ export default function TodayScreen() {
 function useGameData(goals: Goals) {
   const today = useToday();
   const range = { from: addDays(today, -30).toISOString(), to: addDays(today, 1).toISOString() };
-  const meals = useListMeals(range);
-  const intakes = useListSupplementIntakes(range);
+  // On a new day, yesterday's list stays up until the new one arrives.
+  const meals = useListMeals(range, { query: { placeholderData: keepPreviousData } });
+  const intakes = useListSupplementIntakes(range, { query: { placeholderData: keepPreviousData } });
   if (!meals.data) return null;
 
   const byDay = totalsByDay(meals.data.meals, intakes.data?.intakes ?? []);

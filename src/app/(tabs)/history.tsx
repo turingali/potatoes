@@ -17,7 +17,7 @@ import { StateMessage } from '@/components/state-message';
 import { iconSize, radius } from '@/constants/theme';
 import { monthRange } from '@/lib/calendar';
 import { groupByDay, mainMeal, type HistoryDay } from '@/lib/history';
-import { formatNumber, formatTime, toDayParam } from '@/lib/meals';
+import { formatNumber, formatTime, pickedDayParam } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { dayTotals, mealHasKcal } from '@/lib/nutrition';
 import { MEALS_LIST_KEY, SUPPLEMENT_INTAKES_KEY } from '@/lib/query-client';
@@ -115,7 +115,7 @@ export default function HistoryScreen() {
     }, [queryClient]),
   );
 
-  const openDay = (day: Date) => router.navigate({ pathname: '/', params: { date: toDayParam(day) } });
+  const openDay = (day: Date) => router.navigate({ pathname: '/', params: { date: pickedDayParam(day) } });
 
   const needed = tab === 'days' ? [mealsQuery, intakesQuery] : [tab === 'meals' ? mealsQuery : intakesQuery];
   const failed = needed.find((q) => q.isError);
