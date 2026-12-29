@@ -36,12 +36,11 @@ export function FoodFinder({ name, onChangeName, onNext, autoFocus, onPickFood, 
 
   // Nothing until all of it is here, so rows don't move under a finger.
   const meals = onPickMeal && !usual.pending ? matchNames(usual.meals, name).slice(0, typing ? MAX_MEALS_TYPED : MAX_SHOWN) : [];
-  const shown = new Set(meals.map((m) => m.key));
   // Starting a meal suggests whole meals; its foods come up when typing, or when adding to it.
   const foods =
     onPickFood && !usual.pending && (typing || !onPickMeal)
       ? matchNames(pastFoods(usual.logged), name)
-          .filter((f) => !shown.has(f.name.trim().toLowerCase()) && (typing || f.kcal == null || f.kcal >= MIN_KCAL))
+          .filter((f) => typing || f.kcal == null || f.kcal >= MIN_KCAL)
           .slice(0, MAX_SHOWN - meals.length)
       : [];
 

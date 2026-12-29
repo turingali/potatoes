@@ -301,7 +301,8 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
             onNext={nameDone}
             autoFocus={focusName}
             onPickFood={renaming ? undefined : (food: Item) => putFood(itemToForm(food))}
-            onPickMeal={!meal && first ? pickMeal : undefined}
+            // Not once there's a photo or a name, which it would throw away.
+            onPickMeal={!meal && first && !photo && !values.name.trim() ? pickMeal : undefined}
           />
         </SheetFrame>
         {step === 'numbers' ? numberSheet : null}
