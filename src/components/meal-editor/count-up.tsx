@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import type { TextProps } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { AppText } from '@/components/app-text';
+import { HandText } from '@/components/hand-drawn';
 import { formatNumber } from '@/lib/meals';
 
 const DURATION = 500;
 
-/** A number that counts to its new value when it changes. `from` is what it showed before this screen. */
-export function CountUp({ value, from, ...props }: TextProps & { value: number; from: number }) {
+/** A handwritten number that counts to its new value when it changes. `from` is what it showed before this screen. */
+export function CountUp({ value, from, size }: { value: number; from: number; size: number }) {
   const reduceMotion = useReducedMotion();
   const [shown, setShown] = useState(from);
   const last = useRef(from);
@@ -25,5 +24,9 @@ export function CountUp({ value, from, ...props }: TextProps & { value: number; 
     return () => cancelAnimationFrame(frame);
   }, [value, reduceMotion]);
 
-  return <AppText {...props}>{formatNumber(shown)}</AppText>;
+  return (
+    <HandText size={size} maxFontSizeMultiplier={1.1}>
+      {formatNumber(shown)}
+    </HandText>
+  );
 }

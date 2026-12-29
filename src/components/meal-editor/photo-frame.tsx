@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
@@ -28,10 +28,17 @@ type Props = {
   /** Showing its back, where the choices are written. */
   turned: boolean;
   onTurn: (turned: boolean) => void;
+  /** Written on the print, under the photo. */
+  children: ReactNode;
 };
 
-const TILT = { empty: '4deg', photo: '-4deg' };
-const NARROW = 360;
+const TILT = { empty: '2deg', photo: '-2.5deg' };
+const MAX_WIDTH = 292;
+/** Room for its tilted corners at the page's edges. */
+const MARGIN = 28;
+const EMPTY_HEIGHT = 120;
+/** How tall a photo is for its width. */
+const RATIO = 0.88;
 
 /**
  * The meal's photo as an instant print. Tap it to turn it over: the back says where to get a photo
@@ -39,13 +46,14 @@ const NARROW = 360;
  */
 export function PhotoFrame(props: Props) {
   const theme = use(ThemeContext);
+  const { shadow } = useColors();
   /** A removed photo, still drawn while it falls. */
   const [falling, setFalling] = useState<PhotoDraft>(null);
   const print = props.value ?? falling;
   // A print is white paper in both themes; an empty place takes the page's colours.
   return (
     <ThemeContext value={print ? 'day' : theme}>
-      <Frame {...props} print={print} onFall={setFalling} />
+      <Frame {...props} print={print} shadow={shadow} onFall={setFalling} />
     </ThemeContext>
   );
 }
@@ -53,14 +61,16 @@ export function PhotoFrame(props: Props) {
 type FrameProps = Props & {
   /** The photo to draw: the meal's, or one that is falling off. */
   print: PhotoDraft;
+  /** The page's, which falls on the page and not on the print. */
+  shadow: string;
   onFall: (photo: PhotoDraft) => void;
 };
 
-function Frame({ value, print, onFall, onChange, picker, disabled, turned, onTurn }: FrameProps) {
+function Frame({ value, print, shadow, onFall, onChange, picker, disabled, turned, onTurn, children }: FrameProps) {
   const colors = useColors();
   const styles = useStyles();
   const reduceMotion = useReducedMotion();
-  const width = useWindowDimensions().width <= NARROW ? 112 : 132;
+  const width = Math.min(MAX_WIDTH, useWindowDimensions().width - 2 * MARGIN);
   /** "Change" was tapped, so the back asks where the new photo comes from. */
   const [changing, setChanging] = useState(false);
   // Turning it over, or tapping Change, puts new choices under the same finger.
@@ -71,6 +81,12 @@ function Frame({ value, print, onFall, onChange, picker, disabled, turned, onTur
   const turn = useSharedValue(turned ? 1 : 0);
   const fall = useSharedValue(0);
   const blank = useSharedValue(0);
+  const pictureHeight = print ? (width - 2 * spacing.md) * RATIO : EMPTY_HEIGHT;
+  const height = useSharedValue(pictureHeight);
+
+  useEffect(() => {
+    height.set(reduceMotion ? pictureHeight : withTiming(pictureHeight, { duration: 260 }));
+  }, [pictureHeight, reduceMotion, height]);
 
   useEffect(() => {
     turn.set(reduceMotion ? Number(turned) : withTiming(Number(turned), { duration: 380, easing: Easing.inOut(Easing.cubic) }));
@@ -94,13 +110,15 @@ function Frame({ value, print, onFall, onChange, picker, disabled, turned, onTur
   }));
   const front = useAnimatedStyle(() => ({
     opacity: turn.get() < 0.5 ? 1 : 0,
-    transform: [{ perspective: 700 }, { rotateZ: tilt }, { rotateY: `${180 * turn.get()}deg` }],
+    transform: [{ perspective: 1000 }, { rotateZ: tilt }, { rotateY: `${180 * turn.get()}deg` }],
   }));
   const back = useAnimatedStyle(() => ({
     opacity: turn.get() < 0.5 ? 0 : 1,
-    transform: [{ perspective: 700 }, { rotateZ: tilt }, { rotateY: `${180 * turn.get() - 180}deg` }],
+    transform: [{ perspective: 1000 }, { rotateZ: tilt }, { rotateY: `${180 * turn.get() - 180}deg` }],
   }));
   const white = useAnimatedStyle(() => ({ opacity: interpolate(blank.get(), [0, 0.8, 1], [0, 0.9, 1]) }));
+
+  const picture = useAnimatedStyle(() => ({ height: height.get() }));
 
   const turnTo = (next: boolean) => {
     mark();
@@ -142,7 +160,7 @@ function Frame({ value, print, onFall, onChange, picker, disabled, turned, onTur
           { label: 'Gallery', hint: 'Choose a photo from your phone', onPress: () => get('library') },
         ];
 
-  const paper = [styles.paper, print ? styles.print : styles.empty];
+  const paper = [styles.paper, print ? [styles.print, { boxShadow: `0px 8px 20px ${shadow}4D` }] : styles.empty];
 
   return (
     <Animated.View style={[{ width }, drop]}>
@@ -159,7 +177,7 @@ function Frame({ value, print, onFall, onChange, picker, disabled, turned, onTur
           accessibilityRole="button"
           accessibilityLabel={value ? 'Your photo' : 'Add a photo'}
           accessibilityHint={value ? 'Shows how to change or remove it' : 'Shows where to get one from'}>
-          <View style={styles.picture}>
+          <Animated.View style={[styles.picture, picture]}>
             {print ? (
               <>
                 <Image
@@ -173,12 +191,15 @@ function Frame({ value, print, onFall, onChange, picker, disabled, turned, onTur
             {picker.busy ? (
               <ActivityIndicator color={print ? colors.onPhoto : colors.accent} />
             ) : print ? null : (
-              <Icon name="camera" size={iconSize.lg} color="accent" />
+              <>
+                <Icon name="camera" size={iconSize.lg} color="accent" />
+                <HandText size={22} color="accent" maxFontSizeMultiplier={1.1}>
+                  add a photo
+                </HandText>
+              </>
             )}
-          </View>
-          <HandText size={19} style={styles.caption} maxFontSizeMultiplier={1.1}>
-            {print ? 'yum!' : 'add a photo'}
-          </HandText>
+          </Animated.View>
+          <View style={styles.caption}>{children}</View>
         </Pressable>
       </Animated.View>
 
@@ -200,7 +221,7 @@ function Frame({ value, print, onFall, onChange, picker, disabled, turned, onTur
             accessibilityActions={[{ name: 'turnBack', label: 'Turn the photo back' }]}
             onAccessibilityAction={() => turnTo(false)}
             style={({ pressed }) => [styles.choice, i > 0 && styles.second, pressed && styles.pressed]}>
-            <HandText size={26} color={choice.danger ? 'danger' : 'ink'} maxFontSizeMultiplier={1.1}>
+            <HandText size={36} color={choice.danger ? 'danger' : 'ink'} maxFontSizeMultiplier={1.1}>
               {choice.label}
             </HandText>
           </Pressable>
@@ -212,7 +233,8 @@ function Frame({ value, print, onFall, onChange, picker, disabled, turned, onTur
 
 const useStyles = themedStyles((colors) => ({
   paper: {
-    padding: spacing.sm,
+    padding: spacing.md,
+    paddingBottom: spacing.xs,
     borderRadius: radius.sm,
     borderWidth: border.touch,
   },
@@ -222,15 +244,13 @@ const useStyles = themedStyles((colors) => ({
     backgroundColor: colors.background,
   },
   print: {
-    paddingBottom: spacing.xs,
     borderColor: colors.surface,
     backgroundColor: colors.surface,
-    boxShadow: `0px 4px 12px ${colors.shadow}33`,
   },
   picture: {
-    aspectRatio: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.xs,
     overflow: 'hidden',
     borderRadius: spacing.xs,
     backgroundColor: colors.surfaceMuted,
@@ -239,7 +259,10 @@ const useStyles = themedStyles((colors) => ({
     backgroundColor: colors.surface,
   },
   caption: {
-    textAlign: 'center',
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: spacing.sm,
   },
   choice: {
     flex: 1,

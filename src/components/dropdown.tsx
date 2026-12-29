@@ -16,8 +16,8 @@ type Props<T extends string> = {
   onChange: (value: T) => void;
   /** What's being chosen, for screen readers — e.g. "Unit". */
   accessibilityLabel: string;
-  /** "pill" for inline pickers (meal type), "field" to sit next to inputs (unit). */
-  variant?: 'pill' | 'field';
+  /** "text" for one inside a line of text (meal type), "field" to sit next to inputs (unit). */
+  variant?: 'text' | 'field';
   /** Shorter text for the button than the menu shows, e.g. "tbsp" vs "Tablespoons (tbsp)". */
   triggerLabel?: string;
 };
@@ -34,7 +34,7 @@ export function Dropdown<T extends string>({
   options,
   onChange,
   accessibilityLabel,
-  variant = 'pill',
+  variant = 'text',
   triggerLabel,
 }: Props<T>) {
   const styles = useStyles();
@@ -79,16 +79,16 @@ export function Dropdown<T extends string>({
         accessibilityState={{ expanded: !!anchor }}
         style={({ pressed }) => [
           styles.trigger,
-          variant === 'field' ? styles.field : styles.pill,
+          styles[variant],
           pressed && styles.triggerPressed,
         ]}>
-        <AppText variant="label" color={variant === 'pill' ? 'accentPressed' : 'text'}>
+        <AppText variant="label" color={variant === 'field' ? 'text' : 'accentPressed'}>
           {current}
         </AppText>
         <Icon
           name="chevronDown"
           size={iconSize.sm}
-          color={variant === 'pill' ? 'accentPressed' : 'textSecondary'}
+          color={variant === 'field' ? 'textSecondary' : 'accentPressed'}
         />
       </Pressable>
 
@@ -133,11 +133,8 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     gap: spacing.xs,
   },
-  pill: {
+  text: {
     minHeight: 32,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    backgroundColor: colors.accentSoft,
   },
   field: {
     minHeight: size.control,

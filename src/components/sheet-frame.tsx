@@ -18,13 +18,15 @@ type Props = {
   header?: ReactNode;
   /** Pinned to the bottom, above the keyboard — for totals and the main action. */
   footer?: ReactNode;
+  /** Floats over the bottom of the page, for an action that comes and goes. */
+  floating?: ReactNode;
   /** What the close button does, when it isn't closing the page. */
   onClose?: () => void;
   children: ReactNode;
 };
 
 /** Chrome for form sheets: header with close button, scroll area, optional sticky footer. */
-export function SheetFrame({ title, header, footer, onClose, children }: Props) {
+export function SheetFrame({ title, header, footer, floating, onClose, children }: Props) {
   const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -47,11 +49,17 @@ export function SheetFrame({ title, header, footer, onClose, children }: Props) 
         style={styles.flex}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: footer ? spacing.xl : insets.bottom + spacing.xl },
+          { paddingBottom: (footer ? 0 : insets.bottom) + spacing.xl + (floating ? size.line + spacing.lg : 0) },
         ]}
         keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
+
+      {floating ? (
+        <View style={[styles.floating, { bottom: insets.bottom + spacing.lg }]} pointerEvents="box-none">
+          {floating}
+        </View>
+      ) : null}
 
       {footer ? (
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
@@ -98,6 +106,13 @@ const useStyles = themedStyles((colors) => ({
   content: {
     paddingHorizontal: spacing.lg,
     gap: spacing.xl,
+  },
+  floating: {
+    position: 'absolute',
+    left: spacing.lg,
+    right: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   footer: {
     paddingHorizontal: spacing.lg,
