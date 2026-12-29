@@ -1,28 +1,34 @@
 import { startOfToday } from 'date-fns';
 import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 
 import { describeError } from '@/api/client';
 import { useGetMeal, useGetRecipe } from '@/api/generated/endpoints';
 import { MealEditor } from '@/components/meal-editor/meal-editor';
 import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
-import { emptyMealForm, mealToForm, recipeServingToForm } from '@/lib/meal-form';
+import { emptyMealForm, mealToForm, recipeServingToForm, usualMealToForm } from '@/lib/meal-form';
 import { fromDayParam, MEAL_TYPES, mealTypeForTime, type MealType } from '@/lib/meals';
 import { usePendingPhoto } from '@/lib/photo-uploads';
+import { usualMealPhoto } from '@/lib/photos';
+import { useUsualMeals } from '@/lib/use-usual-meals';
+import type { UsualMeal } from '@/lib/usual-meals';
 
-type Params = { id?: string; recipeId?: string; date?: string; mealType?: string };
+type Params = { id?: string; again?: string; recipeId?: string; date?: string; mealType?: string };
 
 /**
  * Log-meal sheet.
  *   ?date=&mealType=            new meal
+ *   ?again=&date=&mealType=     new meal pre-filled from one eaten before (its key)
  *   ?recipeId=&date=&mealType=  new meal pre-filled with one serving of a recipe
  *   ?id=                        edit an existing meal
  */
 export default function LogMealScreen() {
-  const { id, recipeId, date, mealType } = useLocalSearchParams<Params>();
+  const { id, again, recipeId, date, mealType } = useLocalSearchParams<Params>();
   const day = fromDayParam(date) ?? startOfToday();
   const type = isMealType(mealType) ? mealType : mealTypeForTime(new Date());
 
   if (id) return <EditMeal id={id} />;
+  if (again) return <LogAgain again={again} day={day} mealType={type} />;
   if (recipeId) return <LogFromRecipe recipeId={recipeId} day={day} mealType={type} />;
   return <MealEditor day={day} initial={emptyMealForm(type)} />;
 }
@@ -42,6 +48,33 @@ function EditMeal({ id }: { id: string }) {
       meal={query.data}
       initial={mealToForm(query.data)}
       initialPhoto={uploading ? { kind: 'picked', picked: uploading } : photo && { kind: 'saved', photo }}
+    />
+  );
+}
+
+function LogAgain({ again, day, mealType }: { again: string; day: Date; mealType: MealType }) {
+  const { meals, pending, failed, refresh } = useUsualMeals();
+  // Kept from when it opened, so a refresh doesn't change it while it's being edited.
+  const [opened, setOpened] = useState<UsualMeal>();
+  const meal = opened ?? (pending ? undefined : meals.find((m) => m.key === again));
+  if (meal && !opened) setOpened(meal);
+
+  if (meal) {
+    return (
+      <MealEditor
+        key={meal.key}
+        day={day}
+        initial={usualMealToForm(meal, mealType)}
+        initialPhoto={usualMealPhoto(meal)}
+      />
+    );
+  }
+  if (pending) return <LoadingSheet title="Log a meal" />;
+  return (
+    <ErrorSheet
+      title="Log a meal"
+      message={failed ? 'Your meals didn’t load.' : 'This meal isn’t in your list any more.'}
+      retry={refresh}
     />
   );
 }

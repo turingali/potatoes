@@ -4,6 +4,7 @@ import type { Item, ItemInput, Meal, Recipe, RecipeIngredientInput } from '@/api
 
 import { MEAL_TYPES, UNITS, type MealType, type Unit } from './meals';
 import { nutrientSchema, parseNumber, portionOf, rescale, type Portion } from './nutrition';
+import type { UsualMeal } from './usual-meals';
 
 /** One item while editing — numbers stay strings while typing. `key` is a stable React key. */
 export type ItemFormValues = {
@@ -238,6 +239,11 @@ export function mealToForm(meal: Pick<Meal, 'name' | 'items' | 'mealType'>): Mea
     mealType: meal.mealType,
     items: meal.items.map(itemToForm),
   };
+}
+
+/** A meal eaten before, to log again now. */
+export function usualMealToForm(meal: UsualMeal, mealType: MealType): MealFormValues {
+  return mealToForm({ ...meal, mealType });
 }
 
 export function hasNutrition(item: ItemFormValues): boolean {
