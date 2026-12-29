@@ -169,11 +169,15 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   /** One step back. False when there's none, so the page itself closes. */
   const stepBack = () => {
     if (step === 'numbers') {
+      // Going back keeps what was changed, unless it's a number that can't be saved.
+      const valid = validateMealForm({ ...values, name: '', items: [draft] }).data;
       if (draftIndex == null) rename();
+      else if (valid) putFood(settleAmount(draft));
       else showPlate();
       return true;
     }
     if (step === 'name' && draftIndex != null) {
+      if (!draft.name.trim()) setDraft({ ...draft, name: values.items[draftIndex].name });
       setStep('numbers');
       return true;
     }
