@@ -25,7 +25,7 @@ export const posthog = key
   : undefined;
 
 type Events = {
-  meal_logged: { meal_type: string; items: number; has_photo: boolean; pinned: boolean; from_saved: boolean };
+  meal_logged: { meal_type: string; items: number; has_photo: boolean; from_saved: boolean };
   meal_relogged: { meal_type: string };
   meal_deleted: Record<string, never>;
   meal_pinned: { pinned: boolean };

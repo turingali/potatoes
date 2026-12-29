@@ -1,0 +1,235 @@
+import { Image } from 'expo-image';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  Easing,
+  interpolate,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+
+import { HandText } from '@/components/hand-drawn';
+import { Icon } from '@/components/icon';
+import { photoSource, usePhotoPicker } from '@/components/meal-photo';
+import { border, iconSize, radius, spacing } from '@/constants/theme';
+import type { PhotoDraft } from '@/lib/photos';
+import { ThemeContext, themedStyles, useColors } from '@/lib/theme';
+
+type Props = {
+  value: PhotoDraft;
+  onChange: (value: PhotoDraft) => void;
+  picker: ReturnType<typeof usePhotoPicker>;
+  disabled: boolean;
+  /** Showing its back, where the choices are written. */
+  turned: boolean;
+  onTurn: (turned: boolean) => void;
+};
+
+const TILT = { empty: '4deg', photo: '-4deg' };
+const NARROW = 360;
+
+/**
+ * The meal's photo as an instant print. Tap it to turn it over: the back says where to get a photo
+ * from, or, once there is one, to change or remove it.
+ */
+export function PhotoFrame(props: Props) {
+  // A print is white paper in both themes; an empty place takes the page's colours.
+  return props.value ? (
+    <ThemeContext value="day">
+      <Frame {...props} />
+    </ThemeContext>
+  ) : (
+    <Frame {...props} />
+  );
+}
+
+function Frame({ value, onChange, picker, disabled, turned, onTurn }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
+  const reduceMotion = useReducedMotion();
+  const width = useWindowDimensions().width < NARROW ? 112 : 132;
+  /** "Change" was tapped, so the back asks where the new photo comes from. */
+  const [changing, setChanging] = useState(false);
+  const inactive = disabled || picker.busy;
+
+  const uri = value ? (value.kind === 'saved' ? value.photo.id : value.picked.uri) : null;
+  const turn = useSharedValue(turned ? 1 : 0);
+  const fall = useSharedValue(0);
+  const blank = useSharedValue(0);
+
+  useEffect(() => {
+    turn.set(reduceMotion ? Number(turned) : withTiming(Number(turned), { duration: 380, easing: Easing.inOut(Easing.cubic) }));
+  }, [turned, reduceMotion, turn]);
+
+  // A new photo develops out of white.
+  const developed = useRef(uri);
+  useEffect(() => {
+    if (developed.current === uri) return;
+    developed.current = uri;
+    if (!uri || reduceMotion) return;
+    blank.set(1);
+    blank.set(withTiming(0, { duration: 1100, easing: Easing.out(Easing.quad) }));
+  }, [uri, reduceMotion, blank]);
+
+  const tilt = value ? TILT.photo : TILT.empty;
+  const drop = useAnimatedStyle(() => ({
+    opacity: 1 - fall.get(),
+    transform: [{ translateY: 260 * fall.get() }, { rotate: `${38 * fall.get()}deg` }],
+  }));
+  const front = useAnimatedStyle(() => ({
+    opacity: turn.get() < 0.5 ? 1 : 0,
+    transform: [{ perspective: 700 }, { rotateZ: tilt }, { rotateY: `${180 * turn.get()}deg` }],
+  }));
+  const back = useAnimatedStyle(() => ({
+    opacity: turn.get() < 0.5 ? 0 : 1,
+    transform: [{ perspective: 700 }, { rotateZ: tilt }, { rotateY: `${180 * turn.get() - 180}deg` }],
+  }));
+  const white = useAnimatedStyle(() => ({ opacity: interpolate(blank.get(), [0, 0.8, 1], [0, 0.9, 1]) }));
+
+  const turnTo = (next: boolean) => {
+    setChanging(false);
+    onTurn(next);
+  };
+
+  const get = (source: 'camera' | 'library') => {
+    turnTo(false);
+    void picker.pick(source);
+  };
+
+  const remove = () => {
+    turnTo(false);
+    if (reduceMotion) return onChange(null);
+    const gone = () => {
+      onChange(null);
+      fall.set(0);
+    };
+    fall.set(
+      withTiming(1, { duration: 450, easing: Easing.in(Easing.quad) }, () => {
+        scheduleOnRN(gone);
+      }),
+    );
+  };
+
+  const choices =
+    value && !changing
+      ? [
+          { label: 'Change', hint: 'Change photo', onPress: () => setChanging(true) },
+          { label: 'Remove', hint: 'Remove photo', onPress: remove, danger: true },
+        ]
+      : [
+          { label: 'Camera', hint: 'Take a photo', onPress: () => get('camera') },
+          { label: 'Gallery', hint: 'Choose a photo from your phone', onPress: () => get('library') },
+        ];
+
+  const paper = [styles.paper, value ? styles.print : styles.empty];
+
+  return (
+    <Animated.View style={[{ width }, drop]}>
+      <Animated.View
+        style={[paper, front]}
+        pointerEvents={turned ? 'none' : 'auto'}
+        accessibilityElementsHidden={turned}
+        importantForAccessibility={turned ? 'no-hide-descendants' : 'auto'}>
+        <Pressable
+          onPress={() => turnTo(true)}
+          disabled={inactive}
+          accessibilityRole="button"
+          accessibilityLabel={value ? 'Your photo' : 'Add a photo'}
+          accessibilityHint={value ? 'Shows how to change or remove it' : 'Shows where to get one from'}>
+          <View style={styles.picture}>
+            {value ? (
+              <>
+                <Image
+                  source={value.kind === 'saved' ? photoSource(value.photo) : { uri: value.picked.uri }}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                />
+                <Animated.View style={[StyleSheet.absoluteFill, styles.blank, white]} />
+              </>
+            ) : null}
+            {picker.busy ? (
+              <ActivityIndicator color={value ? colors.onPhoto : colors.accent} />
+            ) : value ? null : (
+              <Icon name="camera" size={iconSize.lg} color="accent" />
+            )}
+          </View>
+          <HandText size={19} style={styles.caption} maxFontSizeMultiplier={1.1}>
+            {value ? 'yum!' : 'add a photo'}
+          </HandText>
+        </Pressable>
+      </Animated.View>
+
+      <Animated.View
+        style={[StyleSheet.absoluteFill, paper, back]}
+        pointerEvents={turned ? 'auto' : 'none'}
+        accessibilityElementsHidden={!turned}
+        importantForAccessibility={turned ? 'auto' : 'no-hide-descendants'}>
+        {choices.map((choice, i) => (
+          <Pressable
+            key={choice.label}
+            onPress={choice.onPress}
+            disabled={inactive}
+            accessibilityRole="button"
+            accessibilityLabel={choice.hint}
+            style={({ pressed }) => [styles.choice, i > 0 && styles.second, pressed && styles.pressed]}>
+            <HandText size={26} color={choice.danger ? 'danger' : 'ink'} maxFontSizeMultiplier={1.1}>
+              {choice.label}
+            </HandText>
+          </Pressable>
+        ))}
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+const useStyles = themedStyles((colors) => ({
+  paper: {
+    padding: spacing.sm,
+    borderRadius: radius.sm,
+    borderWidth: border.touch,
+  },
+  empty: {
+    borderStyle: 'dashed',
+    borderColor: colors.accent,
+    backgroundColor: colors.background,
+  },
+  print: {
+    paddingBottom: spacing.xs,
+    borderColor: colors.surface,
+    backgroundColor: colors.surface,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  picture: {
+    aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    borderRadius: spacing.xs,
+    backgroundColor: colors.surfaceMuted,
+  },
+  blank: {
+    backgroundColor: colors.surface,
+  },
+  caption: {
+    textAlign: 'center',
+  },
+  choice: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  second: {
+    borderTopWidth: border.touch,
+    borderStyle: 'dashed',
+    borderTopColor: colors.border,
+  },
+  pressed: {
+    transform: [{ rotate: '-3deg' }, { scale: 1.1 }],
+  },
+}));

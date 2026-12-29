@@ -1,24 +1,20 @@
 import { format, isToday, isYesterday } from 'date-fns';
 import { useEffect, useState } from 'react';
-import { BackHandler, Keyboard, TextInput, View } from 'react-native';
+import { BackHandler, Keyboard, TextInput, useWindowDimensions, View } from 'react-native';
 
 import type { Item, Meal, SavedMeal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { showAlert } from '@/components/dialog';
-import { Chip } from '@/components/chip';
 import { Dropdown } from '@/components/dropdown';
 import { ErrorBanner } from '@/components/error-banner';
-import { FOOD_ICON_WIDTH, FoodIcon } from '@/components/food-icon';
-import { ListGroup, ListRow } from '@/components/list-group';
+import { HandButton } from '@/components/hand-button';
 import { macroA11y, MacroLine } from '@/components/macro-line';
-import { MealPhotoField, usePhotoPicker } from '@/components/meal-photo';
+import { usePhotoPicker } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
-import { AddButton } from '@/components/add-button';
 import { fonts, size, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import {
-  BLANK_AMOUNT,
   defaultMealName,
   firstInvalidItem,
   itemToForm,
@@ -29,17 +25,19 @@ import {
   type ItemFormValues,
   type MealFormValues,
 } from '@/lib/meal-form';
-import { defaultEatenAt, formatAmount, formatNumber, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
+import { defaultEatenAt, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
-import { checkEnergy, formTotals, parseNumber, parseNutrients } from '@/lib/nutrition';
+import { formTotals } from '@/lib/nutrition';
 import type { PhotoDraft } from '@/lib/photos';
 import { keepSavedMealPhoto, savedMealPhoto } from '@/lib/saved-meal-photos';
-import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
 import { useConfirmDiscard } from '@/lib/unsaved-changes';
 
+import { CountUp } from './count-up';
 import { FoodFinder } from './food-finder';
+import { FoodList } from './food-list';
 import { NumberSheet } from './number-sheet';
+import { PhotoFrame } from './photo-frame';
 import { useLoggedMealActions, useSavedMealActions, type SavedMealRef } from './use-meal-actions';
 import { useStep } from './use-step';
 
@@ -65,6 +63,8 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const styles = useStyles();
   const router = useRouter();
 
+  const narrow = useWindowDimensions().width < 360;
+
   const isLog = mode.kind === 'log';
   const editing = isLog ? mode.meal : mode.saved;
   const isNewLog = isLog && !mode.meal;
@@ -80,9 +80,6 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const [focusName, setFocusName] = useState(false);
   // The saved meal this log started from, if any.
   const [pickedSaved, setPickedSaved] = useState<SavedMealRef | undefined>(fromSaved);
-  const [addToSaved, setAddToSaved] = useState(false);
-  // Off by default: edits while logging from a saved meal only change this entry unless asked.
-  const [alsoUpdateSaved, setAlsoUpdateSaved] = useState(false);
   const [photo, setPhoto] = useState<PhotoDraft>(() => {
     if (isLog && mode.meal?.photo) return { kind: 'saved', photo: mode.meal.photo };
     return isNewLog && fromSaved ? photoFrom(fromSaved.id) : null;
@@ -93,22 +90,9 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
     if (pickedSaved) keepSavedMealPhoto(pickedSaved.id, next?.kind === 'picked' ? next.picked : null);
   };
   const photoPicker = usePhotoPicker(changePhoto);
-  const { state: session } = useSession();
-  const cookName = session.status === 'signedIn' ? session.user.username : null;
-  const wasPinned = isLog && !!mode.meal?.sharedAt;
-  const [pinned, setPinned] = useState(wasPinned);
-
-  const togglePin = (on: boolean) => {
-    if (on && !cookName) {
-      showAlert('Pick a cook name first', 'It’s how you appear in the Tavern. Your real name and email stay private.', [
-        { text: 'Not now', style: 'cancel' },
-        { text: 'Choose cook name', onPress: () => router.push('/cook-name') },
-      ]);
-      return;
-    }
-    setPinned(on);
-  };
-
+  const [photoTurned, setPhotoTurned] = useState(false);
+  /** Foods added since the page opened, newest last. */
+  const [added, setAdded] = useState<string[]>([]);
   const loggedMeal = useLoggedMealActions(isLog ? mode.meal : undefined);
   const savedMeal = useSavedMealActions();
   const saving = loggedMeal.saving || savedMeal.saving;
@@ -120,7 +104,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
     draftIndex != null ? draft !== values.items[draftIndex] && draft : draft.name.trim() !== '' && draft;
   const allowClosing = useConfirmDiscard(
     // A saved meal keeps its photo either way, so going back doesn't lose it.
-    { values, photo: pickedSaved ? null : photo, pinned, unfinished },
+    { values, photo: pickedSaved ? null : photo, unfinished },
     busy,
   );
 
@@ -128,6 +112,8 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const visible = (key: string) => (submitted ? errors[key] : undefined);
   const totals = formTotals(values.items);
   const autoName = defaultMealName(values.items);
+  /** The total when the page was last in view, to count up from. */
+  const [lastTotal, setLastTotal] = useState(totals.kcal);
 
   // ---- Steps ----
 
@@ -138,6 +124,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   };
 
   const startFood = (focus: boolean) => {
+    setLastTotal(totals.kcal);
     setDraft(newItem());
     setDraftIndex(null);
     setFocusName(focus);
@@ -167,6 +154,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
       ...v,
       items: draftIndex == null ? [...v.items, food] : v.items.map((it, i) => (i === draftIndex ? food : it)),
     }));
+    if (draftIndex == null) setAdded([...added, food.key]);
     Keyboard.dismiss();
     showPlate();
   };
@@ -207,9 +195,10 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   });
 
   const applySavedMeal = (saved: SavedMeal) => {
-    setValues(savedMealToForm(saved, values.mealType));
+    const form = savedMealToForm(saved, values.mealType);
+    setValues(form);
+    setLastTotal(formTotals(form.items).kcal);
     setPickedSaved({ id: saved.id, name: saved.name });
-    setAlsoUpdateSaved(false);
     if (!photo) setPhoto(photoFrom(saved.id));
     setSubmitted(false);
     Keyboard.dismiss();
@@ -229,7 +218,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
 
     try {
       if (mode.kind === 'log') {
-        await loggedMeal.save(mode.day, parsed, { photo, pinned, pickedSaved, alsoUpdateSaved, addToSaved });
+        await loggedMeal.save(mode.day, parsed, { photo, fromSaved: !!pickedSaved });
       } else if (mode.saved) {
         await savedMeal.update(mode.saved.id, parsed);
       } else {
@@ -291,7 +280,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
     <View style={styles.headerContent}>
       <TextInput
         value={values.name}
-        onChangeText={(t) => setValues((v) => ({ ...v, name: t }))}
+        onChangeText={(t) => setValues((v) => ({ ...v, name: t.replace(/\n/g, ' ') }))}
         placeholder={isLog ? autoName || 'New meal' : 'Name this meal'}
         placeholderTextColor={colors.textTertiary}
         accessibilityLabel={isLog ? 'Meal name, optional' : 'Saved meal name'}
@@ -299,6 +288,9 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
         autoCapitalize="sentences"
         maxLength={200}
         returnKeyType="done"
+        // Long names wrap instead of hiding their start; Enter still finishes.
+        multiline
+        submitBehavior="blurAndSubmit"
         style={styles.titleInput}
       />
       {visible('name') ? (
@@ -306,25 +298,6 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
           {visible('name')}
         </AppText>
       ) : null}
-      <View style={styles.metaRow}>
-        {mode.kind === 'log' ? (
-          <>
-            <Dropdown<MealType>
-              value={values.mealType}
-              options={MEAL_TYPES.map((t) => ({ value: t, label: MEAL_TYPE_LABELS[t] }))}
-              onChange={(t) => setValues((v) => ({ ...v, mealType: t }))}
-              accessibilityLabel="Meal"
-            />
-            <AppText variant="caption" color="textSecondary">
-              {whenText(mode, values.mealType)}
-            </AppText>
-          </>
-        ) : (
-          <AppText variant="caption" color="textSecondary">
-            Saved meal · log it in one tap from the Saved tab
-          </AppText>
-        )}
-      </View>
     </View>
   );
 
@@ -352,7 +325,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   }
 
   return (
-    <View style={styles.flex}>
+    <View style={styles.flex} onTouchStart={() => setPhotoTurned(false)}>
       <SheetFrame
         header={header}
         footer={
@@ -363,89 +336,85 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
             <Button label={saveLabel(mode)} onPress={save} loading={saving} disabled={deleting} />
           </>
         }>
-        <View
-          style={styles.total}
-          accessible
-          accessibilityLabel={`Total ${totals.kcal} calories, ${macroA11y(totals)}`}>
-          <View style={styles.totalRow}>
-            <AppText style={styles.totalNumber} maxFontSizeMultiplier={1.2}>
-              {formatNumber(totals.kcal)}
+        <View style={styles.metaRow}>
+          {mode.kind === 'log' ? (
+            <>
+              <Dropdown<MealType>
+                value={values.mealType}
+                options={MEAL_TYPES.map((t) => ({ value: t, label: MEAL_TYPE_LABELS[t] }))}
+                onChange={(t) => setValues((v) => ({ ...v, mealType: t }))}
+                accessibilityLabel="Meal"
+              />
+              <AppText variant="caption" color="textSecondary">
+                {whenText(mode, values.mealType)}
+              </AppText>
+            </>
+          ) : (
+            <AppText variant="caption" color="textSecondary">
+              Saved meal · log it in one tap from the Saved tab
             </AppText>
-            <AppText color="textSecondary">kcal</AppText>
-          </View>
-          <MacroLine grams={totals} />
+          )}
         </View>
 
-        {isLog && photo ? <MealPhotoField value={photo} onChange={changePhoto} disabled={busy} /> : null}
+        <View style={styles.hero}>
+          <View style={styles.total} accessible accessibilityLabel={`Total ${totals.kcal} calories, ${macroA11y(totals)}`}>
+            <View style={styles.totalRow}>
+              <CountUp
+                value={totals.kcal}
+                from={lastTotal}
+                style={[styles.totalNumber, narrow && styles.totalNarrow]}
+                maxFontSizeMultiplier={1.1}
+              />
+              <AppText color="textSecondary">kcal</AppText>
+            </View>
+            <MacroLine grams={totals} />
+          </View>
+          {isLog ? (
+            // Touches on the frame reach it first, then the page, which turns it back over.
+            <View onTouchStart={(e) => e.stopPropagation()}>
+              <PhotoFrame
+                value={photo}
+                onChange={changePhoto}
+                picker={photoPicker}
+                disabled={busy}
+                turned={photoTurned}
+                onTurn={setPhotoTurned}
+              />
+            </View>
+          ) : null}
+        </View>
+        {photoPicker.error ? (
+          <AppText variant="caption" color="danger" accessibilityLiveRegion="polite">
+            {photoPicker.error}
+          </AppText>
+        ) : null}
 
         <View style={styles.section}>
-          <ListGroup inset={spacing.lg + FOOD_ICON_WIDTH + spacing.md}>
-            {values.items.map((item, index) => (
-              <Food key={item.key} item={item} onPress={() => {
-                  if (!isSecondTap()) openFood(index);
-                }} />
-            ))}
-          </ListGroup>
-          <AddButton label="Add a food" onPress={() => {
-              if (!isSecondTap()) startFood(true);
-            }} />
+          <View style={styles.sectionHeader}>
+            <AppText variant="heading" accessibilityRole="header">
+              What’s in it
+            </AppText>
+            <HandButton
+              label="Add"
+              hint="Add a food"
+              onPress={() => {
+                if (!isSecondTap()) startFood(true);
+              }}
+            />
+          </View>
+          <FoodList
+            items={values.items}
+            added={added}
+            onOpen={(index) => {
+              if (!isSecondTap()) openFood(index);
+            }}
+          />
           {visible('items') ? (
             <AppText variant="caption" color="danger">
               {visible('items')}
             </AppText>
           ) : null}
         </View>
-
-        {isLog ? (
-          <View style={styles.extras}>
-            <View style={styles.chips}>
-              {photo ? null : <Chip icon="camera" label="Photo" onPress={() => photoPicker.ask('Add a photo')} />}
-              <Chip
-                icon="tavern"
-                label="Tavern"
-                selected={pinned}
-                onPress={() => togglePin(!pinned)}
-                accessibilityLabel="Pin to the Tavern"
-              />
-              {pickedSaved ? (
-                <Chip
-                  icon="bookmark"
-                  label="Update saved meal"
-                  selected={alsoUpdateSaved}
-                  onPress={() => setAlsoUpdateSaved(!alsoUpdateSaved)}
-                />
-              ) : (
-                <Chip
-                  icon="bookmark"
-                  label="Keep for later"
-                  selected={addToSaved}
-                  onPress={() => setAddToSaved(!addToSaved)}
-                  accessibilityLabel="Add to saved meals"
-                />
-              )}
-            </View>
-            {photoPicker.error ? (
-              <AppText variant="caption" color="danger" accessibilityLiveRegion="polite">
-                {photoPicker.error}
-              </AppText>
-            ) : null}
-            {pinned ? (
-              <AppText variant="caption" color="textSecondary">
-                Everyone in the Tavern sees this dish{cookName ? ` from @${cookName}` : ''}, with its photo.
-              </AppText>
-            ) : null}
-            {alsoUpdateSaved && pickedSaved ? (
-              <AppText variant="caption" color="textSecondary">
-                “{pickedSaved.name}” in your saved meals changes too.
-              </AppText>
-            ) : null}
-            {addToSaved && !pickedSaved ? (
-              <AppText variant="caption" color="textSecondary">
-                Goes in your saved meals, to log in one tap next time.
-              </AppText>
-            ) : null}
-          </View>
-        ) : null}
 
         {editing ? (
           <View style={styles.deleteRow}>
@@ -463,27 +432,6 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
       </SheetFrame>
       {step === 'numbers' ? numberSheet : null}
     </View>
-  );
-}
-
-/** One food in the meal. Tap it to change its numbers. */
-function Food({ item, onPress }: { item: ItemFormValues; onPress: () => void }) {
-  const { amount, unit } = item.amount.trim() ? { amount: parseNumber(item.amount), unit: item.unit } : BLANK_AMOUNT;
-  const amountText = amount == null ? item.amount : formatAmount(amount, unit);
-  const kcal = parseNumber(item.kcal);
-  const energy = checkEnergy(parseNutrients(item));
-  const problem =
-    energy.kind === 'low' || energy.kind === 'high' ? 'Calories don’t match' : kcal == null ? 'No calories yet' : null;
-  return (
-    <ListRow
-      title={item.name}
-      subtitle={problem ? `${amountText} · ${problem}` : amountText}
-      value={kcal == null ? undefined : `${formatNumber(kcal)} kcal`}
-      leading={<FoodIcon name={item.name} />}
-      onPress={onPress}
-      accessibilityLabel={[item.name, amountText, kcal == null ? null : `${kcal} calories`, problem].filter(Boolean).join(', ')}
-      accessibilityHint="Changes its numbers"
-    />
   );
 }
 
@@ -526,14 +474,26 @@ const useStyles = themedStyles((colors) => ({
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   section: {
+    gap: spacing.sm,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  hero: {
+    // A removed photo falls in front of the list.
+    zIndex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: spacing.md,
   },
   total: {
-    alignItems: 'center',
+    flex: 1,
     gap: spacing.xs,
   },
   totalRow: {
@@ -547,13 +507,9 @@ const useStyles = themedStyles((colors) => ({
     lineHeight: 68,
     letterSpacing: -1,
   },
-  extras: {
-    gap: spacing.sm,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
+  totalNarrow: {
+    fontSize: 44,
+    lineHeight: 54,
   },
   deleteRow: {
     alignItems: 'center',

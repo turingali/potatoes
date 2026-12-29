@@ -99,6 +99,7 @@ const PLURAL_UNITS: Partial<Record<Unit, [string, string]>> = {
 };
 
 export function formatAmount(amount: number, unit: Unit): string {
+  if (amount > 0 && amount < 0.05) return unit === 'tsp' || unit === 'tbsp' ? 'a pinch' : `under 0.1 ${unit}`;
   const n = amount === 0.5 ? '½' : formatNumber(amount);
   const plural = PLURAL_UNITS[unit];
   if (plural) return `${n} ${amount > 1 ? plural[1] : plural[0]}`;

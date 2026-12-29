@@ -6,7 +6,6 @@ import {
   getGetMealQueryKey,
   getGetSavedMealQueryKey,
   getListSavedMealsQueryKey,
-  shareMeal,
   useCreateMeal,
   useCreateSavedMeal,
   useDeleteMeal,
@@ -27,25 +26,15 @@ import { keepSavedMealPhoto } from '@/lib/saved-meal-photos';
 /** The saved meal a log entry was filled in from. */
 export type SavedMealRef = { id: string; name: string };
 
-/** What the person chose in the editor besides the meal itself. */
-type LogChoices = {
-  photo: PhotoDraft;
-  pinned: boolean;
-  pickedSaved?: SavedMealRef;
-  alsoUpdateSaved: boolean;
-  addToSaved: boolean;
-};
-
 /**
- * Saves and deletes a logged meal. The meal is saved first and throws if that fails. The steps
- * after it (photo, Tavern pin, saved meal) only show an alert, because the meal is already safe.
+ * Saves and deletes a logged meal. The meal is saved first and throws if that fails. A photo
+ * that can’t be removed only shows an alert, because the meal is already safe.
  */
 export function useLoggedMealActions(meal: Meal | undefined) {
   const queryClient = useQueryClient();
   const createMeal = useCreateMeal();
   const updateMeal = useUpdateMeal();
   const deleteMeal = useDeleteMeal();
-  const savedMeals = useSavedMealActions();
   const [photoSaving, setPhotoSaving] = useState(false);
   const wasPinned = !!meal?.sharedAt;
 
@@ -74,44 +63,7 @@ export function useLoggedMealActions(meal: Meal | undefined) {
     }
   };
 
-  const savePin = async (saved: Meal, pinned: boolean): Promise<Meal> => {
-    if (pinned === wasPinned) return saved;
-    try {
-      const updated = await shareMeal(saved.id, { shared: pinned });
-      track('meal_pinned', { pinned });
-      return updated;
-    } catch (e) {
-      showAlert('Meal saved', `It couldn’t be ${pinned ? 'pinned to' : 'taken off'} the Tavern: ${describeError(e)}`);
-      return saved;
-    }
-  };
-
-  const saveToSavedMeals = async (parsed: ParsedMeal, choices: LogChoices) => {
-    const { pickedSaved, alsoUpdateSaved, addToSaved } = choices;
-    if (pickedSaved && alsoUpdateSaved) {
-      try {
-        await savedMeals.update(pickedSaved.id, parsed);
-      } catch (e) {
-        showAlert(
-          'Meal logged',
-          `“${pickedSaved.name}” couldn’t be updated: ${describeError(e)} You can edit it from the Saved tab.`,
-        );
-      }
-    } else if (addToSaved) {
-      try {
-        const created = await savedMeals.create(parsed);
-        if (choices.photo?.kind === 'picked') keepSavedMealPhoto(created.id, choices.photo.picked);
-      } catch (e) {
-        showAlert(
-          'Meal logged',
-          `It couldn’t be added to your saved meals: ${describeError(e)} You can add it from the Saved tab.`,
-        );
-      }
-    }
-  };
-
-  const save = async (day: Date, parsed: ParsedMeal, choices: LogChoices) => {
-    const { photo, pinned, pickedSaved } = choices;
+  const save = async (day: Date, parsed: ParsedMeal, { photo, fromSaved }: { photo: PhotoDraft; fromSaved: boolean }) => {
     const eatenAt = meal ? meal.eatenAt : defaultEatenAt(day, parsed.mealType).toISOString();
     const data = { ...parsed, eatenAt, note: meal?.note ?? null };
 
@@ -124,17 +76,13 @@ export function useLoggedMealActions(meal: Meal | undefined) {
         meal_type: parsed.mealType,
         items: parsed.items.length,
         has_photo: photo?.kind === 'picked',
-        pinned,
-        from_saved: !!pickedSaved,
+        from_saved: fromSaved,
       });
     }
-    saved = await savePin(saved, pinned);
 
     queryClient.setQueryData(getGetMealQueryKey(saved.id), saved);
     queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });
-    if (pinned || wasPinned) refreshTavern();
-
-    await saveToSavedMeals(parsed, choices);
+    if (wasPinned) refreshTavern();
   };
 
   const remove = async (id: string) => {
@@ -148,10 +96,9 @@ export function useLoggedMealActions(meal: Meal | undefined) {
   return {
     save,
     remove,
-    saving: createMeal.isPending || updateMeal.isPending || photoSaving || savedMeals.saving,
+    saving: createMeal.isPending || updateMeal.isPending || photoSaving,
     deleting: deleteMeal.isPending,
-    // Failing to add a new saved meal already showed an alert, so it isn't repeated here.
-    saveError: createMeal.error ?? updateMeal.error ?? savedMeals.updateError,
+    saveError: createMeal.error ?? updateMeal.error,
     deleteError: deleteMeal.error,
   };
 }

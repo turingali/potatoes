@@ -14,9 +14,9 @@ import { faded, fonts, spacing } from '@/constants/theme';
 import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
-import { HandText } from './hand-drawn';
+import { HandButton } from './hand-button';
 
-/** `hint` is what a screen reader says for it. */
+/** Stays put while the pages slide; what it adds follows the open tab. `hint` is what a screen reader says for it. */
 type HandAction = { label: string; hint: string; onPress: () => void };
 
 export type HandTab<K extends string> = {
@@ -73,25 +73,11 @@ export function HandTabs<K extends string>({ tabs, selected, onSelect, position 
           onMeasure={(width) => setWidths((all) => Object.assign([...all], { [index]: width }))}
         />
       ))}
-      {action ? <Action action={action} /> : null}
-    </View>
-  );
-}
-
-/** Stays put while the pages slide; what it adds follows the open tab. */
-function Action({ action }: { action: HandAction }) {
-  return (
-    <View style={styles.action}>
-      <Pressable
-        onPress={action.onPress}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel={action.hint}
-        style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
-        <HandText size={OPEN * CLOSED_SCALE} maxFontSizeMultiplier={1.2} style={styles.actionLabel}>
-          {action.label}
-        </HandText>
-      </Pressable>
+      {action ? (
+        <View style={styles.action}>
+          <HandButton {...action} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -199,10 +185,7 @@ const styles = StyleSheet.create({
   action: {
     position: 'absolute',
     right: spacing.lg,
-    bottom: spacing.sm,
-  },
-  actionLabel: {
-    lineHeight: 50 * CLOSED_SCALE,
+    bottom: spacing.sm + LINE,
   },
   tab: {
     minHeight: 48,
