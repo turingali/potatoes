@@ -2,6 +2,8 @@ import { startOfDay } from 'date-fns';
 
 import type { Meal, SupplementIntake } from '@/api/generated/model';
 
+import { isBigger } from './calendar.ts';
+
 export type HistoryDay = { day: Date; meals: Meal[]; intakes: SupplementIntake[] };
 
 const newest = (a: string, b: string) => new Date(b).getTime() - new Date(a).getTime();
@@ -24,4 +26,13 @@ export function groupByDay(meals: Meal[], intakes: SupplementIntake[]): HistoryD
       intakes: d.intakes.sort((a, b) => newest(a.takenAt, b.takenAt)),
     }))
     .sort((a, b) => b.day.getTime() - a.day.getTime());
+}
+
+/** The meal whose picture stands for the day: the biggest with a photo, the same as in the calendar, or else the biggest. */
+export function mainMeal(meals: Meal[]): Meal | undefined {
+  const photographed = meals.filter((m) => m.photo);
+  return (photographed.length ? photographed : meals).reduce<Meal | undefined>(
+    (best, m) => (!best || isBigger(m, best) ? m : best),
+    undefined,
+  );
 }

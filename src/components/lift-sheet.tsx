@@ -277,6 +277,6 @@ const useStyles = themedStyles((colors) => ({
   },
   list: {
     paddingHorizontal: spacing.lg,
-    gap: spacing.xl,
+    gap: spacing.md,
   },
 }));

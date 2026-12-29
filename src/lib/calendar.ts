@@ -14,7 +14,8 @@ export function photoByDay(meals: Meal[], month: Date): Map<number, Photo> {
   return new Map([...best].map(([day, meal]) => [day, meal.photo!]));
 }
 
-function isBigger(a: Meal, b: Meal) {
+/** Whether a meal has more calories than another, or is newer if they tie. */
+export function isBigger(a: Meal, b: Meal) {
   return a.totals.kcal === b.totals.kcal
     ? new Date(a.eatenAt).getTime() > new Date(b.eatenAt).getTime()
     : a.totals.kcal > b.totals.kcal;
