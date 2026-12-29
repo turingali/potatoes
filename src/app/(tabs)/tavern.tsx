@@ -68,6 +68,7 @@ export default function TavernScreen() {
         {
           key: 'you',
           label: 'My dishes',
+          action: { label: 'Post', hint: 'Post a dish', onPress: () => router.push('/post-dish') },
           page: (
             <TavernFeed
               source={{ who: 'mine' }}

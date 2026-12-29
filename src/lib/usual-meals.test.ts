@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { Meal, Photo, SavedMeal } from '@/api/generated/model';
 
-import { matchNames, usualMeals } from './usual-meals.ts';
+import { inOrder, matchNames, usualMeals } from './usual-meals.ts';
 
 const photo = (id: string) => ({ id }) as Photo;
 const meal = (eatenAt: string, name: string, kcal: number, picture: Photo | null = null) =>
@@ -51,4 +51,17 @@ test('a removed meal stays away until it is logged again', () => {
   const removed = { [cake.key]: cake.newest };
   assert.equal(usualMeals([first], [], removed).length, 0);
   assert.equal(usualMeals([first, on('2026-12-05')], [], removed).length, 1);
+});
+
+test('a kept order holds when counts change, with new meals last', () => {
+  const meals = usualMeals(
+    [
+      meal('2026-12-01T08:00:00Z', 'Poha', 300),
+      meal('2026-12-02T08:00:00Z', 'Poha', 300),
+      meal('2026-12-03T08:00:00Z', 'Idli', 200),
+      meal('2026-12-04T08:00:00Z', 'Dosa', 400),
+    ],
+    [],
+  );
+  assert.deepEqual(inOrder(meals, ['dosa', 'poha']).map((m) => m.name), ['Dosa', 'Poha', 'Idli']);
 });

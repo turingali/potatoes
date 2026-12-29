@@ -60,15 +60,25 @@ export function FoodFinder({ name, onChangeName, onNext, autoFocus, onPickFood, 
         onSubmitEditing={onNext}
       />
 
-      {meals.length + foods.length > 0 ? (
+      {meals.length > 0 ? (
         <View style={styles.section}>
           <AppText variant="heading" accessibilityRole="header">
-            You had before
+            Tap to log again
           </AppText>
-          <ListGroup inset={spacing.lg + (meals.length > 0 ? THUMB : FOOD_ICON_WIDTH) + spacing.md}>
+          <ListGroup inset={spacing.lg + THUMB + spacing.md}>
             {meals.map((meal) => (
-              <UsualMealRow key={`meal-${meal.key}`} meal={meal} onPress={() => onPickMeal?.(meal)} />
+              <UsualMealRow key={meal.key} meal={meal} onPress={() => onPickMeal?.(meal)} />
             ))}
+          </ListGroup>
+        </View>
+      ) : null}
+
+      {foods.length > 0 ? (
+        <View style={styles.section}>
+          <AppText variant="heading" accessibilityRole="header">
+            {onPickMeal ? 'Start with a food' : 'You had before'}
+          </AppText>
+          <ListGroup inset={spacing.lg + FOOD_ICON_WIDTH + spacing.md}>
             {foods.map((food) => {
               const amount = formatAmount(food.amount, food.unit);
               const kcal = food.kcal == null ? undefined : `${formatNumber(food.kcal)} kcal`;
@@ -78,11 +88,7 @@ export function FoodFinder({ name, onChangeName, onNext, autoFocus, onPickFood, 
                   title={food.name}
                   subtitle={amount}
                   value={kcal}
-                  leading={
-                    <View style={meals.length > 0 && styles.besideMeals}>
-                      <FoodIcon name={food.name} />
-                    </View>
-                  }
+                  leading={<FoodIcon name={food.name} />}
                   onPress={() => onPickFood?.(food)}
                   accessibilityLabel={[food.name, amount, kcal].filter(Boolean).join(', ')}
                   accessibilityHint="Adds it with these numbers"
@@ -97,11 +103,6 @@ export function FoodFinder({ name, onChangeName, onNext, autoFocus, onPickFood, 
 }
 
 const styles = StyleSheet.create({
-  // As wide as a meal's photo, so the names line up.
-  besideMeals: {
-    width: THUMB,
-    alignItems: 'center',
-  },
   section: {
     gap: spacing.sm,
   },

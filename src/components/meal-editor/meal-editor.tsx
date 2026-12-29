@@ -22,11 +22,11 @@ import {
   newItem,
   settleAmount,
   typedIn,
-  usualMealToForm,
   validateMealForm,
   type ItemFormValues,
   type MealFormValues,
 } from '@/lib/meal-form';
+import { logAgain } from '@/lib/log-again';
 import { defaultEatenAt, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { formTotals } from '@/lib/nutrition';
@@ -50,15 +50,13 @@ type Props = {
   meal?: Meal;
   initial: MealFormValues;
   initialPhoto?: PhotoDraft;
-  /** The form was filled in from a meal eaten before. */
-  again?: boolean;
 };
 
 /** Naming a food, typing its numbers, or looking at the whole meal. */
 type Step = 'name' | 'numbers' | 'plate';
 
 /** Asks one thing at a time: what the food is, then its numbers. Then shows the meal to save. */
-export function MealEditor({ day, meal, initial, initialPhoto = null, again = false }: Props) {
+export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
   const colors = useColors();
   const styles = useStyles();
   const router = useRouter();
@@ -72,7 +70,6 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
   const [draftIndex, setDraftIndex] = useState<number | null>(null);
   // Opening the sheet leaves the keyboard closed, so foods from before are in view.
   const [focusName, setFocusName] = useState(false);
-  const [loggedAgain, setLoggedAgain] = useState(again);
   const [photo, setPhoto] = useState(initialPhoto);
   const [openedPhoto] = useState(initialPhoto);
   const photoPicker = usePhotoPicker(setPhoto);
@@ -186,15 +183,13 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
     return () => subscription.remove();
   });
 
-  const logAgain = (usual: UsualMeal) => {
-    const form = usualMealToForm(usual, values.mealType);
-    setValues(form);
-    setLastTotal(formTotals(form.items).kcal);
-    setLoggedAgain(true);
-    setPhoto(usualMealPhoto(usual));
-    setSubmitted(false);
+  /** One tap logs a meal from before as it was, so the page has nothing left to ask. */
+  const pickMeal = (usual: UsualMeal) => {
+    if (isSecondTap()) return;
     Keyboard.dismiss();
-    showPlate();
+    logAgain({ ...usual, photo: usualMealPhoto(usual) }, day, values.mealType);
+    allowClosing();
+    router.back();
   };
 
   // ---- Save / delete ----
@@ -209,7 +204,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
     }
 
     try {
-      await actions.save(day, parsed, { photo, photoChanged: photo !== openedPhoto, again: loggedAgain });
+      await actions.save(day, parsed, { photo, photoChanged: photo !== openedPhoto });
       allowClosing();
       router.back();
     } catch {
@@ -306,7 +301,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
             onNext={nameDone}
             autoFocus={focusName}
             onPickFood={renaming ? undefined : (food: Item) => putFood(itemToForm(food))}
-            onPickMeal={!meal && first ? logAgain : undefined}
+            onPickMeal={!meal && first ? pickMeal : undefined}
           />
         </SheetFrame>
         {step === 'numbers' ? numberSheet : null}

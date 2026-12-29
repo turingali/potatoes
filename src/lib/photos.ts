@@ -78,10 +78,10 @@ export function usualMealPhoto(meal: UsualMeal): PhotoDraft {
   return picked && { kind: 'picked', picked };
 }
 
-/** Downloads a photo that's already on the server, to upload it again for another meal. */
-export async function downloadPhoto(photo: Photo, signal?: AbortSignal): Promise<PickedPhoto> {
+/** Downloads a photo that's already on the server, to upload it again for the meal `mealId`. */
+export async function downloadPhoto(photo: Photo, mealId: string, signal?: AbortSignal): Promise<PickedPhoto> {
   try {
-    const to = new File(Paths.cache, `again-${photo.id}.jpg`);
+    const to = new File(Paths.cache, `again-${mealId}.jpg`);
     const file = await File.downloadFileAsync(photo.url, to, { idempotent: true, signal });
     return { uri: file.uri, width: photo.width, height: photo.height };
   } catch {

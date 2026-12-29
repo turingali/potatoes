@@ -1,29 +1,24 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, FadeOutUp } from 'react-native-reanimated';
 
 import type { Meal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { HandText } from '@/components/hand-drawn';
 import { MealIcon } from '@/components/meal-icon';
-import { border, card, radius, spacing } from '@/constants/theme';
+import { border, card, spacing } from '@/constants/theme';
 import type { HotbarEntry } from '@/lib/game';
+import { logAgain, mealKey, useJustLogged } from '@/lib/log-again';
 import { toDayParam } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { themedStyles } from '@/lib/theme';
 
-import { useHotbar } from './use-hotbar';
-
 const HOTBAR_SLOTS = 6;
 const SLOT_SIZE = 88;
 
-/**
- * Your most-logged meals as slots, for the selected day:
- * tap logs one more, double-tap removes the latest one. Both can be undone.
- */
+/** Your most-logged meals as slots: a tap logs one more on the selected day. */
 export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day: Date; dayMeals: Meal[] }) {
   const styles = useStyles();
   const router = useRouter();
-  const { pendingKey, pop, toast, onDay, add, remove, onTap, undo } = useHotbar(day, dayMeals);
+  const justLogged = useJustLogged();
   const empty = Math.max(HOTBAR_SLOTS - entries.length, 0);
 
   return (
@@ -45,21 +40,20 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
         contentContainerStyle={styles.slots}
         style={styles.bleed}>
         {entries.map((entry, i) => {
-          const count = onDay(entry.key).length;
+          const count = dayMeals.filter((m) => mealKey(m.name) === entry.key).length;
+          const busy = justLogged?.key === entry.key && !justLogged.mealId;
           return (
             <Pressable
               key={entry.key}
-              onPress={() => onTap(entry)}
-              disabled={pendingKey !== null}
+              onPress={() => {
+                const { latest, photo } = entry;
+                logAgain({ name: latest.name, items: latest.items, photo: photo && { kind: 'saved', photo } }, day);
+              }}
+              disabled={busy}
               accessibilityRole="button"
               accessibilityLabel={`${entry.name}, ${count} logged this day`}
-              accessibilityHint="Tap to log one more. Double-tap quickly to remove one."
-              accessibilityActions={[{ name: 'activate' }, { name: 'decrement', label: `Remove one ${entry.name}` }]}
-              onAccessibilityAction={(e) => {
-                if (e.nativeEvent.actionName === 'activate') void add(entry);
-                if (e.nativeEvent.actionName === 'decrement') void remove(entry);
-              }}
-              accessibilityState={{ busy: pendingKey === entry.key }}>
+              accessibilityHint="Logs one more"
+              accessibilityState={{ busy }}>
               {({ pressed }) => (
                 <View style={[styles.slot, pressed && styles.slotPressed]}>
                   <HandText size={16} color="textTertiary" style={styles.slotIndex}>
@@ -76,18 +70,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
                   <AppText variant="caption" numberOfLines={2} style={styles.slotName}>
                     {entry.name}
                   </AppText>
-                  {pendingKey === entry.key ? <View style={styles.slotBusy} /> : null}
-                  {pop?.key === entry.key ? (
-                    <Animated.View
-                      key={pop.n}
-                      entering={FadeIn.duration(120)}
-                      exiting={FadeOutUp.duration(500)}
-                      style={styles.pop}>
-                      <HandText size={26} color={pop.delta > 0 ? 'accent' : 'textSecondary'}>
-                        {pop.delta > 0 ? '+1' : '−1'}
-                      </HandText>
-                    </Animated.View>
-                  ) : null}
+                  {busy ? <View style={styles.slotBusy} /> : null}
                 </View>
               )}
             </Pressable>
@@ -108,36 +91,11 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
         ))}
       </ScrollView>
 
-      {toast ? (
-        <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={styles.toast}>
-          <AppText variant="label" color="onAccent" numberOfLines={1} style={styles.flex}>
-            {toast.kind === 'logged'
-              ? `Logged ${toast.name}`
-              : toast.kind === 'removed'
-                ? `Removed ${toast.name}`
-                : `No ${toast.name} logged this day`}
-          </AppText>
-          {toast.kind !== 'none-left' ? (
-            <Pressable
-              onPress={undo}
-              accessibilityRole="button"
-              accessibilityLabel={`Undo ${toast.kind === 'logged' ? 'logging' : 'removing'} ${toast.name}`}
-              hitSlop={8}>
-              <AppText variant="label" color="onAccent" style={styles.undo}>
-                Undo
-              </AppText>
-            </Pressable>
-          ) : null}
-        </Animated.View>
-      ) : null}
     </View>
   );
 }
 
 const useStyles = themedStyles((colors) => ({
-  flex: {
-    flex: 1,
-  },
   section: {
     gap: spacing.sm,
   },
@@ -186,12 +144,7 @@ const useStyles = themedStyles((colors) => ({
     backgroundColor: colors.surface,
     opacity: 0.6,
   },
-  pop: {
-    position: 'absolute',
-    top: 14,
-    alignSelf: 'center',
-  },
-  // How many are logged on the selected day — what tap/double-tap changes.
+  // How many are logged on the selected day.
   dayCount: {
     position: 'absolute',
     top: 3,
@@ -207,17 +160,5 @@ const useStyles = themedStyles((colors) => ({
   dayCountText: {
     fontSize: 11,
     lineHeight: 15,
-  },
-  undo: {
-    textDecorationLine: 'underline',
-  },
-  toast: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.accentFill,
-    borderRadius: radius.md,
   },
 }));

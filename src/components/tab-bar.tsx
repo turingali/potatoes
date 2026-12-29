@@ -1,19 +1,32 @@
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import type { TabTriggerSlotProps } from 'expo-router/ui';
-import { Children, useEffect, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Children, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { border, faded, iconSize, radius, spacing } from '@/constants/theme';
-import { showTabBar, tabBarHidden, useKeepTabBarForScreenReaders } from '@/lib/hide-on-scroll';
+import {
+  messageShown,
+  showTabBar,
+  tabBarHidden,
+  useKeepTabBarForScreenReaders,
+  useRoomForMessage,
+  useSqueezed,
+  useTabBarHidden,
+} from '@/lib/hide-on-scroll';
+import { useJustLogged } from '@/lib/log-again';
 import { mealTypeForTime, toDayParam } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { themedStyles } from '@/lib/theme';
 
 import { Icon, type IconName } from './icon';
+import { JustLogged } from './just-logged';
 
 const BAR_HEIGHT = 60;
+/** Between the tabs and a message, above or beside them. */
+const GAP = spacing.sm;
+const MAX_WIDTH = 480;
 /** Space between the bar's edge and the pill or ＋ inside it. */
 const PAD = 5;
 const ITEM_HEIGHT = BAR_HEIGHT - PAD * 2;
@@ -29,31 +42,68 @@ export function useTabBarSpace() {
 }
 
 /**
- * Wide floating bar: evenly spaced tab icons with a round ＋ in the middle for the current tab's
- * main action. Scrolling down hides it; scrolling up, or going to another screen, tab or day,
- * brings it back. Receives TabList's props via `asChild`; children are the triggers.
+ * Wide floating bar: evenly spaced tab icons with a round ＋ in the middle that logs a meal.
+ * Scrolling down hides it; scrolling up, or going to another screen, tab or day, brings it back.
+ * While there's a message, it squeezes into a circle instead and the message moves in beside it.
+ * Receives TabList's props via `asChild`; children are the triggers.
  */
 export function TabBar({ children }: { children?: ReactNode }) {
   const styles = useStyles();
   const bottom = useBarBottom();
-  const tabs = Children.toArray(children);
+  const width = Math.min(useWindowDimensions().width - spacing.lg * 2, MAX_WIDTH);
+  const tabs = Children.toArray(children) as ReactElement<{ href?: string }>[];
   const middle = Math.ceil(tabs.length / 2);
   const pathname = usePathname();
   const { date, tab } = useGlobalSearchParams<{ date?: string; tab?: string }>();
   useKeepTabBarForScreenReaders();
   useEffect(showTabBar, [pathname, date, tab]);
+  const logged = useJustLogged();
+  useRoomForMessage(!!logged);
+  const squeezed = useSqueezed();
+  const isCircle = useTabBarHidden() && !!logged;
+
+  // How far the open tab's icon is from the middle of the circle.
+  const inside = width - border.hold * 2;
+  const step = (inside - PAD * 2 - ITEM_HEIGHT - PAD * tabs.length) / tabs.length + PAD;
+  // A page opened over the tabs matches none of them; the last one stays.
+  const [open, setOpen] = useState(0);
+  const matched = tabs.findIndex((t) => t.props.href === pathname);
+  if (matched >= 0 && matched !== open) setOpen(matched);
+  const center = PAD + step * open + (step - PAD) / 2 + (open >= middle ? ITEM_HEIGHT + PAD : 0);
+  const toMiddle = BAR_HEIGHT / 2 - border.hold - center;
 
   // The bar and the fade above it; also how far down they slide to clear the screen.
   const away = bottom + BAR_HEIGHT + spacing.xl;
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: tabBarHidden.get() * away }] }));
+  const slide = useAnimatedStyle(() => ({
+    transform: [{ translateY: tabBarHidden.get() * (1 - messageShown.get()) * away }],
+  }));
+  const squeeze = useAnimatedStyle(() => ({ width: width - (width - BAR_HEIGHT) * squeezed.get() }));
+  const row = useAnimatedStyle(() => ({ transform: [{ translateX: toMiddle * squeezed.get() }] }));
+  const fadeOut = useAnimatedStyle(() => ({ opacity: 1 - squeezed.get() }));
 
   return (
     <Animated.View pointerEvents="box-none" style={[styles.bar, { bottom }, slide]}>
       <View pointerEvents="none" style={[styles.fade, { bottom: -bottom, height: away }]} />
-      <View style={styles.track} accessibilityRole="tablist">
-        {tabs.slice(0, middle)}
-        <AddButton />
-        {tabs.slice(middle)}
+      {/* Tall enough for the message above the tabs: Android ignores touches outside a parent. */}
+      <View pointerEvents="box-none" style={[styles.stage, { width }]}>
+        <Animated.View style={[styles.track, squeeze]}>
+          <Animated.View style={[styles.row, { width: inside }, row]} accessibilityRole="tablist">
+            {tabs.slice(0, middle)}
+            <Animated.View style={fadeOut}>
+              <AddButton />
+            </Animated.View>
+            {tabs.slice(middle)}
+          </Animated.View>
+          {isCircle ? (
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={showTabBar}
+              accessibilityRole="button"
+              accessibilityLabel="Show the tabs"
+            />
+          ) : null}
+        </Animated.View>
+        <JustLogged logged={logged} width={width} height={BAR_HEIGHT} gap={GAP} />
       </View>
     </Animated.View>
   );
@@ -71,54 +121,51 @@ export function TabButton({
   ...props
 }: TabButtonProps) {
   const styles = useStyles();
+  const squeezed = useSqueezed();
+  // In the circle only the open tab's icon is left.
+  const others = useAnimatedStyle(() => ({ opacity: isFocused ? 1 : 1 - squeezed.get() }));
+  const pill = useAnimatedStyle(() => ({ opacity: 1 - squeezed.get() }));
   return (
-    <Pressable
-      {...props}
-      accessibilityRole="tab"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: !!isFocused }}
-      style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
-      {isFocused ? (
-        <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={styles.pill} />
-      ) : null}
-      <Icon name={icon} size={iconSize.lg} color={isFocused ? 'ink' : 'textSecondary'} />
-    </Pressable>
+    <Animated.View style={[styles.slot, others]}>
+      <Pressable
+        {...props}
+        accessibilityRole="tab"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: !!isFocused }}
+        style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
+        {isFocused ? (
+          <Animated.View style={[StyleSheet.absoluteFill, pill]}>
+            <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={styles.pill} />
+          </Animated.View>
+        ) : null}
+        <Icon name={icon} size={iconSize.lg} color={isFocused ? 'ink' : 'textSecondary'} />
+      </Pressable>
+    </Animated.View>
   );
 }
 
-/** ＋ does the obvious thing for the tab you're on. */
+/** ＋ always logs a meal, whichever tab you're on. */
 function AddButton() {
   const styles = useStyles();
   const router = useRouter();
   const pathname = usePathname();
-  const { date, tab } = useGlobalSearchParams<{ date?: string; tab?: string }>();
+  const { date } = useGlobalSearchParams<{ date?: string }>();
 
-  const action = (() => {
-    if (pathname.startsWith('/saved') && tab === 'recipes') {
-      return { label: 'New recipe', run: () => router.push('/write-recipe') };
-    }
-    if (pathname.startsWith('/tavern')) {
-      return { label: 'Post a dish', run: () => router.push('/post-dish') };
-    }
-    return {
-      label: 'Log a meal',
-      run: () =>
-        router.push({
-          pathname: '/log-meal',
-          params: {
-            // Today follows the day picked in the strip; the other tabs log to today.
-            date: pathname === '/' && date ? date : toDayParam(new Date()),
-            mealType: mealTypeForTime(new Date()),
-          },
-        }),
-    };
-  })();
+  const log = () =>
+    router.push({
+      pathname: '/log-meal',
+      params: {
+        // Today follows the day picked in the strip; the other tabs log to today.
+        date: pathname === '/' && date ? date : toDayParam(new Date()),
+        mealType: mealTypeForTime(new Date()),
+      },
+    });
 
   return (
     <Pressable
-      onPress={action.run}
+      onPress={log}
       accessibilityRole="button"
-      accessibilityLabel={action.label}
+      accessibilityLabel="Log a meal"
       style={({ pressed }) => [styles.add, pressed && styles.addPressed]}>
       <Icon name="add" size={iconSize.lg} color="onAccent" />
     </Pressable>
@@ -141,22 +188,31 @@ const useStyles = themedStyles((colors) => ({
     right: 0,
     backgroundImage: `linear-gradient(to bottom, ${colors.background}00 0px, ${colors.background} ${spacing.xl}px)`,
   },
+  stage: {
+    height: BAR_HEIGHT * 2 + GAP,
+    justifyContent: 'flex-end',
+  },
   track: {
-    flex: 1,
-    maxWidth: 480,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: PAD,
     height: BAR_HEIGHT,
-    padding: PAD,
+    overflow: 'hidden',
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
     borderWidth: border.hold,
     borderColor: colors.border,
   },
-  item: {
+  row: {
+    height: BAR_HEIGHT - border.hold * 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: PAD,
+    paddingHorizontal: PAD,
+  },
+  slot: {
     flex: 1,
     height: ITEM_HEIGHT,
+  },
+  item: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
