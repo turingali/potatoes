@@ -11,7 +11,7 @@ import { Dropdown } from '@/components/dropdown';
 import { ErrorBanner } from '@/components/error-banner';
 import { HandButton } from '@/components/hand-button';
 import { HandText } from '@/components/hand-drawn';
-import { macroA11y, MacroLine } from '@/components/macro-line';
+import { macroA11y, MacroColumns } from '@/components/macro-line';
 import { usePhotoPicker } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
 import { fonts, size, spacing } from '@/constants/theme';
@@ -83,15 +83,16 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
   const [arriving, setArriving] = useState<string | null>(null);
   const { saving, deleting, saveError, deleteError, ...actions } = useMealActions(meal);
   const busy = saving || deleting;
-  const unfinished =
-    draftIndex != null
-      ? typedIn({ ...values, items: values.items.map((it, i) => (i === draftIndex ? draft : it)) })
-      : draft.name.trim() !== '' && draft;
   /** A logged meal is mostly opened to look at, so Save shows up once something is different. */
-  const contents = JSON.stringify({ values: typedIn(values), photo });
+  const contentsWith = (items: ItemFormValues[]) => JSON.stringify({ values: typedIn({ ...values, items }), photo });
+  const contents = contentsWith(values.items);
   const [opened] = useState(contents);
   const canSave = !meal || contents !== opened;
-  const allowClosing = useConfirmDiscard({ contents, unfinished }, busy);
+  /** The open food counts too, once it differs from the one in the meal. */
+  const contentsWithDraft =
+    draftIndex != null ? contentsWith(values.items.map((it, i) => (i === draftIndex ? draft : it))) : contents;
+  const newFood = draftIndex == null && draft.name.trim() !== '' && draft;
+  const allowClosing = useConfirmDiscard({ contents: contentsWithDraft, newFood }, busy);
 
   const { data: parsed, errors } = validateMealForm(values);
   const visible = (key: string) => (submitted ? errors[key] : undefined);
@@ -348,8 +349,8 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
               </HandText>
             </PhotoFrame>
           </View>
-          <View accessible accessibilityLabel={`Total ${totals.kcal} calories, ${macroA11y(totals)}`}>
-            <MacroLine full grams={totals} />
+          <View style={styles.macros} accessible accessibilityLabel={`Total ${totals.kcal} calories, ${macroA11y(totals)}`}>
+            <MacroColumns grams={totals} />
           </View>
         </View>
         {photoPicker.error ? (
@@ -447,6 +448,9 @@ const useStyles = themedStyles((colors) => ({
     // Its tilted corner reaches above it.
     paddingTop: spacing.lg,
     gap: spacing.xl,
+  },
+  macros: {
+    alignSelf: 'stretch',
   },
   error: {
     alignSelf: 'stretch',

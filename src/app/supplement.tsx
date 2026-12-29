@@ -19,17 +19,17 @@ export default function SupplementScreen() {
   const supplement = useGetSupplement(id ?? '', { query: { enabled: !!id } });
 
   if (catalog.isPending || (id && supplement.isPending)) return <LoadingSheet title={title} />;
-  if (catalog.isError) {
+  if (!catalog.data) {
     return <ErrorSheet title={title} message={describeError(catalog.error)} retry={catalog.refetch} />;
   }
-  if (id && supplement.isError) {
+  if (id && !supplement.data) {
     return (
       <ErrorSheet title={title} message={describeError(supplement.error)} retry={supplement.refetch} />
     );
   }
 
   const categories = catalog.data.categories;
-  if (id && supplement.data) {
+  if (supplement.data) {
     return (
       <SupplementEditor
         key={supplement.data.id}

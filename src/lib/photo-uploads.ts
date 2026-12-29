@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 import { describeError } from '@/api/client';
 import { getGetMealQueryKey } from '@/api/generated/endpoints';
-import type { Photo } from '@/api/generated/model';
+import type { Meal, Photo } from '@/api/generated/model';
 import { showAlert } from '@/components/dialog';
 import { track } from '@/lib/analytics';
 import { COOKS_KEY, MEALS_LIST_KEY, queryClient, TAVERN_KEY } from '@/lib/query-client';
@@ -34,51 +34,80 @@ export function usePendingPhoto(mealId: string): PendingPhoto | undefined {
   return useSyncExternalStore(subscribe, () => pending.get(mealId));
 }
 
-/** Each meal's newest upload. The next one waits for it, so the photo picked last is the one that stays. */
-const running = new Map<string, Promise<void>>();
+/** A stalled connection counts as failed after this long, so it can be tried again. */
+const TIME_LIMIT_MS = 2 * 60 * 1000;
+
+/** What each meal's photo was last asked to be: this upload, or null for removed. */
+const latest = new Map<string, PendingPhoto | null>();
+/** The upload being sent for each meal. The next one stops it and waits, so the last choice is the one that stays. */
+const sending = new Map<string, { stop: () => void; done: Promise<unknown> }>();
 
 /** `from` is a photo on this phone, or another meal's to copy. */
 export function startPhotoUpload(mealId: string, mealName: string, from: PickedPhoto | Photo) {
   const shown = 'url' in from ? { uri: from.url, width: from.width, height: from.height } : from;
   const entry: PendingPhoto = { mealId, photo: shown };
-  /** False once another photo was picked for the meal, or this one was removed. */
-  const wanted = () => pending.get(mealId) === entry;
-  const settle = () => {
-    if (wanted()) update((m) => m.delete(mealId));
+  const wanted = () => latest.get(mealId) === entry;
+  const hide = () => {
+    if (pending.get(mealId) === entry) update((m) => m.delete(mealId));
   };
-  const before = running.get(mealId);
+
+  const before = sending.get(mealId);
+  before?.stop();
+  latest.set(mealId, entry);
   update((m) => m.set(mealId, entry));
 
+  const abort = new AbortController();
   const upload = (async () => {
-    await before;
-    if (!wanted()) return;
+    await before?.done.catch(() => {});
+    if (!wanted()) return undefined;
+    const limit = setTimeout(() => abort.abort(), TIME_LIMIT_MS);
     try {
-      const meal = await uploadMealPhoto(mealId, 'url' in from ? await downloadPhoto(from) : from);
-      queryClient.setQueryData(getGetMealQueryKey(mealId), meal);
+      return await uploadMealPhoto(mealId, 'url' in from ? await downloadPhoto(from, abort.signal) : from, abort.signal);
+    } finally {
+      clearTimeout(limit);
+    }
+  })();
+  const sent = { stop: () => abort.abort(), done: upload };
+  sending.set(mealId, sent);
+
+  void (async () => {
+    try {
+      const meal = await upload;
+      if (sending.get(mealId) === sent) sending.delete(mealId);
+      if (!meal || !wanted()) return;
+      // Only the photo: the rest of this answer may be older than a save made meanwhile.
+      queryClient.setQueryData<Meal>(getGetMealQueryKey(mealId), (cached) =>
+        cached ? { ...cached, photo: meal.photo } : meal,
+      );
+      track('photo_uploaded', { ok: true });
       // Keep showing the local copy until the lists have the uploaded one, so it never flickers.
       const lists = meal.sharedAt ? [MEALS_LIST_KEY, TAVERN_KEY, COOKS_KEY] : [MEALS_LIST_KEY];
       await Promise.all(lists.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
-      settle();
-      track('photo_uploaded', { ok: true });
+      hide();
     } catch (e) {
-      const failed = wanted();
-      settle();
+      if (sending.get(mealId) === sent) sending.delete(mealId);
+      hide();
+      if (!wanted()) return;
       track('photo_uploaded', { ok: false });
-      if (!failed) return;
       showAlert(`Photo for “${mealName}” didn’t upload`, describeError(e), [
         { text: 'Skip photo', style: 'cancel' },
-        { text: 'Try again', onPress: () => startPhotoUpload(mealId, mealName, from) },
+        {
+          text: 'Try again',
+          onPress: () => {
+            // Another photo may have been picked, or this one removed, before the answer.
+            if (wanted()) startPhotoUpload(mealId, mealName, from);
+          },
+        },
       ]);
     }
   })();
-  running.set(mealId, upload);
-  void upload.then(() => {
-    if (running.get(mealId) === upload) running.delete(mealId);
-  });
 }
 
-/** The meal's photo was removed: forgets the one still uploading, and resolves once it can't land any more. */
+/** The meal or its photo was removed: stops an upload still going, and resolves once it can't land any more. */
 export async function dropPhotoUpload(mealId: string) {
+  latest.set(mealId, null);
   update((m) => m.delete(mealId));
-  await running.get(mealId);
+  const current = sending.get(mealId);
+  current?.stop();
+  await current?.done.catch(() => {});
 }

@@ -69,6 +69,7 @@ export function useMealActions(meal: Meal | undefined) {
   };
 
   const save = async (day: Date, parsed: ParsedMeal, { photo, photoChanged, again }: SaveOptions) => {
+    deleteMeal.reset();
     const eatenAt = meal ? meal.eatenAt : defaultEatenAt(day, parsed.mealType).toISOString();
     const data = { ...parsed, eatenAt, note: meal?.note ?? null };
 
@@ -85,13 +86,18 @@ export function useMealActions(meal: Meal | undefined) {
       });
     }
 
-    queryClient.setQueryData(getGetMealQueryKey(saved.id), saved);
+    // A photo that finished uploading meanwhile may be missing from this answer.
+    queryClient.setQueryData<Meal>(getGetMealQueryKey(saved.id), (cached) =>
+      photoChanged || saved.photo ? saved : { ...saved, photo: cached?.photo },
+    );
     queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });
     if (wasPinned) refreshTavern();
   };
 
   const remove = async (id: string) => {
+    updateMeal.reset();
     await deleteMeal.mutateAsync({ id });
+    void dropPhotoUpload(id);
     track('meal_deleted');
     queryClient.removeQueries({ queryKey: getGetMealQueryKey(id) });
     queryClient.invalidateQueries({ queryKey: MEALS_LIST_KEY });

@@ -4,23 +4,42 @@ import { spacing } from '@/constants/theme';
 import { useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
+import { HandText } from './hand-drawn';
 import { MACROS } from './nutrition-fields';
 
 type Grams = { proteinG: number; carbsG: number; fatG: number; fiberG: number };
 
-/** ● P 12g  ● C 40g  ● F 4g  ● Fib 6g — a food's or meal's macros at a glance. `full` writes the names out, centred. */
-export function MacroLine({ grams, full }: { grams: Grams; full?: boolean }) {
+/** ● P 12g  ● C 40g  ● F 4g  ● Fib 6g — a food's or meal's macros at a glance. */
+export function MacroLine({ grams }: { grams: Grams }) {
   const colors = useColors();
   return (
-    <View style={[styles.row, full && styles.centred]} importantForAccessibility="no-hide-descendants">
-      {MACROS.map(({ field, label, short, color }) => (
+    <View style={styles.row} importantForAccessibility="no-hide-descendants">
+      {MACROS.map(({ field, short, color }) => (
         <View key={field} style={styles.macro}>
           <View style={[styles.dot, { backgroundColor: colors[color] }]} />
           <AppText variant="caption" color="textSecondary">
-            {full ? label : short}
+            {short}
           </AppText>
           <AppText variant="caption">
             {Math.round(grams[field])}g
+          </AppText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** The same four with their names written out, handwritten like the calories on the meal's photo. */
+export function MacroColumns({ grams }: { grams: Grams }) {
+  return (
+    <View style={styles.columns} importantForAccessibility="no-hide-descendants">
+      {MACROS.map(({ field, label, color }) => (
+        <View key={field} style={styles.column}>
+          <HandText size={28} color={color} maxFontSizeMultiplier={1.2}>
+            {`${Math.round(grams[field])}g`}
+          </HandText>
+          <AppText variant="caption" color="textSecondary">
+            {label}
           </AppText>
         </View>
       ))}
@@ -33,8 +52,12 @@ export function macroA11y(g: Grams) {
 }
 
 const styles = StyleSheet.create({
-  centred: {
-    justifyContent: 'center',
+  columns: {
+    flexDirection: 'row',
+  },
+  column: {
+    flex: 1,
+    alignItems: 'center',
   },
   row: {
     flexDirection: 'row',

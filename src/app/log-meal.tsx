@@ -37,7 +37,7 @@ function EditMeal({ id }: { id: string }) {
   const query = useGetMeal(id);
   const uploading = usePendingPhoto(id)?.photo;
   if (query.isPending) return <LoadingSheet title="Edit meal" />;
-  if (query.isError) {
+  if (!query.data) {
     return <ErrorSheet title="Edit meal" message={describeError(query.error)} retry={query.refetch} />;
   }
   const { photo } = query.data;
@@ -83,7 +83,7 @@ function LogAgain({ again, day, mealType }: { again: string; day: Date; mealType
 function LogFromRecipe({ recipeId, day, mealType }: { recipeId: string; day: Date; mealType: MealType }) {
   const query = useGetRecipe(recipeId);
   if (query.isPending) return <LoadingSheet title="Log a meal" />;
-  if (query.isError) {
+  if (!query.data) {
     return <ErrorSheet title="Log a meal" message={describeError(query.error)} retry={query.refetch} />;
   }
   return <MealEditor key={query.data.id} day={day} initial={recipeServingToForm(query.data, mealType)} />;
