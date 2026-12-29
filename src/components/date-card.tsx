@@ -48,10 +48,10 @@ export function DateCard({ picture, title, amount, detail, day, onPress, accessi
       </View>
       <View style={styles.date}>
         <View style={styles.strip} />
-        <AppText variant="heading" maxFontSizeMultiplier={1.1} style={styles.number}>
+        <AppText variant="heading" maxFontSizeMultiplier={1.1}>
           {format(day, 'dd')}
         </AppText>
-        <AppText variant="caption" maxFontSizeMultiplier={1.1} style={styles.month}>
+        <AppText variant="caption" maxFontSizeMultiplier={1.1}>
           {format(day, 'MMM').toUpperCase()}
         </AppText>
       </View>
@@ -113,12 +113,5 @@ const useStyles = themedStyles((colors) => ({
     alignSelf: 'stretch',
     height: spacing.sm,
     backgroundColor: colors.calendarStrip,
-  },
-  number: {
-    marginTop: spacing.xs,
-    lineHeight: 22,
-  },
-  month: {
-    lineHeight: 16,
   },
 }));
