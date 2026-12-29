@@ -30,7 +30,6 @@ import { useRouter } from '@/lib/navigation';
 import { formTotals } from '@/lib/nutrition';
 import type { PhotoDraft } from '@/lib/photos';
 import { keepSavedMealPhoto, savedMealPhoto } from '@/lib/saved-meal-photos';
-import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
 import { useConfirmDiscard } from '@/lib/unsaved-changes';
 
@@ -39,7 +38,6 @@ import { FoodFinder } from './food-finder';
 import { FoodList } from './food-list';
 import { NumberSheet } from './number-sheet';
 import { PhotoFrame } from './photo-frame';
-import { Sticker } from './sticker';
 import { useLoggedMealActions, useSavedMealActions, type SavedMealRef } from './use-meal-actions';
 import { useStep } from './use-step';
 
@@ -82,11 +80,6 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const [focusName, setFocusName] = useState(false);
   // The saved meal this log started from, if any.
   const [pickedSaved, setPickedSaved] = useState<SavedMealRef | undefined>(fromSaved);
-  /** What the saved meal says, to know when this entry differs from it. */
-  const [savedAs, setSavedAs] = useState(() => contentOf(initial));
-  const [addToSaved, setAddToSaved] = useState(false);
-  // Off by default: edits while logging from a saved meal only change this entry unless asked.
-  const [alsoUpdateSaved, setAlsoUpdateSaved] = useState(false);
   const [photo, setPhoto] = useState<PhotoDraft>(() => {
     if (isLog && mode.meal?.photo) return { kind: 'saved', photo: mode.meal.photo };
     return isNewLog && fromSaved ? photoFrom(fromSaved.id) : null;
@@ -100,22 +93,6 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const [photoTurned, setPhotoTurned] = useState(false);
   /** Foods added since the page opened, newest last. */
   const [added, setAdded] = useState<string[]>([]);
-  const { state: session } = useSession();
-  const cookName = session.status === 'signedIn' ? session.user.username : null;
-  const wasPinned = isLog && !!mode.meal?.sharedAt;
-  const [pinned, setPinned] = useState(wasPinned);
-
-  const togglePin = (on: boolean) => {
-    if (on && !cookName) {
-      showAlert('Pick a cook name first', 'It’s how you appear in the Tavern. Your real name and email stay private.', [
-        { text: 'Not now', style: 'cancel' },
-        { text: 'Choose cook name', onPress: () => router.push('/cook-name') },
-      ]);
-      return;
-    }
-    setPinned(on);
-  };
-
   const loggedMeal = useLoggedMealActions(isLog ? mode.meal : undefined);
   const savedMeal = useSavedMealActions();
   const saving = loggedMeal.saving || savedMeal.saving;
@@ -127,7 +104,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
     draftIndex != null ? draft !== values.items[draftIndex] && draft : draft.name.trim() !== '' && draft;
   const allowClosing = useConfirmDiscard(
     // A saved meal keeps its photo either way, so going back doesn't lose it.
-    { values, photo: pickedSaved ? null : photo, pinned, unfinished },
+    { values, photo: pickedSaved ? null : photo, unfinished },
     busy,
   );
 
@@ -137,7 +114,6 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const autoName = defaultMealName(values.items);
   /** The total when the page was last in view, to count up from. */
   const [lastTotal, setLastTotal] = useState(totals.kcal);
-  const differsFromSaved = !!pickedSaved && contentOf(values) !== savedAs;
 
   // ---- Steps ----
 
@@ -221,10 +197,8 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   const applySavedMeal = (saved: SavedMeal) => {
     const form = savedMealToForm(saved, values.mealType);
     setValues(form);
-    setSavedAs(contentOf(form));
     setLastTotal(formTotals(form.items).kcal);
     setPickedSaved({ id: saved.id, name: saved.name });
-    setAlsoUpdateSaved(false);
     if (!photo) setPhoto(photoFrom(saved.id));
     setSubmitted(false);
     Keyboard.dismiss();
@@ -244,13 +218,7 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
 
     try {
       if (mode.kind === 'log') {
-        await loggedMeal.save(mode.day, parsed, {
-          photo,
-          pinned,
-          pickedSaved,
-          alsoUpdateSaved: alsoUpdateSaved && differsFromSaved,
-          addToSaved,
-        });
+        await loggedMeal.save(mode.day, parsed, { photo, fromSaved: !!pickedSaved });
       } else if (mode.saved) {
         await savedMeal.update(mode.saved.id, parsed);
       } else {
@@ -368,52 +336,24 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
             <Button label={saveLabel(mode)} onPress={save} loading={saving} disabled={deleting} />
           </>
         }>
-        <View style={styles.meta}>
-          <View style={styles.metaRow}>
-            {mode.kind === 'log' ? (
-              <>
-                <Dropdown<MealType>
-                  value={values.mealType}
-                  options={MEAL_TYPES.map((t) => ({ value: t, label: MEAL_TYPE_LABELS[t] }))}
-                  onChange={(t) => setValues((v) => ({ ...v, mealType: t }))}
-                  accessibilityLabel="Meal"
-                />
-                <AppText variant="caption" color="textSecondary" style={styles.when}>
-                  {whenText(mode, values.mealType)}
-                </AppText>
-                <Sticker picture="mug" label="Pin to the Tavern" on={pinned} onPress={() => togglePin(!pinned)} />
-                {!pickedSaved ? (
-                  <Sticker picture="star" label="Keep in saved meals" on={addToSaved} onPress={() => setAddToSaved(!addToSaved)} />
-                ) : differsFromSaved ? (
-                  <Sticker
-                    picture="star"
-                    label={`Also change “${pickedSaved.name}” in saved meals`}
-                    on={alsoUpdateSaved}
-                    onPress={() => setAlsoUpdateSaved(!alsoUpdateSaved)}
-                  />
-                ) : null}
-              </>
-            ) : (
+        <View style={styles.metaRow}>
+          {mode.kind === 'log' ? (
+            <>
+              <Dropdown<MealType>
+                value={values.mealType}
+                options={MEAL_TYPES.map((t) => ({ value: t, label: MEAL_TYPE_LABELS[t] }))}
+                onChange={(t) => setValues((v) => ({ ...v, mealType: t }))}
+                accessibilityLabel="Meal"
+              />
               <AppText variant="caption" color="textSecondary">
-                Saved meal · log it in one tap from the Saved tab
+                {whenText(mode, values.mealType)}
               </AppText>
-            )}
-          </View>
-          {isLog && pinned ? (
-            <AppText variant="caption" color="textSecondary" accessibilityLiveRegion="polite">
-              Everyone in the Tavern sees this dish{cookName ? ` from @${cookName}` : ''}{photo ? ', with its photo' : ''}.
+            </>
+          ) : (
+            <AppText variant="caption" color="textSecondary">
+              Saved meal · log it in one tap from the Saved tab
             </AppText>
-          ) : null}
-          {isLog && addToSaved && !pickedSaved ? (
-            <AppText variant="caption" color="textSecondary" accessibilityLiveRegion="polite">
-              Goes in your saved meals, to log in one tap next time.
-            </AppText>
-          ) : null}
-          {differsFromSaved && alsoUpdateSaved ? (
-            <AppText variant="caption" color="textSecondary" accessibilityLiveRegion="polite">
-              “{pickedSaved?.name}” in your saved meals changes too.
-            </AppText>
-          ) : null}
+          )}
         </View>
 
         <View style={styles.hero}>
@@ -495,13 +435,6 @@ export function MealEditor({ mode, initial, fromSaved }: Props) {
   );
 }
 
-/** The parts of a meal that a saved meal keeps, to compare. */
-const contentOf = ({ name, items }: MealFormValues) =>
-  JSON.stringify([
-    name.trim(),
-    items.map((i) => [i.name, i.amount, i.unit, i.kcal, i.proteinG, i.carbsG, i.fatG, i.fiberG]),
-  ]);
-
 /** The photo kept with a saved meal, ready to go on a new entry. */
 function photoFrom(savedId: string): PhotoDraft {
   const picked = savedMealPhoto(savedId);
@@ -537,11 +470,6 @@ const useStyles = themedStyles((colors) => ({
     paddingVertical: 2,
     paddingHorizontal: 0,
     textAlignVertical: 'center',
-  },
-  meta: {
-    // Room for the pictures to hop.
-    paddingTop: spacing.xs,
-    gap: spacing.sm,
   },
   metaRow: {
     flexDirection: 'row',
@@ -582,9 +510,6 @@ const useStyles = themedStyles((colors) => ({
   totalNarrow: {
     fontSize: 44,
     lineHeight: 54,
-  },
-  when: {
-    flex: 1,
   },
   deleteRow: {
     alignItems: 'center',
