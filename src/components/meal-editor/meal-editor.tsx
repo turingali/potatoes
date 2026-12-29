@@ -11,7 +11,7 @@ import { Dropdown } from '@/components/dropdown';
 import { ErrorBanner } from '@/components/error-banner';
 import { HandButton } from '@/components/hand-button';
 import { HandText } from '@/components/hand-drawn';
-import { macroA11y, MacroColumns } from '@/components/macro-line';
+import { macroA11y, MacroNotes } from '@/components/macro-line';
 import { usePhotoPicker } from '@/components/meal-photo';
 import { SheetFrame } from '@/components/sheet-frame';
 import { fonts, size, spacing } from '@/constants/theme';
@@ -342,15 +342,16 @@ export function MealEditor({ day, meal, initial, initialPhoto = null, again = fa
               picker={photoPicker}
               disabled={busy}
               turned={photoTurned}
-              onTurn={setPhotoTurned}>
-              <CountUp value={totals.kcal} from={lastTotal} size={40} />
-              <HandText size={26} color="textSecondary" maxFontSizeMultiplier={1.1}>
-                kcal
-              </HandText>
+              onTurn={setPhotoTurned}
+              summary={`${totals.kcal} calories, ${macroA11y(totals)}`}>
+              <View style={styles.kcal}>
+                <CountUp value={totals.kcal} from={lastTotal} size={40} />
+                <HandText size={26} color="textSecondary" maxFontSizeMultiplier={1.1}>
+                  kcal
+                </HandText>
+              </View>
+              <MacroNotes grams={totals} />
             </PhotoFrame>
-          </View>
-          <View style={styles.macros} accessible accessibilityLabel={`Total ${totals.kcal} calories, ${macroA11y(totals)}`}>
-            <MacroColumns grams={totals} />
           </View>
         </View>
         {photoPicker.error ? (
@@ -447,10 +448,12 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     // Its tilted corner reaches above it.
     paddingTop: spacing.lg,
-    gap: spacing.xl,
   },
-  macros: {
-    alignSelf: 'stretch',
+  kcal: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: spacing.sm,
   },
   error: {
     alignSelf: 'stretch',

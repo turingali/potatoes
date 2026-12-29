@@ -29,18 +29,18 @@ export function MacroLine({ grams }: { grams: Grams }) {
   );
 }
 
-/** The same four with their names written out, handwritten like the calories on the meal's photo. */
-export function MacroColumns({ grams }: { grams: Grams }) {
+/** The same four with their names, all handwritten, for writing on a meal's photo. */
+export function MacroNotes({ grams }: { grams: Grams }) {
   return (
-    <View style={styles.columns} importantForAccessibility="no-hide-descendants">
+    <View style={styles.notes}>
       {MACROS.map(({ field, label, color }) => (
-        <View key={field} style={styles.column}>
-          <HandText size={28} color={color} maxFontSizeMultiplier={1.2}>
+        <View key={field} style={styles.note}>
+          <HandText size={27} color={color} maxFontSizeMultiplier={1.1}>
             {`${Math.round(grams[field])}g`}
           </HandText>
-          <AppText variant="caption" color="textSecondary" maxFontSizeMultiplier={1.6}>
+          <HandText size={18} color="textSecondary" maxFontSizeMultiplier={1.1}>
             {label}
-          </AppText>
+          </HandText>
         </View>
       ))}
     </View>
@@ -52,10 +52,11 @@ export function macroA11y(g: Grams) {
 }
 
 const styles = StyleSheet.create({
-  columns: {
+  notes: {
+    alignSelf: 'stretch',
     flexDirection: 'row',
   },
-  column: {
+  note: {
     flex: 1,
     alignItems: 'center',
   },

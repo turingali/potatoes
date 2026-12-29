@@ -28,8 +28,10 @@ type Props = {
   /** Showing its back, where the choices are written. */
   turned: boolean;
   onTurn: (turned: boolean) => void;
-  /** Written on the print, under the photo. */
-  children: ReactNode;
+  /** What is written on it, for a screen reader. */
+  summary: string;
+  /** Written on the print, under the photo: a first line, then the rest below a dashed one. */
+  children: [first: ReactNode, rest: ReactNode];
 };
 
 const TILT = { empty: '2deg', photo: '-2.5deg' };
@@ -40,7 +42,7 @@ const MARGIN = 28;
 const PERSPECTIVE = 2400;
 const EMPTY_HEIGHT = 120;
 /** How tall a photo is for its width. */
-const RATIO = 0.88;
+const RATIO = 0.84;
 
 /**
  * The meal's photo as an instant print. Tap it to turn it over: the back says where to get a photo
@@ -68,7 +70,7 @@ type FrameProps = Props & {
   onFall: (photo: PhotoDraft) => void;
 };
 
-function Frame({ value, print, shadow, onFall, onChange, picker, disabled, turned, onTurn, children }: FrameProps) {
+function Frame({ value, print, shadow, onFall, onChange, picker, disabled, turned, onTurn, summary, children }: FrameProps) {
   const colors = useColors();
   const styles = useStyles();
   const reduceMotion = useReducedMotion();
@@ -178,6 +180,7 @@ function Frame({ value, print, shadow, onFall, onChange, picker, disabled, turne
           disabled={inactive}
           accessibilityRole="button"
           accessibilityLabel={value ? 'Your photo' : 'Add a photo'}
+          accessibilityValue={{ text: summary }}
           accessibilityHint={value ? 'Shows how to change or remove it' : 'Shows where to get one from'}>
           <Animated.View style={[styles.picture, picture]}>
             {print ? (
@@ -201,7 +204,8 @@ function Frame({ value, print, shadow, onFall, onChange, picker, disabled, turne
               </>
             )}
           </Animated.View>
-          <View style={styles.caption}>{children}</View>
+          {children[0]}
+          <View style={[styles.divided, styles.rest]}>{children[1]}</View>
         </Pressable>
       </Animated.View>
 
@@ -222,7 +226,7 @@ function Frame({ value, print, shadow, onFall, onChange, picker, disabled, turne
             // Touching elsewhere turns it back; a screen reader needs its own way.
             accessibilityActions={[{ name: 'turnBack', label: 'Turn the photo back' }]}
             onAccessibilityAction={() => turnTo(false)}
-            style={({ pressed }) => [styles.choice, i > 0 && styles.second, pressed && styles.pressed]}>
+            style={({ pressed }) => [styles.choice, i > 0 && styles.divided, pressed && styles.pressed]}>
             <HandText size={36} color={choice.danger ? 'danger' : 'ink'} maxFontSizeMultiplier={1.1}>
               {choice.label}
             </HandText>
@@ -260,18 +264,16 @@ const useStyles = themedStyles((colors) => ({
   blank: {
     backgroundColor: colors.surface,
   },
-  caption: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'center',
-    gap: spacing.sm,
+  rest: {
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xs,
   },
   choice: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  second: {
+  divided: {
     borderTopWidth: border.touch,
     borderStyle: 'dashed',
     borderTopColor: colors.border,
