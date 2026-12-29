@@ -26,7 +26,7 @@ export type ShareDish = {
 /** One of the day's meals on the "My day" card. */
 export type DayPhoto = { id: string; label: string; photo: SharePhoto };
 
-export type ShareDay = { date: Date; photos: DayPhoto[]; kcal: number };
+export type ShareDay = { date: Date; photos: DayPhoto[]; kcal: number; partial: boolean };
 
 const fromServer = (photo: { id: string; url: string }): SharePhoto => ({ uri: photo.url, cacheKey: photo.id });
 
@@ -42,7 +42,7 @@ export function dishFromPost(post: TavernPost, uploading?: { uri: string }): Sha
     name: post.name,
     detail: post.tavernOnly ? `by @${post.cook.username}` : whenEaten(at, post.mealType as MealType),
     photo: uploading ? { uri: uploading.uri } : post.photo ? fromServer(post.photo) : null,
-    numbers: knownNumbers(post.totals),
+    numbers: knownNumbers({ ...post.totals, partial: post.totals.itemsMissingKcal > 0 }),
     day: post.tavernOnly ? undefined : at,
   };
 }
@@ -58,7 +58,7 @@ export function dishFromRecipe(recipe: Recipe, cookName?: string | null): ShareD
     name: recipe.title,
     detail: `Serves ${per}`,
     photo: cover ? fromServer(cover) : null,
-    numbers: knownNumbers({ kcal: kcal / per, proteinG: proteinG / per, carbsG: carbsG / per, fatG: fatG / per, fiberG: fiberG / per }),
+    numbers: knownNumbers({ kcal: kcal / per, proteinG: proteinG / per, carbsG: carbsG / per, fatG: fatG / per, fiberG: fiberG / per, partial: recipe.totals.itemsMissingKcal > 0 }),
     recipe: {
       about: [
         `Serves ${per}`,
@@ -76,9 +76,11 @@ export function dishFromRecipe(recipe: Recipe, cookName?: string | null): ShareD
 export function dayToShare(date: Date, meals: Meal[], intakes: SupplementIntake[]): ShareDay | null {
   const shown = dayMealsToShow(meals);
   if (shown.length < 2) return null;
+  const total = dayTotals(meals, intakes);
   return {
     date,
     photos: shown.map((m) => ({ id: m.id, label: MEAL_TYPE_LABELS[m.mealType as MealType], photo: fromServer(m.photo) })),
-    kcal: Math.round(dayTotals(meals, intakes).kcal),
+    kcal: Math.round(total.kcal),
+    partial: total.itemsMissingKcal > 0,
   };
 }

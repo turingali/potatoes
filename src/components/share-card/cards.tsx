@@ -6,7 +6,7 @@ import { Image, StyleSheet, View } from 'react-native';
 import { HandText, Sketch } from '@/components/hand-drawn';
 import { border, spacing, type ColorName } from '@/constants/theme';
 import { formatNumber } from '@/lib/meals';
-import { ingredientLines, type ShareNumbers } from '@/lib/share-cards';
+import { ingredientLines, mainNumbers, type ShareNumbers } from '@/lib/share-cards';
 import type { ShareDay, ShareDish, SharePhoto } from '@/lib/share-dish';
 import { themedStyles } from '@/lib/theme';
 
@@ -24,8 +24,8 @@ const YELLOW = '#F6C945';
 
 type CardProps = { ref: Ref<ComponentRef<typeof View>>; dish: ShareDish; numbers: ShareNumbers | null };
 
-/** Told about each photo on a card once it's drawn, so a card is never shared with a blank in it. */
-export const PhotoDrawn = createContext<(uri: string) => void>(() => {});
+/** Told whether each photo on a card was drawn, so a card is never shared with a blank in it. */
+export const PhotoResult = createContext<(uri: string, ok: boolean) => void>(() => {});
 
 // ---- Pieces ----
 
@@ -50,7 +50,7 @@ function Hand({ size, color, lines = 1, center, children }: { size: number; colo
  * cache by key, so this asks for the file, and falls back to downloading.
  */
 function CardPhoto({ photo }: { photo: SharePhoto }) {
-  const drawn = use(PhotoDrawn);
+  const report = use(PhotoResult);
   const { uri: url, cacheKey } = photo;
   const [found, setFound] = useState<{ url: string; uri: string } | null>(null);
   useEffect(() => {
@@ -73,7 +73,8 @@ function CardPhoto({ photo }: { photo: SharePhoto }) {
       style={StyleSheet.absoluteFill}
       resizeMode="cover"
       fadeDuration={0}
-      onLoadEnd={() => drawn(url)}
+      onLoad={() => report(url, true)}
+      onError={() => report(url, false)}
     />
   );
 }
@@ -100,16 +101,13 @@ const GRAMS = [
   { field: 'fiberG', label: 'Fiber', color: 'fiber' },
 ] as const;
 
-const hasGrams = (n: ShareNumbers) => GRAMS.some(({ field }) => Math.round(n[field]) > 0);
+const knownGrams = (n: ShareNumbers) => GRAMS.filter(({ field }) => Math.round(n[field]) > 0);
 
-/** The few numbers for a card without room for all of them. */
-function mainNumbers(n: ShareNumbers): { value: string; label: string }[] {
-  return [
-    ...(n.kcal > 0 ? [{ value: formatNumber(n.kcal), label: 'kcal' }] : []),
-    ...(n.proteinG >= 0.5 ? [{ value: `${Math.round(n.proteinG)}g`, label: 'protein' }] : []),
-    ...(n.fiberG >= 0.5 ? [{ value: `${Math.round(n.fiberG)}g`, label: 'fiber' }] : []),
-  ];
-}
+/** "462", or "462+" when some of it isn't counted. */
+const kcalText = (n: { kcal: number; partial?: boolean }) => `${formatNumber(n.kcal)}${n.partial ? '+' : ''}`;
+
+const numberText = (n: ShareNumbers) =>
+  mainNumbers(n).map(({ value, label }) => ({ label, value: label === 'kcal' ? kcalText(n) : `${value}g` }));
 
 // ---- Cards ----
 
@@ -134,15 +132,15 @@ export function PrintCard({ ref, dish, numbers }: CardProps) {
           <>
             {numbers.kcal > 0 ? (
               <View style={styles.kcal}>
-                <Hand size={42}>{formatNumber(numbers.kcal)}</Hand>
+                <Hand size={42}>{kcalText(numbers)}</Hand>
                 <Hand size={26} color="textSecondary">
                   kcal
                 </Hand>
               </View>
             ) : null}
-            {hasGrams(numbers) ? (
+            {knownGrams(numbers).length > 0 ? (
               <View style={[styles.grams, numbers.kcal > 0 && styles.divided]}>
-                {GRAMS.map(({ field, label, color }) => (
+                {knownGrams(numbers).map(({ field, label, color }) => (
                   <View key={field} style={styles.gram}>
                     <Hand size={26} color={color}>{`${Math.round(numbers[field])}g`}</Hand>
                     <Hand size={18} color="textSecondary">
@@ -173,11 +171,11 @@ export function PhotoCard({ ref, dish, numbers }: CardProps) {
         {dish.name}
       </Hand>
       <Image source={MARKER} style={styles.marker} resizeMode="stretch" fadeDuration={0} />
-      {numbers ? (
+      {numbers && mainNumbers(numbers).length > 0 ? (
         <Hand size={27} color="onPhoto">
-          {mainNumbers(numbers)
+          {numberText(numbers)
             .slice(0, 2)
-            .map((n) => (n.label === 'kcal' ? `${n.value} kcal` : `${n.value} ${n.label}`))
+            .map((n) => `${n.value} ${n.label}`)
             .join(' · ')}
         </Hand>
       ) : null}
@@ -200,7 +198,7 @@ export function StickerCard({ ref, dish, numbers, behind }: CardProps & { behind
       <Image source={MARKER} style={styles.marker} resizeMode="stretch" fadeDuration={0} />
       {numbers ? (
         <View style={styles.stickerNumbers}>
-          {mainNumbers(numbers).map((n) => (
+          {numberText(numbers).map((n) => (
             <View key={n.label} style={styles.stickerNumber}>
               <Hand size={38} color="onPhoto">
                 {n.value}
@@ -243,18 +241,24 @@ export function DayCard({ ref, day, showKcal }: { ref: CardProps['ref']; day: Sh
         ))}
       </View>
       <View style={styles.dayFooter}>
-        {showKcal && day.kcal > 0 ? <Hand size={30}>{`${formatNumber(day.kcal)} kcal`}</Hand> : <View />}
+        {showKcal && day.kcal > 0 ? <Hand size={30}>{`${kcalText(day)} kcal`}</Hand> : <View />}
         <Brand color="ink" />
       </View>
     </View>
   );
 }
 
+/** A longer name takes a second line, which leaves room for fewer ingredients. */
+const ONE_LINE_NAME = 20;
+
 /** What goes in it, like a card from a recipe box. */
 export function RecipeCard({ ref, dish, numbers }: CardProps) {
   const styles = useStyles();
   if (!dish.recipe) return null;
-  const { shown, more } = ingredientLines(dish.recipe.ingredients, dish.photo ? 7 : 11);
+  const { shown, more } = ingredientLines(
+    dish.recipe.ingredients,
+    (dish.photo ? 7 : 11) - (dish.name.length > ONE_LINE_NAME ? 2 : 0),
+  );
   return (
     <View ref={ref} collapsable={false} style={[styles.card, styles.recipeCard]}>
       <View style={styles.recipePaper}>
@@ -274,7 +278,7 @@ export function RecipeCard({ ref, dish, numbers }: CardProps) {
             {dish.recipe.about}
           </Hand>
           {numbers && numbers.kcal > 0 ? (
-            <Hand size={20} color="textSecondary">{`${formatNumber(numbers.kcal)} kcal each`}</Hand>
+            <Hand size={20} color="textSecondary">{`${kcalText(numbers)} kcal each`}</Hand>
           ) : null}
         </View>
         {shown.map((line, i) => (

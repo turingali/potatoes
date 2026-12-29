@@ -7,9 +7,9 @@ import { captureRef } from 'react-native-view-shot';
 
 import { describeError } from '@/api/client';
 import { useListMeals, useListSupplementIntakes } from '@/api/generated/endpoints';
+import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
-import { showAlert } from '@/components/dialog';
 import { HandText } from '@/components/hand-drawn';
 import { RoundButton } from '@/components/round-button';
 import { SwitchRow } from '@/components/switch-row';
@@ -17,10 +17,11 @@ import { BAR_TITLE, card, faded, radius, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import { dayRange } from '@/lib/meals';
 import { pickPhoto, type PickedPhoto } from '@/lib/photos';
+import { mainNumbers } from '@/lib/share-cards';
 import { dayToShare, type ShareDish } from '@/lib/share-dish';
 import { ThemeContext, themedStyles } from '@/lib/theme';
 
-import { CARD, DayCard, PhotoCard, PhotoDrawn, PrintCard, RecipeCard, StickerCard } from './cards';
+import { CARD, DayCard, PhotoCard, PhotoResult, PrintCard, RecipeCard, StickerCard } from './cards';
 
 const EXPORT = { width: 1080, height: 1920 };
 /** How much of the page's width a card may take, so the next one shows at the edge. */
@@ -63,8 +64,11 @@ function Cards({ dish, onClose, onSendLink }: Omit<Props, 'visible'>) {
   const [behind, setBehind] = useState<PickedPhoto | null>(null);
   const [picking, setPicking] = useState(false);
   const [sharing, setSharing] = useState(false);
-  /** Photos that are on the screen, as "card photo". */
-  const [drawn, setDrawn] = useState<ReadonlySet<string>>(new Set());
+  /** Whether each photo was drawn, by "card photo". */
+  const [photos, setPhotos] = useState<ReadonlyMap<string, boolean>>(new Map());
+  /** Raised to load the photos again. */
+  const [attempt, setAttempt] = useState(0);
+  const [problem, setProblem] = useState<string | null>(null);
   const pages = useRef<ScrollViewInstance>(null);
   const chips = useRef<ScrollViewInstance>(null);
   const chipLefts = useRef<Partial<Record<CardStyle, number>>>({});
@@ -99,8 +103,17 @@ function Cards({ dish, onClose, onSendLink }: Omit<Props, 'visible'>) {
     sticker: behind ? [behind.uri] : [],
     day: day?.photos.map((p) => p.photo.uri) ?? [],
   };
-  const ready = photosOn[kind].every((uri) => drawn.has(`${kind} ${uri}`));
-  const hasNumbers = kind === 'day' ? !!day && day.kcal > 0 : !!dish.numbers;
+  const results = photosOn[kind].map((uri) => photos.get(`${kind} ${uri}`));
+  const ready = results.every((ok) => ok);
+  const failed = results.includes(false);
+  const { numbers } = dish;
+  const hasNumbers = {
+    recipe: !!numbers && numbers.kcal > 0,
+    print: !!numbers,
+    photo: !!numbers && mainNumbers(numbers).length > 0,
+    sticker: !!numbers && mainNumbers(numbers).length > 0,
+    day: !!day && day.kcal > 0,
+  }[kind];
   const needsPhoto = kind === 'sticker' && !behind;
   const busy = sharing || picking;
 
@@ -109,18 +122,33 @@ function Cards({ dish, onClose, onSendLink }: Omit<Props, 'visible'>) {
     chips.current?.scrollTo({ x: Math.max(0, (chipLefts.current[kind] ?? 0) - spacing.xxl * 2), animated: true });
   }, [kind]);
 
+  // The cards change size with the room they get, so the picked one is put back in the middle.
+  const picked = useRef(index);
+  useEffect(() => {
+    picked.current = index;
+  }, [index]);
+  useEffect(() => {
+    pages.current?.scrollTo({ x: picked.current * step, animated: false });
+  }, [step]);
+
+  const loadAgain = () => {
+    setPhotos(new Map());
+    setAttempt(attempt + 1);
+  };
+
   const goTo = (to: number) => {
     setIndex(to);
     pages.current?.scrollTo({ x: to * step, animated: true });
   };
 
   const choosePhoto = async () => {
+    setProblem(null);
     setPicking(true);
     try {
-      const picked = await pickPhoto('library');
-      if (picked) setBehind(picked);
+      const chosen = await pickPhoto('library');
+      if (chosen) setBehind(chosen);
     } catch (e) {
-      showAlert('Couldn’t open that photo', describeError(e));
+      setProblem(`Couldn’t open that photo. ${describeError(e)}`);
     } finally {
       setPicking(false);
     }
@@ -129,17 +157,18 @@ function Cards({ dish, onClose, onSendLink }: Omit<Props, 'visible'>) {
   const share = async () => {
     const view = cards.current[kind];
     if (!view) return;
+    setProblem(null);
     setSharing(true);
     try {
       if (!(await Sharing.isAvailableAsync())) {
-        showAlert('Sharing isn’t available', 'This phone doesn’t offer a share sheet for images.');
+        setProblem('This phone can’t share pictures.');
         return;
       }
       const uri = await captureRef(view, { format: 'jpg', quality: 0.95, result: 'tmpfile', ...EXPORT });
       await Sharing.shareAsync(uri, { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: `Share ${dish.name}` });
       track('card_shared', { has_photo: photosOn[kind].length > 0, card: kind, from: dish.from });
     } catch (e) {
-      showAlert('Couldn’t make the picture', describeError(e));
+      setProblem(`Couldn’t make the picture. ${describeError(e)}`);
     } finally {
       setSharing(false);
     }
@@ -178,7 +207,6 @@ function Cards({ dish, onClose, onSendLink }: Omit<Props, 'visible'>) {
             scrollEnabled={!sharing}
             scrollEventThrottle={32}
             onScroll={(e) => {
-              if (sharing) return;
               const at = Math.round(e.nativeEvent.contentOffset.x / step);
               setIndex(Math.min(Math.max(at, 0), kinds.length - 1));
             }}
@@ -203,7 +231,9 @@ function Cards({ dish, onClose, onSendLink }: Omit<Props, 'visible'>) {
                   ]}>
                   {/* Shared pictures look the same whatever theme the phone is on. */}
                   <ThemeContext value="day">
-                    <PhotoDrawn value={(uri) => setDrawn((prev) => new Set(prev).add(`${k} ${uri}`))}>{draw(k)}</PhotoDrawn>
+                    <PhotoResult key={attempt} value={(uri, ok) => setPhotos((prev) => new Map(prev).set(`${k} ${uri}`, ok))}>
+                      {draw(k)}
+                    </PhotoResult>
                   </ThemeContext>
                 </View>
               </View>
@@ -238,14 +268,28 @@ function Cards({ dish, onClose, onSendLink }: Omit<Props, 'visible'>) {
             onChange={setShowNumbers}
           />
         </View>
+        {problem || failed ? (
+          <AppText variant="caption" color="danger" accessibilityLiveRegion="polite">
+            {problem ?? 'A photo didn’t load. Check your internet and try again.'}
+          </AppText>
+        ) : null}
         {needsPhoto ? (
           <Button label="Choose a photo to put it on" icon="photo" onPress={choosePhoto} loading={picking} />
+        ) : failed ? (
+          <Button label="Try again" icon="refresh" onPress={loadAgain} />
         ) : (
-          <Button label="Share" icon="share" onPress={share} loading={sharing || !ready} disabled={busy} />
+          <View style={styles.buttons}>
+            {kind === 'sticker' ? (
+              <View style={styles.flex}>
+                <Button label="Other photo" variant="secondary" onPress={choosePhoto} disabled={busy} />
+              </View>
+            ) : null}
+            <View style={styles.flex}>
+              <Button label="Share" icon="share" onPress={share} loading={sharing || !ready} disabled={busy} />
+            </View>
+          </View>
         )}
-        {kind === 'sticker' && behind ? (
-          <Button label="Use another photo" variant="ghost" onPress={choosePhoto} disabled={busy} />
-        ) : onSendLink ? (
+        {onSendLink ? (
           <Button label="Send a link to the recipe" icon="link" variant="ghost" onPress={onSendLink} disabled={busy} />
         ) : null}
       </View>
@@ -287,6 +331,10 @@ const useStyles = themedStyles((colors) => ({
   controls: {
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
+  },
+  buttons: {
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
   setting: {
     ...card(colors),

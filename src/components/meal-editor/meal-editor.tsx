@@ -425,8 +425,9 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
               : photo.kind === 'saved'
                 ? { uri: photo.photo.url, cacheKey: photo.photo.id }
                 : { uri: photo.picked.uri },
-            numbers: knownNumbers(totals),
-            day: new Date(meal.eatenAt),
+            numbers: knownNumbers({ ...totals, partial: totals.missingKcal > 0 }),
+            // The day's meals come as they were saved, so it waits until this one is.
+            day: canSave ? undefined : new Date(meal.eatenAt),
           }}
           visible={sharing}
           onClose={() => setSharing(false)}

@@ -1,12 +1,20 @@
 import type { Meal, Photo } from '@/api/generated/model';
 
-export type ShareNumbers = { kcal: number; proteinG: number; carbsG: number; fatG: number; fiberG: number };
+export type ShareNumbers = {
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
+  /** Some foods have no calories yet, so there are at least this many. */
+  partial?: boolean;
+};
 
 /** Null when nothing is known, so a card leaves the numbers out instead of showing zeros. */
 export function knownNumbers(n: ShareNumbers): ShareNumbers | null {
-  const { kcal, proteinG, carbsG, fatG, fiberG } = n;
-  return kcal > 0 || proteinG > 0 || carbsG > 0 || fatG > 0 || fiberG > 0
-    ? { kcal: Math.round(kcal), proteinG, carbsG, fatG, fiberG }
+  const { kcal, proteinG, carbsG, fatG, fiberG, partial } = n;
+  return [kcal, proteinG, carbsG, fatG, fiberG].some((value) => Math.round(value) > 0)
+    ? { kcal: Math.round(kcal), proteinG, carbsG, fatG, fiberG, partial }
     : null;
 }
 
@@ -19,6 +27,15 @@ export function dayMealsToShow(meals: Meal[]): (Meal & { photo: Photo })[] {
     .sort((a, b) => b.totals.kcal - a.totals.kcal)
     .slice(0, DAY_PHOTOS)
     .sort((a, b) => a.eatenAt.localeCompare(b.eatenAt));
+}
+
+/** The few numbers for a card without room for all of them. */
+export function mainNumbers(n: ShareNumbers): { value: number; label: 'kcal' | 'protein' | 'fiber' }[] {
+  return [
+    { value: n.kcal, label: 'kcal' as const },
+    { value: Math.round(n.proteinG), label: 'protein' as const },
+    { value: Math.round(n.fiberG), label: 'fiber' as const },
+  ].filter(({ value }) => value > 0);
 }
 
 /** The first ingredients, and how many more there are when they don't all fit. */
