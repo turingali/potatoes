@@ -225,7 +225,7 @@ function Status({ wall, limited, onRetry }: { wall: Wall; limited: boolean; onRe
     return (
       <>
         <AppText variant="body" color="textSecondary" style={styles.words}>
-          {problem === 'finding' ? 'Couldn’t look through all your photos.' : problem === 'asking' ? 'AI couldn’t check your new food.' : 'Couldn’t cut your food out. Google Play may still be fetching the cutting tool.'}
+          {problem === 'finding' ? 'Couldn’t look through all your photos.' : problem === 'asking' ? 'AI couldn’t check all your food.' : 'Couldn’t cut your food out. Google Play may still be fetching the cutting tool.'}
         </AppText>
         <Button compact variant="ghost" label="Try again" onPress={onRetry} />
       </>
@@ -252,7 +252,7 @@ function Status({ wall, limited, onRetry }: { wall: Wall; limited: boolean; onRe
   );
 }
 
-function scanDetails({ gallery, photos, timings, left, cuts, phoneFoods, aiFoods, asked }: Wall, limited: boolean) {
+function scanDetails({ gallery, photos, timings, left, cuts, phoneFoods, unscored, aiFoods, asked }: Wall, limited: boolean) {
   const lines: string[] = [];
   if (gallery) {
     const { screenshots, gifs, unchecked } = gallery;
@@ -264,7 +264,7 @@ function scanDetails({ gallery, photos, timings, left, cuts, phoneFoods, aiFoods
   }
   if (left) lines.push(`Couldn’t cut out ${things(left, 'food photo')}.`);
   if (canPickChecker && cuts) {
-    lines.push(`On phone: ${formatNumber(phoneFoods)} of ${things(cuts, 'cut-out')} are food.`);
+    lines.push(`On phone: ${formatNumber(phoneFoods)} of ${things(cuts, 'cut-out')} are food.${unscored ? ` It couldn’t check ${formatNumber(unscored)}.` : ''}`);
     if (aiFoods !== undefined) lines.push(`AI: ${formatNumber(aiFoods)} of ${formatNumber(cuts)} are food.${asked ? ` It took ${duration(asked.ms)} for ${formatNumber(asked.cuts)}.` : ''}`);
   }
   if (timings) lines.push(timingsInWords(timings));

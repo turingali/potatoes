@@ -67,6 +67,9 @@ func (c *Checker) CheckFood(ctx context.Context, jpegs [][]byte) ([]bool, error)
 			Effort: anthropic.BetaOutputConfigEffortLow,
 			Format: anthropic.BetaJSONOutputFormatParam{Schema: schema},
 		},
+		// If a safety check declines the request, another model finishes it in the same call.
+		Fallbacks: anthropic.BetaFallbacksParamOfDefault(),
+		Betas:     []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01},
 	})
 	if err != nil {
 		return nil, err

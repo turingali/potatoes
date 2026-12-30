@@ -1,6 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 import { useSyncExternalStore } from 'react';
 
+import { ApiError } from '@/api/client';
 import { checkFood } from '@/api/generated/endpoints';
 
 import { cutOutTo, modelReady } from './cutouts';
@@ -97,6 +98,8 @@ export type Wall = {
   cuts: number;
   /** How many of them each one says are food. */
   phoneFoods: number;
+  /** Ones the phone's model couldn't score. They're on its wall. */
+  unscored: number;
   aiFoods?: number;
   asked?: { ms: number; cuts: number };
   gallery?: GalleryCounts;
@@ -131,9 +134,10 @@ const KEEP_EVERY_MS = 4_000;
 const FOOD_SCORE = 3;
 /** The server takes up to this many cut-outs at a time. */
 const ASK_AT_ONCE = 12;
+const ASK_TIMEOUT_MS = 60_000;
 
 const RESTING: Progress = { step: 'resting', done: 0, total: 0, problem: null };
-const EMPTY: Wall = { ...RESTING, foods: [], checker: 'phone', cuts: 0, phoneFoods: 0, left: 0, photos: 0 };
+const EMPTY: Wall = { ...RESTING, foods: [], checker: 'phone', cuts: 0, phoneFoods: 0, unscored: 0, left: 0, photos: 0 };
 const keyOf = (id: number, taken: number) => `${id}:${taken}`;
 
 let kept: Kept | undefined;
@@ -199,6 +203,7 @@ function draw(): Wall {
     foods: foods.flatMap((f) => onWall(checker, f)),
     cuts: cuts.length,
     phoneFoods: cuts.filter(phoneSaysFood).length,
+    unscored: cuts.filter((f) => f.score === undefined).length,
     aiFoods: cuts.some((f) => f.ai !== undefined) ? cuts.filter((f) => f.ai).length : undefined,
     asked,
     left: foods.filter((f) => f.cut === null && !f.notFood).length,
@@ -333,7 +338,6 @@ export async function lookForFood() {
     show({ step: line.waiting ? 'waiting' : 'cutting', done: line.done, total: line.total });
     await cutting;
     const allMs = Date.now() - start;
-    void FoodFinder.doneScoring?.();
     if (gone()) return;
     await askAboutNew(gone);
     if (gone()) return;
@@ -345,6 +349,7 @@ export async function lookForFood() {
     console.warn('Could not look for food', e);
     if (!gone()) progress = { ...progress, problem: 'finding' };
   } finally {
+    void FoodFinder.doneScoring?.().catch((e) => console.warn('Could not free the food model', e));
     if (!gone()) {
       looking = null;
       FoodFinder.keepAwake(false);
@@ -356,26 +361,46 @@ export async function lookForFood() {
 
 const notAsked = (mine: Kept) => mine.foods.filter((f) => f.cut && !f.notFood && f.ai === undefined);
 
-/** Sends the cut-outs AI hasn't seen to the server, a few at a time. What it answered is kept even if a later one fails. */
+/** Sends the cut-outs AI hasn't seen to the server, a few at a time. Throws if it answered nothing. */
 async function askAi(gone: () => boolean) {
   const mine = readKept();
   const foods = notAsked(mine);
   if (foods.length === 0) return;
   const start = Date.now();
-  show({ step: 'asking', done: 0, total: foods.length, problem: null });
+  show({ step: 'asking', done: 0, total: foods.length });
+  let answered = 0;
+  let failure: unknown;
   for (let i = 0; i < foods.length; i += ASK_AT_ONCE) {
     const some = foods.slice(i, i + ASK_AT_ONCE);
     const cutouts = await Promise.all(some.map((f) => FoodFinder!.smallCopy!(f.cut!.file)));
     if (gone()) return;
-    const { food } = await checkFood({ cutouts });
-    if (gone()) return;
-    some.forEach((f, n) => {
-      f.ai = food[n];
-    });
-    keep();
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), ASK_TIMEOUT_MS);
+    try {
+      const { food } = await checkFood({ cutouts }, { signal: stop.signal });
+      if (gone()) return;
+      some.forEach((f, n) => {
+        f.ai = food[n];
+      });
+      answered += some.length;
+      keep();
+    } catch (e) {
+      if (gone()) return;
+      failure = stop.signal.aborted ? new Error('It took too long. Try again in a moment.') : e;
+      // AI may not manage these few, but the next ones. Anything else, like no internet, stops all of them.
+      if (!(e instanceof ApiError && e.status === 503)) break;
+    } finally {
+      clearTimeout(timer);
+    }
     show({ done: i + some.length });
   }
-  if (foods.length >= (mine.asked?.cuts ?? 0)) mine.asked = { ms: Date.now() - start, cuts: foods.length };
+  if (answered === 0) throw failure;
+  if (failure) {
+    console.warn('AI could not check every cut-out', failure);
+    progress = { ...progress, problem: 'asking' };
+  } else if (foods.length >= (mine.asked?.cuts ?? 0)) {
+    mine.asked = { ms: Date.now() - start, cuts: foods.length };
+  }
 }
 
 /** After a look: if AI is the one checking, it checks what's new too. */
@@ -384,6 +409,7 @@ async function askAboutNew(gone: () => boolean) {
   try {
     await askAi(gone);
   } catch (e) {
+    if (gone()) return;
     console.warn('Could not ask AI about new food', e);
     progress = { ...progress, problem: 'asking' };
   }
@@ -395,6 +421,7 @@ export async function setChecker(checker: Checker) {
   const madeFor = person;
   const gone = () => madeFor !== person;
   looking = madeFor;
+  progress = { ...progress, problem: null };
   try {
     FoodFinder.keepAwake(true);
     if (checker === 'ai') await askAi(gone);
@@ -404,7 +431,7 @@ export async function setChecker(checker: Checker) {
       looking = null;
       FoodFinder.keepAwake(false);
       keep();
-      show({ step: 'resting', problem: null });
+      show({ step: 'resting' });
     }
   }
 }
@@ -429,6 +456,16 @@ function deleteFile(name: string) {
 }
 
 const everCut = () => readKept().foods.some((f) => f.cut);
+
+/** A cut-out that can't be scored still goes on the wall. */
+async function scoreOf(file: string) {
+  try {
+    return await FoodFinder!.scoreSticker?.(file);
+  } catch (e) {
+    console.warn('Could not score a cut-out', e);
+    return undefined;
+  }
+}
 
 /** Food waiting to be cut out, while more is still being found. */
 class CutLine {
@@ -495,7 +532,7 @@ class CutLine {
     const file = `${food.id}-${food.taken}-${person}.webp`;
     try {
       const size = await cutOutTo(photoUri(food), `${FoodFinder!.folder.replace(/\/$/, '')}/${file}`);
-      const score = size && !this.gone() ? await FoodFinder!.scoreSticker?.(file) : undefined;
+      const score = size && !this.gone() ? await scoreOf(file) : undefined;
       if (this.gone()) {
         deleteFile(file);
         return;

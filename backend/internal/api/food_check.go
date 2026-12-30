@@ -63,6 +63,8 @@ func (s *Server) checkFood(ctx context.Context, in *CheckFoodInput) (*CheckFoodO
 	if !s.foodChecks.take(s.userID(ctx), len(in.Body.Cutouts), time.Now()) {
 		return nil, huma.Error429TooManyRequests("That's all the AI food checks for today. Try again tomorrow.")
 	}
+	ctx, cancel := context.WithTimeout(ctx, 50*time.Second)
+	defer cancel()
 	food, err := s.foodChecker.CheckFood(ctx, in.Body.Cutouts)
 	if err != nil {
 		slog.Error("food check", "cutouts", len(in.Body.Cutouts), "err", err)
