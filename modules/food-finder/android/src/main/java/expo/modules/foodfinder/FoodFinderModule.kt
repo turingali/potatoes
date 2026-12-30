@@ -166,8 +166,8 @@ class FoodFinderModule : Module() {
 
   private fun wallFile() = AtomicFile(File(folder(), "wall.json"))
 
-  /** Where phones and cameras save what they take, on the phone or its memory card. */
-  private val cameraFolder = Regex("""/DCIM/(Camera|OpenCamera|\d{3}[^/]*)/""", RegexOption.IGNORE_CASE)
+  /** Where phones and cameras save what they take, on the phone or its memory card, and an album of food made from it. */
+  private val cameraFolder = Regex("""/DCIM/(Camera|OpenCamera|Expert RAW|Food|\d{3}[^/]*)/""", RegexOption.IGNORE_CASE)
   private val screenshot = Regex("""^screen[ _-]?shot[ _-]*\d""", RegexOption.IGNORE_CASE)
 
   /** Someone who picked which photos the app sees meant all of those, wherever they came from. */
