@@ -180,3 +180,7 @@ WHERE id = $1;
 -- name: ReleaseRecipeJob :exec
 -- A transient error: let the next claim retry it right away (attempts already counted).
 UPDATE recipes SET claimed_at = NULL WHERE id = $1;
+
+-- name: PutBackRecipeJob :exec
+-- The server is shutting down: the next one starts the job over, and this try doesn't count.
+UPDATE recipes SET claimed_at = NULL, attempts = attempts - 1 WHERE id = $1;

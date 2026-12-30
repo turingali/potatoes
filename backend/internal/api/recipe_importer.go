@@ -94,12 +94,14 @@ func (s *Server) wakeImporter() {
 }
 
 // RunRecipeImporter processes import jobs until ctx ends. A no-op when importing isn't set up.
-func (s *Server) RunRecipeImporter(ctx context.Context) {
+// The returned wait blocks until the workers have put back what they were doing.
+func (s *Server) RunRecipeImporter(ctx context.Context) (wait func()) {
+	var workers sync.WaitGroup
 	if s.importsReady() != nil {
-		return
+		return workers.Wait
 	}
 	for range importWorkers {
-		go func() {
+		workers.Go(func() {
 			for ctx.Err() == nil {
 				worked, err := s.ProcessNextRecipe(ctx)
 				if err != nil && ctx.Err() == nil {
@@ -114,8 +116,9 @@ func (s *Server) RunRecipeImporter(ctx context.Context) {
 				case <-time.After(importIdlePoll):
 				}
 			}
-		}()
+		})
 	}
+	return workers.Wait
 }
 
 // ProcessNextRecipe claims and runs one job. It reports whether there was one.
@@ -150,6 +153,9 @@ func (s *Server) ProcessNextRecipe(ctx context.Context) (bool, error) {
 	case failure != "":
 		slog.Info("recipe import failed", "id", job.ID, "failure", failure, "took", time.Since(start).Round(time.Millisecond))
 		return true, s.failImport(bg, job.ID, failure)
+	case err != nil && ctx.Err() != nil:
+		slog.Info("recipe import put back for the next server", "id", job.ID)
+		return true, s.q.PutBackRecipeJob(bg, job.ID)
 	case err != nil:
 		if job.Attempts >= maxImportAttempt {
 			_ = s.failImport(bg, job.ID, "error")

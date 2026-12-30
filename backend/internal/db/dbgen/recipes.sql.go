@@ -711,6 +711,16 @@ func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const putBackRecipeJob = `-- name: PutBackRecipeJob :exec
+UPDATE recipes SET claimed_at = NULL, attempts = attempts - 1 WHERE id = $1
+`
+
+// The server is shutting down: the next one starts the job over, and this try doesn't count.
+func (q *Queries) PutBackRecipeJob(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, putBackRecipeJob, id)
+	return err
+}
+
 const releaseRecipeJob = `-- name: ReleaseRecipeJob :exec
 UPDATE recipes SET claimed_at = NULL WHERE id = $1
 `

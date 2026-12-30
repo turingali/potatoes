@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"potatoes/backend/internal/api"
 )
@@ -338,6 +339,41 @@ func TestRecipeImportOutcomes(t *testing.T) {
 			t.Errorf("media got %+v", media.got)
 		}
 	})
+}
+
+// stuckMedia works until it's told to stop.
+type stuckMedia struct{ started chan struct{} }
+
+func (m stuckMedia) Extract(ctx context.Context, _ api.MediaSource) (*api.ReelMedia, error) {
+	m.started <- struct{}{}
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestRecipeImportSurvivesShutdowns(t *testing.T) {
+	media := stuckMedia{started: make(chan struct{})}
+	drafter := &fakeDrafter{draft: oatsDraft()}
+	store := &memStore{files: map[string][]byte{}}
+	srv, server := setupServer(t, api.Options{VerifyGoogle: fakeGoogle, Photos: store, Media: media, Drafter: drafter})
+	c := &client{t: t, srv: srv}
+	c.signIn("google:rita-sub:rita@example.com")
+	_, r := c.do("POST", "/recipes/import", map[string]any{"url": "https://www.instagram.com/reel/Deploy12345/"})
+
+	// More shutdowns than a job has attempts: each server picks it up at once, and none of them counts.
+	for i := range 4 {
+		ctx, stop := context.WithCancel(context.Background())
+		wait := server.RunRecipeImporter(ctx)
+		select {
+		case <-media.started:
+		case <-time.After(5 * time.Second):
+			t.Errorf("server %d didn't pick the recipe up", i+1)
+		}
+		stop()
+		wait()
+	}
+	if _, got := c.do("GET", "/recipes/"+r["id"].(string), nil); got["status"] != "processing" {
+		t.Errorf("got %v, want it still processing", got)
+	}
 }
 
 func TestRecipeImportNotSetUp(t *testing.T) {

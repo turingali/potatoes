@@ -71,7 +71,7 @@ func run() error {
 	}
 
 	server := api.NewServer(pool, opts)
-	server.RunRecipeImporter(ctx)
+	waitForImporter := server.RunRecipeImporter(ctx)
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           server.Handler(),
@@ -93,7 +93,9 @@ func run() error {
 		slog.Info("shutting down")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		return srv.Shutdown(shutdownCtx)
+		err := srv.Shutdown(shutdownCtx)
+		waitForImporter()
+		return err
 	}
 	return nil
 }
