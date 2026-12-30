@@ -1,0 +1,13 @@
+Potatoes food wall, model 1
+
+Based on Google's EfficientNet-Lite0 (int8), Apache License 2.0.
+https://storage.googleapis.com/mediapipe-models/image_classifier/efficientnet_lite0/int8/1/efficientnet_lite0.tflite
+Original SHA-256: bc2ffe19c1118de0c0c2a9088992da5589722656e0fba81421385300a4a34b16
+
+Changes: 160x160 input, 5x5 average pooling, original classification
+layers and metadata removed. The output is a quantized 1280-element vector.
+food.weights is a separate Potatoes binary classifier trained on 120 dish
+photos from rajistics/indian_food_images and 207 negative examples
+(COCO photos, COCO object crops and text). No user photos are included.
+The weights are little-endian floats, intercept first, for an L2-normalized
+vector. See food-model-license.txt for the base model license.

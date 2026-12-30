@@ -7,6 +7,8 @@ import { layOut, tossed, type WallShape } from './wall-layout';
 /** Missing on iPhone, on the web, and in installs from before the food wall. */
 const FoodFinder = requireOptionalNativeModule<{
   folder: string;
+  foodModel?: number;
+  checkSticker?(name: string): Promise<boolean>;
   readWall(): string | null;
   keepWall(wall: string): void;
   deleteCut(name: string): void;
@@ -33,6 +35,7 @@ type Food = {
   tries?: number;
   /** The person said it isn't food. */
   notFood?: boolean;
+  rejected?: boolean;
 };
 
 /** How long the last full look took, in milliseconds. */
@@ -52,6 +55,7 @@ export type Timings = {
 };
 
 type Kept = {
+  foodModel?: number;
   /** Photos that aren't food, by id and time. */
   checked: string[];
   foods: Food[];
@@ -143,13 +147,17 @@ function onWall({ id, taken, cut, notFood }: Food): WallFood[] {
   return [food];
 }
 
+const needsRescan = (mine: Kept) => !!FoodFinder?.foodModel && mine.foodModel !== FoodFinder.foodModel;
+
 function draw(): Wall {
-  const { foods, photos = 0, timings } = readKept();
+  const mine = readKept();
+  if (needsRescan(mine)) return { ...EMPTY, ...progress };
+  const { foods, photos = 0, timings } = mine;
   return {
     ...progress,
     photos,
     foods: foods.flatMap(onWall),
-    left: foods.filter((f) => f.cut === null && !f.notFood).length,
+    left: foods.filter((f) => f.cut === null && !f.notFood && !f.rejected).length,
     timings,
   };
 }
@@ -219,7 +227,15 @@ export async function lookForFood() {
     if (draw().foods.length === 0) show({ step: 'finding', done: 0, total: 0, problem: null });
     const gallery = await FoodFinder.photos();
     if (gone()) return;
-    const mine = readKept();
+    let mine = readKept();
+    if (needsRescan(mine)) {
+      const removed = mine.foods.filter((food) => food.notFood);
+      for (const food of mine.foods) {
+        if (!food.notFood && food.cut) deleteFile(food.cut.file);
+      }
+      mine = { foodModel: FoodFinder.foodModel, checked: [], foods: removed };
+      kept = mine;
+    }
     dropMissing(mine, new Set(gallery.ids.map((id, i) => keyOf(id, gallery.taken[i]))));
     const known = new Set([...mine.checked, ...mine.foods.map((f) => keyOf(f.id, f.taken))]);
     const taken = new Map(gallery.ids.map((id, i) => [id, gallery.taken[i]]));
@@ -371,14 +387,20 @@ class CutLine {
     const file = `${food.id}-${food.taken}-${person}.webp`;
     try {
       const size = await cutOutTo(photoUri(food), `${FoodFinder!.folder.replace(/\/$/, '')}/${file}`);
+      const rejected = size && !this.gone() && FoodFinder?.checkSticker && !(await FoodFinder.checkSticker(file));
       if (this.gone()) {
         deleteFile(file);
         return;
       }
-      food.cut = size && { file, ...size };
+      if (rejected) {
+        deleteFile(file);
+        food.rejected = true;
+      }
+      food.cut = size && !rejected ? { file, ...size } : null;
       this.spent.cutMs += Date.now() - start;
       this.spent.cuts += 1;
     } catch (e) {
+      deleteFile(file);
       console.warn('Could not cut out a gallery photo', e);
       if (this.gone()) return;
       this.failed += 1;

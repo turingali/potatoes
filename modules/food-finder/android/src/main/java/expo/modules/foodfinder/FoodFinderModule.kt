@@ -17,11 +17,6 @@ import android.util.Log
 import android.util.Size
 import android.view.WindowManager
 import androidx.exifinterface.media.ExifInterface
-import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.label.ImageLabeler
-import com.google.mlkit.vision.label.ImageLabeling
-import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Coroutine
@@ -31,34 +26,34 @@ import java.io.File
 import java.io.FileDescriptor
 import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
-/** Longest side of the copy that's checked. Bigger ones find no more food. */
-private const val LOOK_AT = 256
-/** The camera's own small copy is used if it's at least this long. */
-private const val SMALLEST_COPY = 200
-/** ML Kit refuses anything thinner, like a very long panorama made small. */
+private const val LOOK_AT = 160
 private const val THINNEST = 32
 private const val AT_ONCE = 4
-private const val TIMEOUT_SECONDS = 30L
 
 /** Finds the food photos in the gallery, on the phone. The app asks for permission first. */
 class FoodFinderModule : Module() {
-  private val workers = Dispatchers.IO.limitedParallelism(AT_ONCE)
-  /** A labeler does one photo at a time, so each worker takes its own. */
-  private val idle = ConcurrentLinkedQueue<ImageLabeler>()
+  private val openers = Dispatchers.IO.limitedParallelism(AT_ONCE)
+  private val checkers = Dispatchers.IO.limitedParallelism(AT_ONCE)
+  private val lookAhead = (Runtime.getRuntime().availableProcessors() - AT_ONCE).coerceIn(0, 2)
+  private val inFlight = Semaphore(AT_ONCE + lookAhead)
+  private val model by lazy { FoodModel(context.assets) }
+  private val idle = ConcurrentLinkedQueue<FoodClassifier>()
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
   override fun definition() = ModuleDefinition {
     Name("FoodFinder")
+    Constant("foodModel") { 1 }
 
     /** Where cut-outs of gallery photos are kept. The app's own file functions can't make files here, so that's done below. */
     Constant("folder") { Uri.fromFile(folder()).toString() }
@@ -101,13 +96,23 @@ class FoodFinderModule : Module() {
     /** Which of these photos are of food. */
     AsyncFunction("check") Coroutine { ids: List<Double> ->
       coroutineScope {
-        val looks = ids.map { id -> async(workers) { look(id) } }.awaitAll()
+        val looks = ids.map { id ->
+          async(openers) { inFlight.withPermit { look(id) } }
+        }.awaitAll()
         mapOf(
           "food" to looks.filter { it.food }.map { it.id },
           "unreadable" to looks.filter { it.unreadable }.map { it.id },
           "openMs" to looks.sumOf { it.openMs },
           "lookMs" to looks.sumOf { it.lookMs }
         )
+      }
+    }
+
+    AsyncFunction("checkSticker") Coroutine { name: String ->
+      withContext(checkers) {
+        require(File(name).name == name && name.endsWith(".webp"))
+        val bitmap = checkNotNull(BitmapFactory.decodeFile(File(folder(), name).path))
+        classify(Picture(bitmap, 0), sticker = true)
       }
     }
 
@@ -207,7 +212,7 @@ class FoodFinderModule : Module() {
     val lookMs: Double
   )
 
-  private fun look(id: Double): Look {
+  private suspend fun look(id: Double): Look {
     val start = SystemClock.elapsedRealtimeNanos()
     val image = try {
       open(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id.toLong()))
@@ -217,24 +222,43 @@ class FoodFinderModule : Module() {
     val opened = SystemClock.elapsedRealtimeNanos()
     val openMs = (opened - start) / 1e6
     if (image == null) return Look(id, food = false, unreadable = true, openMs, 0.0)
-    if (minOf(image.width, image.height) < THINNEST) return Look(id, food = false, unreadable = false, openMs, 0.0)
+    if (minOf(image.bitmap.width, image.bitmap.height) < THINNEST) {
+      image.bitmap.recycle()
+      return Look(id, food = false, unreadable = false, openMs, 0.0)
+    }
 
-    val labeler = idle.poll() ?: ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
+    return withContext(checkers) { checkImage(id, image, openMs) }
+  }
+
+  private class Picture(val bitmap: Bitmap, val rotation: Int)
+
+  private fun classify(image: Picture, sticker: Boolean): Boolean {
     try {
-      val labels = Tasks.await(labeler.process(image), TIMEOUT_SECONDS, TimeUnit.SECONDS)
-      val food = isFood(labels.associate { it.text to it.confidence })
-      return Look(id, food, unreadable = false, openMs, (SystemClock.elapsedRealtimeNanos() - opened) / 1e6)
+      val classifier = idle.poll() ?: FoodClassifier(model)
+      try {
+        return classifier.accepts(image.bitmap, image.rotation, sticker)
+      } finally {
+        idle.add(classifier)
+      }
+    } finally {
+      image.bitmap.recycle()
+    }
+  }
+
+  private fun checkImage(id: Double, image: Picture, openMs: Double): Look {
+    val start = SystemClock.elapsedRealtimeNanos()
+    try {
+      val food = classify(image, sticker = false)
+      return Look(id, food, unreadable = false, openMs, (SystemClock.elapsedRealtimeNanos() - start) / 1e6)
     } catch (e: Exception) {
       // One odd photo doesn't stop the rest.
       Log.w("FoodFinder", "Could not check a photo", e)
-      return Look(id, food = false, unreadable = true, openMs, (SystemClock.elapsedRealtimeNanos() - opened) / 1e6)
-    } finally {
-      idle.add(labeler)
+      return Look(id, food = false, unreadable = true, openMs, (SystemClock.elapsedRealtimeNanos() - start) / 1e6)
     }
   }
 
   /** A small copy of a photo, without opening all of it when there's a faster way. */
-  private fun open(photo: Uri): InputImage? {
+  private fun open(photo: Uri): Picture? {
     context.contentResolver.openFileDescriptor(photo, "r")?.use { opened ->
       val file = opened.fileDescriptor
       val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -245,7 +269,7 @@ class FoodFinderModule : Module() {
       val whole = size.outMimeType == "image/heif" || size.outMimeType == "image/heic" || size.outMimeType == "image/avif"
       if (whole && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         val copy = context.contentResolver.loadThumbnail(photo, Size(LOOK_AT, LOOK_AT), null)
-        return InputImage.fromBitmap(copy, 0)
+        return Picture(copy, 0)
       }
 
       rewind(file)
@@ -258,7 +282,7 @@ class FoodFinderModule : Module() {
         }
         BitmapFactory.decodeFileDescriptor(file, null, options)
       } ?: return null
-      return InputImage.fromBitmap(fit(copy), if (whole) 0 else exif?.rotationDegrees ?: 0)
+      return Picture(copy, if (whole) 0 else exif?.rotationDegrees ?: 0)
     }
     return null
   }
@@ -267,22 +291,13 @@ class FoodFinderModule : Module() {
   private fun cameraCopy(exif: ExifInterface, width: Int, height: Int): Bitmap? {
     val copy = exif.thumbnailBitmap ?: return null
     val sameShape = abs(copy.width.toFloat() / copy.height - width.toFloat() / height) < 0.03f
-    return copy.takeIf { sameShape && maxOf(it.width, it.height) >= SMALLEST_COPY }
+    if (sameShape && maxOf(copy.width, copy.height) >= LOOK_AT) return copy
+    copy.recycle()
+    return null
   }
 
   private fun rewind(file: FileDescriptor) {
     Os.lseek(file, 0, OsConstants.SEEK_SET)
-  }
-
-  private fun fit(picture: Bitmap): Bitmap {
-    val scale = LOOK_AT.toFloat() / maxOf(picture.width, picture.height)
-    if (scale >= 1f) return picture
-    return Bitmap.createScaledBitmap(
-      picture,
-      maxOf(1, Math.round(picture.width * scale)),
-      maxOf(1, Math.round(picture.height * scale)),
-      true
-    )
   }
 }
 
