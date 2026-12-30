@@ -15,13 +15,13 @@ import { RoundButton } from '@/components/round-button';
 import { WallShareSheet } from '@/components/share-card/wall-share-sheet';
 import { WallFoodSheet } from '@/components/wall-food-sheet';
 import { BAR_TITLE, faded, size, spacing } from '@/constants/theme';
-import { agreeToChecks, canDrawWall, canFindFood, lookForFood, setNotFood, useFoodWall, type Timings, type Wall, type WallFood } from '@/lib/food-wall';
+import { agreeToChecks, canDrawWall, canFindFood, lookForFood, moveFood, setNotFood, tidyPile, useFoodWall, type Timings, type Wall, type WallFood } from '@/lib/food-wall';
 import { askForGallery, galleryAccess, type GalleryAccess } from '@/lib/gallery-access';
 import { formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { canShareTo } from '@/lib/share-to';
 import { themedStyles } from '@/lib/theme';
-import { ENOUGH_FOR_SHAPES, type WallShape } from '@/lib/wall-layout';
+import type { WallShape } from '@/lib/wall-layout';
 
 const SHAPES: { key: WallShape; label: string }[] = [
   { key: 'pile', label: 'Pile' },
@@ -87,7 +87,6 @@ export default function FoodWallScreen() {
 
   const openFood = useCallback((food: WallFood) => setOpen(food), []);
   const resting = wall.step === 'resting';
-  const shapes = wall.foods.length >= ENOUGH_FOR_SHAPES;
 
   return (
     <GestureHandlerRootView style={[styles.page, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -113,7 +112,7 @@ export default function FoodWallScreen() {
           />
         </View>
       ) : (
-        <FoodWall foods={wall.foods} shape={shapes ? shape : 'pile'} growing={!resting} onOpen={openFood} />
+        <FoodWall foods={wall.foods} shape={shape} growing={!resting} onOpen={openFood} onMove={moveFood} />
       )}
 
       {allowed ? (
@@ -130,10 +129,10 @@ export default function FoodWallScreen() {
               }}
             />
           ) : null}
-          {shapes && resting ? (
+          {resting && wall.foods.length > 0 ? (
             <View style={styles.shapes}>
               {SHAPES.map(({ key, label }) => (
-                <Chip key={key} label={label} selected={key === shape} onPress={() => setShape(key)} />
+                <Chip key={key} label={label} selected={key === shape} onPress={() => (key === 'pile' && shape === 'pile' ? tidyPile() : setShape(key))} />
               ))}
             </View>
           ) : null}
@@ -141,7 +140,7 @@ export default function FoodWallScreen() {
         </View>
       ) : null}
 
-      {sharing ? <WallShareSheet foods={wall.foods} shape={shapes ? shape : 'pile'} onClose={() => setSharing(false)} /> : null}
+      {sharing ? <WallShareSheet foods={wall.foods} shape={shape} onClose={() => setSharing(false)} /> : null}
 
       {open ? (
         <WallFoodSheet

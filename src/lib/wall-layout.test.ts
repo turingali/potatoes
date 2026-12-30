@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { layOut, type WallShape } from './wall-layout.ts';
+import { arrange, layOut, onTop, type WallShape } from './wall-layout.ts';
 
 const SHAPES: WallShape[] = ['pile', 'banana', 'heart', 'mug'];
 
@@ -24,6 +24,24 @@ test('more food makes each one smaller', () => {
 });
 
 test('an empty wall has no places', () => {
-  assert.deepEqual(layOut(0, 'heart', 340, 480), { spots: [], size: 0 });
-  assert.deepEqual(layOut(5, 'pile', 0, 0), { spots: [], size: 0 });
+  assert.deepEqual(layOut(0, 'heart', 340, 480), { spots: [], size: 0, behind: [] });
+  assert.deepEqual(layOut(5, 'pile', 0, 0), { spots: [], size: 0, behind: [] });
+});
+
+test('a small wall has its shape behind it, a big one does not need it', () => {
+  const { behind } = layOut(8, 'heart', 340, 480);
+  assert.ok(behind.length > 20);
+  for (const { x, y, width, height } of behind) assert.ok(x >= -170 && x + width <= 170 && y >= -240 && y + height <= 240);
+  assert.deepEqual(layOut(164, 'heart', 340, 480).behind, []);
+  assert.deepEqual(layOut(8, 'pile', 340, 480).behind, []);
+});
+
+test('a moved food stays put on the pile, on top, and only there', () => {
+  const moved = { place: { x: 0.25, y: -0.5, movedAt: 2 } };
+  const before = { place: { x: 0, y: 0, movedAt: 1 } };
+  const foods = [moved, {}, before];
+  assert.deepEqual(arrange(foods, 'pile', 400, 600).spots[0], { x: 100, y: -300 });
+  assert.deepEqual(arrange(foods, 'pile', 400, 600).spots[1], layOut(3, 'pile', 400, 600).spots[1]);
+  assert.deepEqual(arrange(foods, 'heart', 400, 600), layOut(3, 'heart', 400, 600));
+  assert.deepEqual([...foods].sort(onTop), [{}, before, moved]);
 });

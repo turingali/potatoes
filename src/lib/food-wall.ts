@@ -7,7 +7,7 @@ import { checkFood } from '@/api/generated/endpoints';
 import { canCutPieces, cutOutTo, cutPiecesTo, modelReady } from './cutouts';
 import { repeats, sittings, type Print } from './same-food';
 import { canLook, isOpen, nextLook, type Look } from './monthly-look';
-import { layOut, tossed, type WallShape } from './wall-layout';
+import { arrange, onTop, tossed, type Place, type WallShape } from './wall-layout';
 
 /** Missing on iPhone, on the web, and in installs from before the food wall. */
 const FoodFinder = requireOptionalNativeModule<{
@@ -60,6 +60,8 @@ type Food = {
   print?: Print;
   /** The same for every photo of one food, missing until it's compared with what was photographed around it. */
   same?: string;
+  /** Where the person put it on the pile. */
+  place?: Place;
   /** How many times asking about it alone failed. */
   asks?: number;
 };
@@ -96,7 +98,7 @@ type Kept = {
 };
 
 /** A food on the wall. */
-export type WallFood = { id: number; taken: number; uri: string; width: number; height: number };
+export type WallFood = { id: number; taken: number; uri: string; width: number; height: number; place?: Place };
 
 type Progress = Pick<Wall, 'step' | 'done' | 'total' | 'problem'>;
 
@@ -203,7 +205,7 @@ function onWall(food: Food): WallFood[] {
   if (!cut || notFood || missing || !looksLikeFood(food)) return [];
   let onIt = shown.get(cut);
   if (!onIt) {
-    onIt = { id, taken, uri: pathOf(cut.file), width: cut.width, height: cut.height };
+    onIt = { id, taken, uri: pathOf(cut.file), width: cut.width, height: cut.height, place: food.place };
     shown.set(cut, onIt);
   }
   return [onIt];
@@ -265,12 +267,14 @@ export const canDrawWall = !!FoodFinder?.draw;
 /** A see-through picture of the wall, `width` by `height` points at `scale` pixels each. */
 export async function drawWall(foods: WallFood[], shape: WallShape, width: number, height: number, scale: number): Promise<string> {
   if (!FoodFinder?.draw) throw new Error('This install can’t draw the wall.');
-  const { spots, size } = layOut(foods.length, shape, width, height);
-  const places = foods.map(({ id }, i) => {
-    const { bigger, turn } = tossed(id);
-    return [(spots[i].x + width / 2) * scale, (spots[i].y + height / 2) * scale, size * bigger * scale, turn];
+  const { spots, size } = arrange(foods, shape, width, height);
+  const drawn = foods.map((food, i) => ({ food, spot: spots[i] }));
+  if (shape === 'pile') drawn.sort((a, b) => onTop(a.food, b.food));
+  const places = drawn.map(({ food, spot }) => {
+    const { bigger, turn } = tossed(food.id);
+    return [(spot.x + width / 2) * scale, (spot.y + height / 2) * scale, size * bigger * scale, turn];
   });
-  return FoodFinder.draw(foods.map((f) => f.uri), places, width * scale, height * scale);
+  return FoodFinder.draw(drawn.map(({ food }) => food.uri), places, width * scale, height * scale);
 }
 
 /** Takes a food off the wall for good, or puts it back. */
@@ -279,6 +283,27 @@ export function setNotFood(food: WallFood, notFood: boolean) {
   const found = foods.find((f) => f.id === food.id && f.taken === food.taken);
   if (!found) return;
   found.notFood = notFood;
+  keep();
+  show();
+}
+
+/** Leaves a food where the person dropped it on the pile. */
+export function moveFood(food: WallFood, x: number, y: number) {
+  const found = readKept().foods.find((f) => f.id === food.id && f.taken === food.taken);
+  if (found) place([found], { x, y, movedAt: Date.now() });
+}
+
+/** Puts every food that was moved back on the pile. */
+export function tidyPile() {
+  place(readKept().foods.filter((f) => f.place), undefined);
+}
+
+function place(foods: Food[], to: Place | undefined) {
+  if (foods.length === 0) return;
+  for (const food of foods) {
+    food.place = to;
+    if (food.cut) shown.delete(food.cut);
+  }
   keep();
   show();
 }

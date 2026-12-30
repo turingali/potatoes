@@ -1,13 +1,14 @@
 import { format } from 'date-fns';
 import { Image } from 'expo-image';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { useColors } from '@/lib/theme';
 import type { WallFood } from '@/lib/food-wall';
-import { layOut, tossed, type WallShape } from '@/lib/wall-layout';
+import { arrange, onTop, tossed, type Bar, type WallShape } from '@/lib/wall-layout';
 
 type Props = {
   foods: WallFood[];
@@ -15,6 +16,8 @@ type Props = {
   /** More food is on its way. */
   growing: boolean;
   onOpen: (food: WallFood) => void;
+  /** Dropped at this place on the pile. See Place. */
+  onMove: (food: WallFood, x: number, y: number) => void;
 };
 
 const MOST_ZOOM = 7;
@@ -24,11 +27,17 @@ const MOST_SLIDING = 150;
 /** Easy to tap, however small. */
 const FINGER = 18;
 
-/** Every food at once. Pinch to look closer, drag to move around, tap one to open it. */
-export function FoodWall({ foods, shape, growing, onOpen }: Props) {
+/**
+ * Every food at once. Pinch to look closer, then drag to move around. Tap a food to open it. On a pile
+ * that's shown whole, dragging a food moves it.
+ */
+export function FoodWall({ foods, shape, growing, onOpen, onMove }: Props) {
   const [area, setArea] = useState({ width: 0, height: 0 });
   const { width, height } = area;
-  const { spots, size } = useMemo(() => layOut(foods.length, shape, width, height), [foods.length, shape, width, height]);
+  const { spots, size, behind } = useMemo(() => arrange(foods, shape, width, height), [foods, shape, width, height]);
+  // Android only takes small whole numbers here, so not the times themselves.
+  const ranks = useMemo(() => new Map(foods.filter((f) => f.place).sort(onTop).map((f, i) => [f.id, i + 1])), [foods]);
+  const movable = shape === 'pile' && !growing;
   // A big wall that keeps growing would never stop moving.
   const slides = !useReducedMotion() && !(growing && foods.length > MOST_SLIDING);
   const box = boxFor(foods.length);
@@ -36,6 +45,12 @@ export function FoodWall({ foods, shape, growing, onOpen }: Props) {
   const zoom = useSharedValue(1);
   const x = useSharedValue(0);
   const y = useSharedValue(0);
+
+  /** The food under the finger. It's drawn again on top, and hidden in the pile once that's there. */
+  const [held, setHeld] = useState<{ food: WallFood; covered: boolean } | null>(null);
+  const holding = useSharedValue(-1);
+  const heldX = useSharedValue(0);
+  const heldY = useSharedValue(0);
 
   // A new shape is shown whole.
   useEffect(() => {
@@ -51,21 +66,34 @@ export function FoodWall({ foods, shape, growing, onOpen }: Props) {
     y.set(Math.min(roomY, Math.max(-roomY, toY)));
   };
 
-  const open = (atX: number, atY: number, zoomed: number) => {
+  const nearestTo = (atX: number, atY: number, zoomed: number) => {
+    'worklet';
     let nearest = -1;
     let least = Math.max(size * 0.6, FINGER / zoomed);
-    spots.forEach((spot, i) => {
-      const away = Math.hypot(spot.x - atX, spot.y - atY);
+    for (let i = 0; i < spots.length; i++) {
+      const away = Math.hypot(spots[i].x - atX, spots[i].y - atY);
       if (away < least) {
         nearest = i;
         least = away;
       }
-    });
-    if (foods[nearest]) onOpen(foods[nearest]);
+    }
+    return nearest;
+  };
+
+  const open = (atX: number, atY: number, zoomed: number) => {
+    const food = foods[nearestTo(atX, atY, zoomed)];
+    if (food) onOpen(food);
+  };
+
+  const pickUp = (i: number) => setHeld(foods[i] ? { food: foods[i], covered: false } : null);
+  const drop = (i: number, toX: number, toY: number) => {
+    setHeld(null);
+    if (foods[i]) onMove(foods[i], toX / width, toY / height);
   };
 
   const pinch = usePinchGesture({
     onUpdate: (e) => {
+      if (holding.get() >= 0) return;
       const to = Math.min(MOST_ZOOM, Math.max(1, zoom.get() * e.scaleChange));
       const grown = to / zoom.get();
       // What's between the fingers stays between them.
@@ -77,8 +105,32 @@ export function FoodWall({ foods, shape, growing, onOpen }: Props) {
   const pan = usePanGesture({
     minDistance: 8,
     averageTouches: true,
+    onActivate: (e) => {
+      if (!movable || zoom.get() > 1 || e.numberOfPointers > 1) return;
+      const i = nearestTo(e.x - e.translationX - width / 2, e.y - e.translationY - height / 2, 1);
+      if (i < 0) return;
+      heldX.set(spots[i].x);
+      heldY.set(spots[i].y);
+      holding.set(i);
+      scheduleOnRN(pickUp, i);
+    },
     onUpdate: (e) => {
-      moveTo(x.get() + e.changeX, y.get() + e.changeY, zoom.get());
+      const spot = spots[holding.get()];
+      if (!spot) {
+        moveTo(x.get() + e.changeX, y.get() + e.changeY, zoom.get());
+        return;
+      }
+      // It stays whole, however far the finger goes.
+      const farX = Math.max(0, width / 2 - size * 0.6);
+      const farY = Math.max(0, height / 2 - size * 0.6);
+      heldX.set(Math.min(farX, Math.max(-farX, spot.x + e.translationX)));
+      heldY.set(Math.min(farY, Math.max(-farY, spot.y + e.translationY)));
+    },
+    onFinalize: () => {
+      const i = holding.get();
+      if (i < 0) return;
+      holding.set(-1);
+      scheduleOnRN(drop, i, heldX.get(), heldY.get());
     },
   });
   const tap = useTapGesture({
@@ -99,22 +151,87 @@ export function FoodWall({ foods, shape, growing, onOpen }: Props) {
         style={styles.wall}
         onLayout={(e) => setArea({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
         <Animated.View style={[styles.middle, camera]}>
+          <ShapeBehind bars={behind} />
           {foods.map((food, i) =>
-            spots[i] ? <Piece key={food.id} food={food} x={spots[i].x} y={spots[i].y} size={size} box={box} slides={slides} onOpen={onOpen} /> : null,
+            spots[i] ? (
+              <Piece
+                key={food.id}
+                food={food}
+                x={spots[i].x}
+                y={spots[i].y}
+                size={size}
+                box={box}
+                slides={slides && !(shape === 'pile' && food.place)}
+                rank={shape === 'pile' ? (ranks.get(food.id) ?? 0) : 0}
+                hidden={held?.food === food && held.covered}
+                onOpen={onOpen}
+              />
+            ) : null,
           )}
+          {held ? (
+            <Held x={heldX} y={heldY} rank={foods.length + 1}>
+              <View style={looks(held.food.id, box, size)}>
+                <Image
+                  source={{ uri: held.food.uri }}
+                  style={styles.fill}
+                  contentFit="contain"
+                  cachePolicy="memory"
+                  accessible={false}
+                  onDisplay={() => setHeld((now) => now && { ...now, covered: true })}
+                />
+              </View>
+            </Held>
+          ) : null}
         </Animated.View>
       </View>
     </GestureDetector>
   );
 }
 
-type PieceProps = { food: WallFood; x: number; y: number; size: number; box: number; slides: boolean; onOpen: (food: WallFood) => void };
+/** What a small wall is meant to look like. `color` is for a page that isn't the usual one. */
+export function ShapeBehind({ bars, color }: { bars: Bar[]; color?: string }) {
+  const colors = useColors();
+  return bars.map(({ x, y, width, height }) => (
+    // A hair taller, so no line shows between two rows.
+    <View key={`${x} ${y}`} style={[styles.bar, { left: x, top: y, width, height: height + 0.5, backgroundColor: color ?? colors.accentSoft }]} />
+  ));
+}
+
+function Held({ x, y, rank, children }: { x: SharedValue<number>; y: SharedValue<number>; rank: number; children: ReactNode }) {
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { translateY: y.get() }] }));
+  return <Animated.View style={[styles.held, { zIndex: rank }, style]}>{children}</Animated.View>;
+}
+
+/** A food's own box around its middle, turned and sized. */
+function looks(id: number, box: number, size: number) {
+  const { bigger, turn } = tossed(id);
+  return {
+    position: 'absolute',
+    width: box,
+    height: box,
+    left: -box / 2,
+    top: -box / 2,
+    transform: [{ rotate: `${turn}deg` }, { scale: (size * bigger) / box }],
+  } as const;
+}
+
+type PieceProps = {
+  food: WallFood;
+  x: number;
+  y: number;
+  size: number;
+  box: number;
+  slides: boolean;
+  /** Higher ones are on top. */
+  rank: number;
+  hidden: boolean;
+  onOpen: (food: WallFood) => void;
+};
 
 /** One food. It pops up where it belongs, and slides when that changes. */
-const Piece = memo(function Piece({ food, x, y, size, box, slides, onOpen }: PieceProps) {
+const Piece = memo(function Piece({ food, x, y, size, box, slides, rank, hidden, onOpen }: PieceProps) {
   const reduceMotion = useReducedMotion();
-  const { bigger, turn } = tossed(food.id);
-  const scale = (size * bigger) / box;
+  const look = looks(food.id, box, size);
   return (
     <Animated.View
       accessible
@@ -123,13 +240,11 @@ const Piece = memo(function Piece({ food, x, y, size, box, slides, onOpen }: Pie
       accessibilityActions={[{ name: 'activate' }]}
       onAccessibilityAction={() => onOpen(food)}
       style={[
-        styles.piece,
+        look,
         {
-          width: box,
-          height: box,
-          left: -box / 2,
-          top: -box / 2,
-          transform: [{ translateX: x }, { translateY: y }, { rotate: `${turn}deg` }, { scale }],
+          zIndex: rank,
+          opacity: hidden ? 0 : 1,
+          transform: [{ translateX: x }, { translateY: y }, ...look.transform],
           transitionProperty: 'transform',
           transitionDuration: slides ? 500 : 0,
           transitionTimingFunction: 'ease-out',
@@ -158,7 +273,10 @@ const styles = StyleSheet.create({
     width: 0,
     height: 0,
   },
-  piece: {
+  bar: {
+    position: 'absolute',
+  },
+  held: {
     position: 'absolute',
   },
   fill: {

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { describeError } from '@/api/client';
 import { track } from '@/lib/analytics';
 import { drawWall, type WallFood } from '@/lib/food-wall';
-import type { WallShape } from '@/lib/wall-layout';
+import { layOut, type WallShape } from '@/lib/wall-layout';
 
 import { ShareSheet, type ShareCard } from './share-sheet';
 import { WALL_ART, WallCard, type WallLook } from './wall-card';
@@ -44,12 +44,14 @@ export function WallShareSheet({ foods, shape, onClose }: Props) {
   }, [wall, attempt]);
 
   const count = wall.foods.length;
+  const outline = ({ width, height }: { width: number; height: number }) => layOut(count, wall.shape, width, height).behind;
+  const behind = { story: outline(WALL_ART.story), post: outline(WALL_ART.post) };
   const cards = LOOKS.map(
     ({ key, label }): ShareCard<WallLook> => ({
       key,
       label,
-      draw: (ref) => <WallCard ref={ref} look={key} format="story" art={art?.story} count={count} />,
-      drawPost: (ref) => <WallCard ref={ref} look={key} format="post" art={art?.post} count={count} />,
+      draw: (ref) => <WallCard ref={ref} look={key} format="story" art={art?.story} behind={behind.story} count={count} />,
+      drawPost: (ref) => <WallCard ref={ref} look={key} format="post" art={art?.post} behind={behind.post} count={count} />,
       photos: art ? [art.story, art.post] : [null],
     }),
   );
