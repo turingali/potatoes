@@ -370,6 +370,7 @@ async function askAi(gone: () => boolean) {
   show({ step: 'asking', done: 0, total: foods.length });
   let answered = 0;
   let failure: unknown;
+  let failedInARow = 0;
   for (let i = 0; i < foods.length; i += ASK_AT_ONCE) {
     const some = foods.slice(i, i + ASK_AT_ONCE);
     const cutouts = await Promise.all(some.map((f) => FoodFinder!.smallCopy!(f.cut!.file)));
@@ -383,12 +384,14 @@ async function askAi(gone: () => boolean) {
         f.ai = food[n];
       });
       answered += some.length;
+      failedInARow = 0;
       keep();
     } catch (e) {
       if (gone()) return;
       failure = stop.signal.aborted ? new Error('It took too long. Try again in a moment.') : e;
-      // AI may not manage these few, but the next ones. Anything else, like no internet, stops all of them.
-      if (!(e instanceof ApiError && e.status === 503)) break;
+      failedInARow += 1;
+      // AI may not manage these few, but the next ones. Twice in a row, or anything else, like no internet, stops all of them.
+      if (failedInARow === 2 || !(e instanceof ApiError && e.status === 503)) break;
     } finally {
       clearTimeout(timer);
     }
