@@ -16,10 +16,13 @@ const PHOTO_WIDTH = 49;
 const PHOTO_HEIGHT = 57;
 const PHOTO_HEIGHT_SIX_WEEKS = 49;
 
+/** A day's food: cut out with nothing around it, or the whole photo. */
+export type DayPicture = { uri: string; cutOut: boolean };
+
 type Props = {
   today: Date;
-  /** Day number → link to its photo. */
-  photos: ReadonlyMap<number, string>;
+  /** Day number → its photo. */
+  photos: ReadonlyMap<number, DayPicture>;
   /** Called once, when every photo has loaded or failed to. Give a new `key` to draw another month. */
   onReady?: () => void;
   ref?: Ref<ComponentRef<typeof View>>;
@@ -49,7 +52,13 @@ export function CalendarPicture({ today, photos, onReady, ref }: Props) {
                 <View key={j} style={styles.square}>
                   {photo ? (
                     // The plain Image: expo-image's pictures can't be copied into another picture on Android.
-                    <Image source={{ uri: photo }} style={[styles.photo, { height }]} fadeDuration={0} onLoadEnd={photoLoaded} />
+                    <Image
+                      source={{ uri: photo.uri }}
+                      style={[styles.photo, !photo.cutOut && styles.whole, { height }]}
+                      resizeMode={photo.cutOut ? 'contain' : 'cover'}
+                      fadeDuration={0}
+                      onLoadEnd={photoLoaded}
+                    />
                   ) : day ? (
                     <Text allowFontScaling={false} style={[styles.day, { height, lineHeight: height }, day > today.getDate() && styles.later]}>
                       {day}
@@ -104,6 +113,8 @@ const useStyles = themedStyles((colors) => ({
   },
   photo: {
     width: PHOTO_WIDTH,
+  },
+  whole: {
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#D9D9D9',

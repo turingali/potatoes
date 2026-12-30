@@ -1,5 +1,4 @@
 import { format } from 'date-fns';
-import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -9,11 +8,11 @@ import { usePendingPhoto } from '@/lib/photo-uploads';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
+import { FoodPicture } from './food-picture';
 import { MealIcon } from './meal-icon';
-import { photoSource } from './meal-photo';
 
 type Props = {
-  /** Fills the square on the left. */
+  /** On the left, with no box around it. */
   picture: ReactNode;
   title: string;
   /** The number that matters, like the calories. */
@@ -61,14 +60,12 @@ export function DateCard({ picture, title, amount, detail, day, onPress, accessi
 
 /** A meal's photo, even while it's still uploading, or its pixel picture. */
 export function MealPicture({ meal }: { meal: Meal }) {
-  const styles = useStyles();
   const pending = usePendingPhoto(meal.id);
-  const source = pending ? { uri: pending.photo.uri } : meal.photo ? photoSource(meal.photo) : null;
-  if (!source) return <MealIcon meal={meal} size={42} />;
-  return <Image source={source} style={styles.photo} contentFit="cover" transition={150} accessible={false} />;
+  return pending || meal.photo ? <FoodPicture photo={meal.photo} uploading={pending?.photo} /> : <MealIcon meal={meal} size={48} />;
 }
 
-const PICTURE = 56;
+const PICTURE = 60;
+const DATE_HEIGHT = 56;
 
 const useStyles = themedStyles((colors) => ({
   card: {
@@ -84,15 +81,8 @@ const useStyles = themedStyles((colors) => ({
   picture: {
     width: PICTURE,
     height: PICTURE,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  photo: {
-    width: '100%',
-    height: '100%',
   },
   text: {
     flex: 1,
@@ -100,7 +90,7 @@ const useStyles = themedStyles((colors) => ({
   },
   date: {
     width: 48,
-    height: PICTURE,
+    height: DATE_HEIGHT,
     alignItems: 'center',
     borderRadius: radius.md,
     borderWidth: border.hold,

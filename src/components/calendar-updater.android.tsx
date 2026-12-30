@@ -6,11 +6,12 @@ import { captureRef } from 'react-native-view-shot';
 import { useListMeals } from '@/api/generated/endpoints';
 import { monthRange, photoByDay } from '@/lib/calendar';
 import { deleteCalendarPictures, deleteFile, deleteThumbnails, saveCalendarPicture, thumbnailOf } from '@/lib/calendar-files';
+import { cutoutOf, cutOutLater, deleteCutouts, useCutoutRuns } from '@/lib/cutouts';
 import { ThemeContext, useColors } from '@/lib/theme';
 import { useToday } from '@/lib/use-today';
 import CalendarWidget from '@/widgets/calendar-widget';
 
-import { CALENDAR_HEIGHT, CALENDAR_INK, CALENDAR_WIDTH, CalendarPicture } from './calendar-picture';
+import { CALENDAR_HEIGHT, CALENDAR_INK, CALENDAR_WIDTH, CalendarPicture, type DayPicture } from './calendar-picture';
 
 /** Sharp at any widget size, and under the million pixels a widget picture may have. */
 const EXPORT_WIDTH = 900;
@@ -25,6 +26,7 @@ export function CalendarUpdater({ signedIn }: { signedIn: boolean }) {
 function CalendarClearer() {
   const colors = useColors();
   useEffect(() => {
+    deleteCutouts();
     try {
       CalendarWidget.updateSnapshot({ picture: '', color: colors.surface, textColor: CALENDAR_INK });
       deleteCalendarPictures(widgetsDirectory!, 0);
@@ -40,7 +42,7 @@ type Drawing = {
   /** What's drawn; the same key means the widget is already right. */
   key: string;
   today: Date;
-  photos: ReadonlyMap<number, string>;
+  photos: ReadonlyMap<number, DayPicture>;
 };
 
 /** Draws the month out of sight whenever it changes, then hands the widget a picture of it. */
@@ -49,6 +51,7 @@ function CalendarDrawer() {
   const colors = useColors();
   const today = useToday();
   const { data } = useListMeals(monthRange(today));
+  const runs = useCutoutRuns();
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const page = useRef<ComponentRef<typeof View>>(null);
   // Taking the picture is slow. This says which one may still reach the widget: none after signing out.
@@ -63,24 +66,25 @@ function CalendarDrawer() {
   useEffect(() => {
     if (!data) return;
     const photos = photoByDay(data.meals, today);
-    const key = [theme, today.getTime(), ...[...photos].map(([day, photo]) => `${day}:${photo.id}`).sort()].join();
     let stale = false;
     void (async () => {
-      const links = new Map<number, string>();
+      const links = new Map<number, DayPicture>();
       for (const [day, photo] of photos) {
         if (stale) return;
+        const cutout = cutoutOf(photo);
+        if (!cutout) cutOutLater(photo);
         // A photo that can't load leaves its number; the next refresh tries again.
-        const link = await thumbnailOf(photo).catch(() => null);
-        if (link) links.set(day, link);
+        const uri = cutout?.uri ?? (await thumbnailOf(photo).catch(() => null));
+        if (uri) links.set(day, { uri, cutOut: cutout !== null });
       }
       if (stale) return;
-      const drawn = `${key}/${links.size}`;
+      const drawn = [theme, today.getTime(), ...[...links].map(([day, { uri }]) => `${day}:${uri}`).sort()].join();
       setDrawing((current) => (current?.key === drawn ? current : { key: drawn, today, photos: links }));
     })();
     return () => {
       stale = true;
     };
-  }, [data, today, theme]);
+  }, [data, today, theme, runs]);
 
   const send = async (key: string) => {
     // One more frame, so the last photo is on the page and not only loaded.
