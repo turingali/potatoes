@@ -1,6 +1,9 @@
 import { requireOptionalNativeModule } from 'expo';
 import { useSyncExternalStore } from 'react';
 
+import { ApiError } from '@/api/client';
+import { checkFood } from '@/api/generated/endpoints';
+
 import { cutOutTo, modelReady } from './cutouts';
 import { layOut, tossed, type WallShape } from './wall-layout';
 
@@ -8,9 +11,8 @@ import { layOut, tossed, type WallShape } from './wall-layout';
 const FoodFinder = requireOptionalNativeModule<{
   folder: string;
   foodModel?: number;
-  /** How much a cut-out looks like food. This and the next one aren't in installs before 0.1.45. */
-  scoreSticker?(name: string): Promise<number>;
-  doneScoring?(): Promise<void>;
+  /** A small JPEG of a cut-out, in base64. Not in installs before 0.1.45, which show everything they cut out. */
+  smallCopy?(name: string): Promise<string>;
   readWall(): string | null;
   keepWall(wall: string): void;
   deleteCut(name: string): void;
@@ -25,6 +27,9 @@ const FoodFinder = requireOptionalNativeModule<{
 /** Whether this install can look through the gallery. */
 export const canFindFood = FoodFinder !== null;
 
+/** Whether the server checks what this install cuts out. */
+const asksServer = !!FoodFinder?.smallCopy;
+
 type Cut = { file: string; width: number; height: number };
 
 type Food = {
@@ -37,8 +42,8 @@ type Food = {
   tries?: number;
   /** The person said it isn't food. */
   notFood?: boolean;
-  /** What the phone's model gave the cut-out. */
-  score?: number;
+  /** What the server's AI said about the cut-out, missing until it's asked. */
+  isFood?: boolean;
 };
 
 /** How long the last full look took, in milliseconds. */
@@ -50,7 +55,7 @@ export type Timings = {
   /** Opening and checking, added up over every photo. Several go at once. */
   openMs: number;
   lookMs: number;
-  /** From start to the last food cut out. */
+  /** From start to the last food cut out and checked. */
   allMs: number;
   /** Cutting, added up over every food. */
   cutMs: number;
@@ -58,6 +63,8 @@ export type Timings = {
 };
 
 type Kept = {
+  /** The person knows cut-outs are sent to be checked, and said go ahead. */
+  agreed?: boolean;
   foodModel?: number;
   gallery?: GalleryCounts;
   /** Photos that aren't food, by id and time. */
@@ -77,10 +84,12 @@ type Progress = Pick<Wall, 'step' | 'done' | 'total' | 'problem'>;
 type GalleryCounts = { screenshots: number; others?: number; unchecked: number };
 
 export type Wall = {
-  /** Cut-outs the second look found weren't food. */
+  /** Whether the person still has to say cut-outs may be sent to be checked. */
+  mustAgree: boolean;
+  /** Cut-outs that turned out not to be food. */
   notFood: number;
-  /** Ones it couldn't look at. They're on the wall. */
-  unscored: number;
+  /** Ones that couldn't be checked yet. They're not on the wall. */
+  unasked: number;
   gallery?: GalleryCounts;
   /** Newest first. */
   foods: WallFood[];
@@ -88,10 +97,10 @@ export type Wall = {
   left: number;
   /** Photos in the gallery. */
   photos: number;
-  step: 'resting' | 'finding' | 'waiting' | 'cutting';
+  step: 'resting' | 'finding' | 'waiting' | 'cutting' | 'asking';
   done: number;
   total: number;
-  problem: 'finding' | 'cutting' | null;
+  problem: 'finding' | 'cutting' | 'asking' | null;
   timings?: Timings;
 };
 
@@ -109,11 +118,13 @@ const MOST_TRIES = 3;
 /** And after this many whatever happened to the others. */
 const GIVE_UP_TRIES = 10;
 const KEEP_EVERY_MS = 4_000;
-/** A cut-out the phone's model gives more than this is food. */
-const FOOD_SCORE = 3;
+/** The server takes up to this many cut-outs at a time. */
+const ASK_BATCH = 12;
+const ASKS_AT_ONCE = 3;
+const ASK_TIMEOUT_MS = 60_000;
 
 const RESTING: Progress = { step: 'resting', done: 0, total: 0, problem: null };
-const EMPTY: Wall = { ...RESTING, foods: [], notFood: 0, unscored: 0, left: 0, photos: 0 };
+const EMPTY: Wall = { ...RESTING, foods: [], mustAgree: asksServer, notFood: 0, unasked: 0, left: 0, photos: 0 };
 const keyOf = (id: number, taken: number) => `${id}:${taken}`;
 
 let kept: Kept | undefined;
@@ -151,7 +162,7 @@ function keep() {
 /** The same object for a food every time, so only the ones that change are drawn again. */
 const shown = new WeakMap<Cut, WallFood>();
 
-const looksLikeFood = ({ score }: Food) => score === undefined || score > FOOD_SCORE;
+const looksLikeFood = ({ isFood }: Food) => !asksServer || !!isFood;
 
 function onWall(food: Food): WallFood[] {
   const { id, taken, cut, notFood } = food;
@@ -168,16 +179,18 @@ const needsRescan = (mine: Kept) => !!FoodFinder?.foodModel && mine.foodModel !=
 
 function draw(): Wall {
   const mine = readKept();
-  if (needsRescan(mine)) return { ...EMPTY, ...progress };
+  const mustAgree = asksServer && !mine.agreed;
+  if (mustAgree || needsRescan(mine)) return { ...EMPTY, ...progress, mustAgree };
   const { foods, photos = 0, timings } = mine;
   const cuts = foods.filter((f) => f.cut && !f.notFood);
   return {
     ...progress,
+    mustAgree,
     gallery: mine.gallery,
     photos,
     foods: foods.flatMap(onWall),
-    notFood: cuts.filter((f) => !looksLikeFood(f)).length,
-    unscored: cuts.filter((f) => f.score === undefined).length,
+    notFood: cuts.filter((f) => f.isFood === false).length,
+    unasked: asksServer ? notAsked(mine).length : 0,
     left: foods.filter((f) => f.cut === null && !f.notFood).length,
     timings,
   };
@@ -231,12 +244,19 @@ export function setNotFood(food: WallFood, notFood: boolean) {
   show();
 }
 
+/** The person said yes to sending cut-outs to be checked. */
+export function agreeToChecks() {
+  readKept().agreed = true;
+  keep();
+  show();
+}
+
 /**
  * Looks through photos it hasn't checked yet, newest first, and cuts the food out as it's found.
  * It carries on if the page is closed, and picks up where it stopped if the app is.
  */
 export async function lookForFood() {
-  if (!FoodFinder || looking === person) return;
+  if (!FoodFinder || looking === person || (asksServer && !readKept().agreed)) return;
   const madeFor = person;
   looking = madeFor;
   const gone = () => madeFor !== person;
@@ -254,7 +274,7 @@ export async function lookForFood() {
       for (const food of mine.foods) {
         if (!food.notFood && food.cut) deleteFile(food.cut.file);
       }
-      mine = { foodModel: FoodFinder.foodModel, checked: [], foods: removed };
+      mine = { agreed: mine.agreed, foodModel: FoodFinder.foodModel, checked: [], foods: removed };
       kept = mine;
     }
     dropMissing(mine, new Set(gallery.ids.map((id, i) => keyOf(id, gallery.taken[i]))));
@@ -265,7 +285,10 @@ export async function lookForFood() {
     mine.photos = gallery.ids.length;
     mine.gallery = { screenshots: gallery.screenshots, others: gallery.others, unchecked: fresh.length };
     progress = { ...progress, problem: null };
-    if (fresh.length === 0 && uncut.length === 0) return;
+    if (fresh.length === 0 && uncut.length === 0) {
+      await askServer(gone);
+      return;
+    }
     show({ step: 'finding', done: 0, total: fresh.length });
 
     const line = new CutLine(gone, spent);
@@ -306,8 +329,10 @@ export async function lookForFood() {
     if (line.waiting) FoodFinder.keepAwake(false);
     show({ step: line.waiting ? 'waiting' : 'cutting', done: line.done, total: line.total });
     await cutting;
-    const allMs = Date.now() - start;
     if (gone()) return;
+    await askServer(gone);
+    if (gone()) return;
+    const allMs = Date.now() - start;
     // A few new photos say little about speed, so a big look isn't replaced by a small one.
     if (!progress.problem && fresh.length > 0 && fresh.length >= (mine.timings?.photos ?? 0)) {
       mine.timings = { photos: fresh.length, screenshots: gallery.screenshots, findMs, allMs, ...spent };
@@ -316,7 +341,6 @@ export async function lookForFood() {
     console.warn('Could not look for food', e);
     if (!gone()) progress = { ...progress, problem: 'finding' };
   } finally {
-    void FoodFinder.doneScoring?.().catch((e) => console.warn('Could not free the food model', e));
     if (!gone()) {
       looking = null;
       FoodFinder.keepAwake(false);
@@ -324,6 +348,48 @@ export async function lookForFood() {
       show({ step: 'resting' });
     }
   }
+}
+
+const notAsked = (mine: Kept) => mine.foods.filter((f) => f.cut && !f.notFood && f.isFood === undefined);
+
+/** Sends the cut-outs it hasn't checked to the server. Ones without an answer are tried again on the next look. */
+async function askServer(gone: () => boolean) {
+  if (!asksServer) return;
+  const foods = notAsked(readKept());
+  if (foods.length === 0) return;
+  show({ step: 'asking', done: 0, total: foods.length });
+  const batches = Array.from({ length: Math.ceil(foods.length / ASK_BATCH) }, (_, i) => foods.slice(i * ASK_BATCH, (i + 1) * ASK_BATCH));
+  let done = 0;
+  let failures = 0;
+  let stopped = false;
+  const worker = async () => {
+    for (let batch = batches.shift(); batch && !stopped && !gone(); batch = batches.shift()) {
+      const stop = new AbortController();
+      const timer = setTimeout(() => stop.abort(), ASK_TIMEOUT_MS);
+      try {
+        const cutouts = await Promise.all(batch.map((f) => FoodFinder!.smallCopy!(f.cut!.file)));
+        if (gone()) return;
+        const { food } = await checkFood({ cutouts }, { signal: stop.signal });
+        if (gone()) return;
+        batch.forEach((f, i) => {
+          f.isFood = food[i];
+        });
+        done += batch.length;
+        keep();
+        show({ done });
+      } catch (e) {
+        if (gone()) return;
+        console.warn('Could not check some cut-outs', e);
+        failures += 1;
+        // The server may not manage one batch, but the next. A second failure, or anything else, like no internet, stops it.
+        if (failures > 1 || !(e instanceof ApiError && e.status === 503)) stopped = true;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: ASKS_AT_ONCE }, worker));
+  if (failures > 0 && !gone()) progress = { ...progress, problem: progress.problem ?? 'asking' };
 }
 
 /** Photos that left the gallery, or that the app may no longer see, leave the wall too. */
@@ -346,16 +412,6 @@ function deleteFile(name: string) {
 }
 
 const everCut = () => readKept().foods.some((f) => f.cut);
-
-/** A cut-out that can't be scored still goes on the wall. */
-async function scoreOf(file: string) {
-  try {
-    return await FoodFinder!.scoreSticker?.(file);
-  } catch (e) {
-    console.warn('Could not score a cut-out', e);
-    return undefined;
-  }
-}
 
 /** Food waiting to be cut out, while more is still being found. */
 class CutLine {
@@ -422,12 +478,10 @@ class CutLine {
     const file = `${food.id}-${food.taken}-${person}.webp`;
     try {
       const size = await cutOutTo(photoUri(food), `${FoodFinder!.folder.replace(/\/$/, '')}/${file}`);
-      const score = size && !this.gone() ? await scoreOf(file) : undefined;
       if (this.gone()) {
         deleteFile(file);
         return;
       }
-      food.score = score;
       food.cut = size ? { file, ...size } : null;
       this.spent.cutMs += Date.now() - start;
       this.spent.cuts += 1;

@@ -45,7 +45,7 @@ internal class FoodClassifier(private val model: FoodModel) : AutoCloseable {
   private val bounds = Rect(0, 0, SIDE, SIDE)
   private val filter = Paint(Paint.FILTER_BITMAP_FLAG)
 
-  /** Lets a few photos too many through, because StickerScorer looks again at what was cut out of them. */
+  /** Lets a few photos too many through, because the server looks again at what was cut out of them. */
   fun accepts(bitmap: Bitmap, degrees: Int): Boolean {
     tile.eraseColor(Color.rgb(244, 246, 253))
     canvas.save()

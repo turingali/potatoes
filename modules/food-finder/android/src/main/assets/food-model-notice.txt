@@ -14,12 +14,3 @@ and 203 non-food COCO masks. No user photos are included.
 These two files use little-endian floats, intercept first, for an L2-normalized
 vector.
 See food-model-license.txt for the base model license.
-
-stickers.tflite looks again at what was cut out. It is the image half of
-TinyCLIP-ViT-40M-32-Text-19M-LAION400M (MIT License, Copyright (c) Microsoft
-Corporation, https://github.com/microsoft/Cream/tree/main/TinyCLIP), made
-smaller with 8-bit weights. Built into it are 18 descriptions of food and 27 of
-other things, and a Potatoes classifier trained on COCO cut-outs and the photos
-above. It takes a 224x224 picture (RGB, 0 to 255) and gives one number; over 3,
-averaged over four views, is food. No user photos were used to train it.
-See sticker-model-license.txt for its license.

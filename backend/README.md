@@ -26,6 +26,7 @@ Migrations in `internal/db/migrations` are embedded and applied on startup.
 | `MEDIA_URL`    | The media service (`../media`), e.g. `http://media.railway.internal:8080`. Recipe import is off (503) without it |
 | `MEDIA_TOKEN`  | Shared secret for the media service; the same value is set on both services. Required with `MEDIA_URL` |
 | `ANTHROPIC_API_KEY` | Claude API key for turning a video's transcript and stills into a recipe. Required for recipe import |
+| `OPENAI_API_KEY` | OpenAI API key for checking which cut-outs on the food wall are food. The food wall's check is off (503) without it |
 | `DEV_AUTH`     | `1` enables `POST /auth/dev` (sign in by email, no Google) — local only; refused on Railway |
 
 ## Admin site

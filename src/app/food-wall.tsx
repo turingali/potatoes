@@ -14,7 +14,7 @@ import { RoundButton } from '@/components/round-button';
 import { WallShareSheet } from '@/components/share-card/wall-share-sheet';
 import { WallFoodSheet } from '@/components/wall-food-sheet';
 import { BAR_TITLE, faded, size, spacing } from '@/constants/theme';
-import { canDrawWall, canFindFood, lookForFood, setNotFood, useFoodWall, type Timings, type Wall, type WallFood } from '@/lib/food-wall';
+import { agreeToChecks, canDrawWall, canFindFood, lookForFood, setNotFood, useFoodWall, type Timings, type Wall, type WallFood } from '@/lib/food-wall';
 import { askForGallery, galleryAccess, type GalleryAccess } from '@/lib/gallery-access';
 import { formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
@@ -50,7 +50,7 @@ export default function FoodWallScreen() {
   const [sharing, setSharing] = useState(false);
   const [removed, setRemoved] = useState<WallFood | null>(null);
 
-  const allowed = access === 'all' || access === 'some';
+  const allowed = (access === 'all' || access === 'some') && !wall.mustAgree;
   // Also after coming back, from the phone's settings or from taking a photo.
   useEffect(() => {
     if (!canFindFood) return;
@@ -79,6 +79,11 @@ export default function FoodWallScreen() {
     }
   };
 
+  const agree = async () => {
+    if (canFindFood) agreeToChecks();
+    await ask();
+  };
+
   const openFood = useCallback((food: WallFood) => setOpen(food), []);
   const resting = wall.step === 'resting';
   const shapes = wall.foods.length >= ENOUGH_FOR_SHAPES;
@@ -96,7 +101,7 @@ export default function FoodWallScreen() {
       </View>
 
       {access === undefined ? null : !allowed ? (
-        <Ask onAsk={() => void ask()} />
+        <Ask onAsk={() => void agree()} />
       ) : resting && wall.foods.length === 0 && !wall.problem ? (
         <View style={styles.center}>
           <GentleError
@@ -161,7 +166,7 @@ function Ask({ onAsk }: { onAsk: () => void }) {
       </HandText>
       <AppText variant="body" color="textSecondary" style={styles.words}>
         {canFindFood
-          ? 'Potatoes looks through your camera photos for food and cuts it out. Your photos stay on your phone.'
+          ? 'Potatoes looks through your camera photos for food and cuts it out. Small copies of the cut-outs go through our server to OpenAI, to check they’re food. We don’t keep them, and your whole photos stay on your phone.'
           : 'This needs the newest Potatoes app for Android.'}
       </AppText>
       {canFindFood ? <Button floating label="Find my food" onPress={onAsk} /> : null}
@@ -179,7 +184,9 @@ function Status({ wall, limited, onRetry }: { wall: Wall; limited: boolean; onRe
         ? total === 0 ? 'Looking…' : `Looking… ${formatNumber(done)} of ${formatNumber(total)}`
         : step === 'cutting'
           ? `Cutting out… ${formatNumber(done)} of ${formatNumber(total)}`
-          : 'Google Play is fetching the cutting tool…';
+          : step === 'asking'
+            ? `Checking… ${formatNumber(done)} of ${formatNumber(total)}`
+            : 'Google Play is fetching the cutting tool…';
     return (
       <AppText variant="body" color="textSecondary" style={styles.words} accessibilityLiveRegion="none">
         {doing}
@@ -190,7 +197,7 @@ function Status({ wall, limited, onRetry }: { wall: Wall; limited: boolean; onRe
     return (
       <>
         <AppText variant="body" color="textSecondary" style={styles.words}>
-          {problem === 'finding' ? 'Couldn’t look through all your photos.' : 'Couldn’t cut your food out. Google Play may still be fetching the cutting tool.'}
+          {problem === 'finding' ? 'Couldn’t look through all your photos.' : problem === 'asking' ? `Couldn’t check ${things(wall.unasked, 'new cut-out')}. Try again in a moment.` : 'Couldn’t cut your food out. Google Play may still be fetching the cutting tool.'}
         </AppText>
         <Button compact variant="ghost" label="Try again" onPress={onRetry} />
       </>
@@ -217,7 +224,7 @@ function Status({ wall, limited, onRetry }: { wall: Wall; limited: boolean; onRe
   );
 }
 
-function scanDetails({ gallery, photos, timings, left, notFood, unscored }: Wall, limited: boolean) {
+function scanDetails({ gallery, photos, timings, left, notFood, unasked }: Wall, limited: boolean) {
   const lines: string[] = [];
   if (gallery) {
     const { screenshots, others, unchecked } = gallery;
@@ -229,7 +236,7 @@ function scanDetails({ gallery, photos, timings, left, notFood, unscored }: Wall
   }
   if (left) lines.push(`Couldn’t cut out ${things(left, 'food photo')}.`);
   if (notFood) lines.push(`Left out: ${things(notFood, 'cut-out')} that didn’t look like food.`);
-  if (unscored) lines.push(`Couldn’t double-check ${things(unscored, 'cut-out')}.`);
+  if (unasked) lines.push(`Not checked yet: ${things(unasked, 'cut-out')}.`);
   if (timings) lines.push(timingsInWords(timings));
   return lines.join('\n\n');
 }

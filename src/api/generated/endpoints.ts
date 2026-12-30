@@ -26,6 +26,8 @@ import type {
 
 import type {
   CatalogOutputBody,
+  CheckFoodInputBody,
+  CheckFoodOutputBody,
   CookProfile,
   CreateIntakeInputBody,
   CreatePostInputBody,
@@ -836,6 +838,78 @@ export function useListCookPosts<TData = Awaited<ReturnType<typeof listCookPosts
 
 
 
+
+export const getCheckFoodUrl = () => {
+
+
+
+
+  return `/food-check`
+}
+
+/**
+ * @summary Ask AI which cut-outs show food
+ */
+export const checkFood = async (checkFoodInputBody: NonReadonly<CheckFoodInputBody>, options?: Parameters<typeof customFetch>[1]): Promise<CheckFoodOutputBody> => {
+
+  return customFetch<CheckFoodOutputBody>(getCheckFoodUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(checkFoodInputBody)
+  }
+);}
+
+
+
+
+
+export const getCheckFoodMutationKey = () => ['checkFood'] as const;
+
+export const getCheckFoodMutationOptions = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFood>>, TError,CheckFoodMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkFood>>, TError,CheckFoodMutationVariables, TContext> => {
+
+const mutationKey = getCheckFoodMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkFood>>, CheckFoodMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkFood(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckFoodMutationResult = NonNullable<Awaited<ReturnType<typeof checkFood>>>
+    export type CheckFoodMutationBody = NonReadonly<CheckFoodInputBody>
+    export type CheckFoodMutationError = ErrorModel
+    export type CheckFoodMutationVariables = {data: NonReadonly<CheckFoodInputBody>}
+
+    /** @summary Ask AI which cut-outs show food */
+export const useCheckFood = <TError = ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFood>>, TError,CheckFoodMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkFood>>,
+        TError,
+        CheckFoodMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckFoodMutationOptions(options), queryClient);
+    }
 
 export const getHealthUrl = () => {
 
