@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 
 /** Missing on iPhone, on the web, and in installs from before it. */
-const ShareTo = requireOptionalNativeModule<{ send(app: string, screen: string, picture: string): Promise<boolean> }>('ShareTo');
+const ShareTo = requireOptionalNativeModule<{ sendTo?(app: string, screen: string, picture: string): Promise<boolean> }>('ShareTo');
 
 /** Where a picture can go in one tap. `screen` is part of the name of the app's own screen for it. */
 export const SHARE_PLACES = {
@@ -11,10 +11,11 @@ export const SHARE_PLACES = {
 
 export type SharePlace = keyof typeof SHARE_PLACES;
 
-export const canShareTo = ShareTo !== null;
+/** 0.1.40 had an older way, which this doesn't use. */
+export const canShareTo = !!ShareTo?.sendTo;
 
 /** Opens the app with the picture ready to post. False if the app isn't on this phone. */
 export async function shareTo(place: SharePlace, picture: string): Promise<boolean> {
   const { id, screen } = SHARE_PLACES[place];
-  return ShareTo ? ShareTo.send(id, screen, picture) : false;
+  return ShareTo?.sendTo ? ShareTo.sendTo(id, screen, picture) : false;
 }

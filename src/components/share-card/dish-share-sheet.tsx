@@ -126,6 +126,7 @@ function Dish({ dish, onClose }: Omit<Props, 'visible'>) {
       moreApps
       problem={problem}
       busy={picking}
+      onMovedOn={() => setProblem(null)}
       onShared={(card, to) => {
         const { photos } = cards.find((c) => c.key === card)!;
         track('card_shared', { has_photo: photos.length > 0, card, from: dish.from, to });

@@ -19,7 +19,7 @@ class ShareToModule : Module() {
      * Goes straight to the app's screen with `screen` in its name, like Instagram's for stories. If
      * it has none, the app or the phone asks where to put the picture. False when the app isn't here.
      */
-    AsyncFunction("send") { app: String, screen: String, picture: String ->
+    AsyncFunction("sendTo") { app: String, screen: String, picture: String ->
       val activity = appContext.currentActivity ?: throw Exceptions.MissingActivity()
       val file = File(Uri.parse(picture).path ?: picture)
       // expo-sharing already lets other apps read the files it's asked to share.
@@ -32,8 +32,8 @@ class ShareToModule : Module() {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
       }
       activity.packageManager.queryIntentActivities(intent, 0)
-        .firstOrNull { it.activityInfo.exported && it.activityInfo.name.contains(screen, ignoreCase = true) }
-        ?.let { intent.setClassName(app, it.activityInfo.name) }
+          .firstOrNull { it.activityInfo.exported && it.activityInfo.name.contains(screen, ignoreCase = true) }
+          ?.let { intent.setClassName(app, it.activityInfo.name) }
       try {
         activity.startActivity(intent)
         true

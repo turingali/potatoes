@@ -52,6 +52,8 @@ type Props<K extends string> = {
   /** Something outside the sheet went wrong, or is going on. */
   problem?: string | null;
   busy?: boolean;
+  /** The person moved on from the problem, so it can go. Without this, it stays. */
+  onMovedOn?: () => void;
   /** Before photos that didn't load are tried again. */
   onRetry?: () => void;
   onShared?: (card: K, to: SharedWith) => void;
@@ -70,7 +72,7 @@ export function ShareSheet<K extends string>(props: Props<K>) {
   );
 }
 
-function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy: outsideBusy, onRetry, onShared, onClose }: Props<K>) {
+function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy: outsideBusy, onMovedOn, onRetry, onShared, onClose }: Props<K>) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -98,6 +100,8 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
   const ready = results.every((ok) => ok);
   const failed = results.includes(false);
   const message = failure ?? outside ?? (failed ? 'A photo didn’t load. Check your internet and try again.' : null);
+  /** Every card keeps room for it, because the cards change size with what's below them. */
+  const secondRow = (moreApps && canShareTo) || cards.some((c) => c.other);
   const busy = sharing !== null || !!outsideBusy;
 
   // On a narrow phone the chips scroll too, so the picked one is kept in view.
@@ -123,6 +127,7 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
 
   const goTo = (to: number) => {
     setFailure(null);
+    onMovedOn?.();
     setIndex(to);
     pages.current?.scrollTo({ x: to * step, animated: true });
   };
@@ -132,6 +137,7 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
     const view = drawn.current[post ? `${card.key} post` : card.key];
     if (!view) return;
     setFailure(null);
+    onMovedOn?.();
     setSharing(to);
     try {
       const { width: w, height: h } = post ? POST_CARD : CARD;
@@ -271,10 +277,15 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
         ) : card.setting ? (
           <View style={styles.setting}>{card.setting}</View>
         ) : null}
-        {card.first ? (
-          <Button {...card.first} loading={outsideBusy} />
-        ) : failed || (outside && onRetry) ? (
-          <Button label="Try again" icon="refresh" onPress={loadAgain} />
+        {card.first || failed || (outside && onRetry) ? (
+          <>
+            {card.first ? (
+              <Button {...card.first} loading={outsideBusy} />
+            ) : (
+              <Button label="Try again" icon="refresh" onPress={loadAgain} />
+            )}
+            {secondRow ? <View style={styles.second} /> : null}
+          </>
         ) : (
           <>
             <View style={styles.buttons}>
@@ -294,8 +305,8 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
                 </View>
               )}
             </View>
-            {card.other || (moreApps && canShareTo) ? (
-              <View style={styles.buttons}>
+            {secondRow ? (
+              <View style={[styles.buttons, styles.second]}>
                 {card.other ? (
                   <View style={styles.flex}>
                     <Button compact variant="secondary" {...card.other} disabled={busy} />
@@ -371,6 +382,9 @@ const useStyles = themedStyles((colors) => ({
   buttons: {
     flexDirection: 'row',
     gap: spacing.sm,
+  },
+  second: {
+    minHeight: size.compact,
   },
   setting: {
     ...cardSurface(colors),
