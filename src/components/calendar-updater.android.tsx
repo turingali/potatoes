@@ -64,10 +64,6 @@ function CalendarDrawer() {
   }, [drawing]);
 
   useEffect(() => {
-    if (data) photoByDay(data.meals, today).forEach(cutOutLater);
-  }, [data, today]);
-
-  useEffect(() => {
     if (!data) return;
     const photos = photoByDay(data.meals, today);
     let stale = false;
@@ -76,6 +72,7 @@ function CalendarDrawer() {
       for (const [day, photo] of photos) {
         if (stale) return;
         const cutout = cutoutOf(photo);
+        if (!cutout) cutOutLater(photo);
         // A photo that can't load leaves its number; the next refresh tries again.
         const uri = cutout?.uri ?? (await thumbnailOf(photo).catch(() => null));
         if (uri) links.set(day, { uri, cutOut: cutout !== null });
