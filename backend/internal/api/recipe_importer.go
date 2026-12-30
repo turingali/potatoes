@@ -133,7 +133,10 @@ func (s *Server) ProcessNextRecipe(ctx context.Context) (bool, error) {
 	}); err != nil {
 		return false, err
 	}
-	job, err := s.q.ClaimRecipeJob(ctx)
+	// Finishes even while shutting down: a claim we never heard back about would hold the job for 10 minutes.
+	claimCtx, claimed := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	job, err := s.q.ClaimRecipeJob(claimCtx)
+	claimed()
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}

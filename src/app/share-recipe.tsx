@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Share, View } from 'react-native';
 
 import { describeError } from '@/api/client';
@@ -54,6 +54,14 @@ function ShareRecipe({ recipe }: { recipe: Recipe }) {
   const cover = recipe.cover ?? recipe.images[0];
   const count = recipe.ingredients.length;
 
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
+
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), COPIED_MS);
@@ -72,6 +80,11 @@ function ShareRecipe({ recipe }: { recipe: Recipe }) {
     try {
       const url = link ?? (await turn(true).catch(() => null));
       if (!url) return;
+      // Closing the sheet before the link was ready takes the whole thing back.
+      if (closed.current) {
+        if (!link) await turn(false).catch(() => {});
+        return;
+      }
       const message = `${recipe.title}\n${url}`;
       track('recipe_sent', { to: way });
       if (way === 'whatsapp') {
