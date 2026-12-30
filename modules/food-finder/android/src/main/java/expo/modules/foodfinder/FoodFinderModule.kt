@@ -1,7 +1,9 @@
 package expo.modules.foodfinder
 
+import android.Manifest
 import android.content.ContentUris
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -102,7 +104,7 @@ class FoodFinderModule : Module() {
         .forEach { it.delete() }
     }
 
-    /** Every photo the app may see, newest first, without screenshots. */
+    /** Every photo the app may see, newest first: only ones from the camera, unless the person picked them. */
     AsyncFunction("photos") Coroutine { ->
       withContext(Dispatchers.IO) { photos() }
     }
@@ -164,29 +166,34 @@ class FoodFinderModule : Module() {
 
   private fun wallFile() = AtomicFile(File(folder(), "wall.json"))
 
+  /** Where phones and cameras save what they take, on the phone or its memory card. */
+  private val cameraFolder = Regex("""/DCIM/(Camera|OpenCamera|\d{3}[^/]*)/""", RegexOption.IGNORE_CASE)
+  private val screenshot = Regex("""^screen[ _-]?shot[ _-]*\d""", RegexOption.IGNORE_CASE)
+
+  /** Someone who picked which photos the app sees meant all of those, wherever they came from. */
+  private fun picked() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+    context.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED
+
   private fun photos(): Map<String, Any> {
+    // Marked deprecated for opening files by path, but it's the one column that says where a photo is on every Android.
+    @Suppress("DEPRECATION")
     val columns = arrayOf(
       MediaStore.Images.Media._ID,
       MediaStore.Images.Media.DATE_TAKEN,
       MediaStore.Images.Media.DATE_ADDED,
       MediaStore.Images.Media.MIME_TYPE,
-      MediaStore.Images.Media.DISPLAY_NAME,
-      MediaStore.Images.Media.BUCKET_DISPLAY_NAME
+      MediaStore.Images.Media.DATA
     )
     val found = ArrayList<Pair<Double, Double>>()
-    var screenshots = 0
-    var gifs = 0
-    val screenshot = Regex("""^screen[ _-]?shot[ _-]*\d""", RegexOption.IGNORE_CASE)
+    val picked = picked()
+    var others = 0
     context.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, columns, null, null, null)
       ?.use { row ->
         while (row.moveToNext()) {
-          if (row.getString(3) == "image/gif") {
-            gifs += 1
-            continue
-          }
-          if (row.getString(5).equals("Screenshots", ignoreCase = true) ||
-            screenshot.containsMatchIn(row.getString(4).orEmpty())) {
-            screenshots += 1
+          val path = row.getString(4).orEmpty()
+          val wanted = picked || (cameraFolder.containsMatchIn(path) && !screenshot.containsMatchIn(path.substringAfterLast('/')))
+          if (!wanted || row.getString(3) == "image/gif") {
+            others += 1
             continue
           }
           val taken = row.getLong(1).takeIf { it > 0 } ?: (row.getLong(2) * 1000)
@@ -194,7 +201,8 @@ class FoodFinderModule : Module() {
         }
       } ?: throw UnreadableGalleryException()
     found.sortByDescending { it.second }
-    return mapOf("ids" to found.map { it.first }, "taken" to found.map { it.second }, "screenshots" to screenshots, "gifs" to gifs)
+    // Updates made for older installs still read "screenshots".
+    return mapOf("ids" to found.map { it.first }, "taken" to found.map { it.second }, "others" to others, "screenshots" to others)
   }
 
   private fun pictures(dir: File) = dir.listFiles { file -> file.name.startsWith("wall-") }.orEmpty()

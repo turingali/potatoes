@@ -161,7 +161,7 @@ function Ask({ onAsk }: { onAsk: () => void }) {
       </HandText>
       <AppText variant="body" color="textSecondary" style={styles.words}>
         {canFindFood
-          ? 'Potatoes looks through your gallery for food and cuts it out. Your photos stay on your phone.'
+          ? 'Potatoes looks through your camera photos for food and cuts it out. Your photos stay on your phone.'
           : 'This needs the newest Potatoes app for Android.'}
       </AppText>
       {canFindFood ? <Button floating label="Find my food" onPress={onAsk} /> : null}
@@ -220,11 +220,11 @@ function Status({ wall, limited, onRetry }: { wall: Wall; limited: boolean; onRe
 function scanDetails({ gallery, photos, timings, left, notFood, unscored }: Wall, limited: boolean) {
   const lines: string[] = [];
   if (gallery) {
-    const { screenshots, gifs, unchecked } = gallery;
-    const total = photos + screenshots + (gifs ?? 0);
-    lines.push(gifs === undefined ? 'GIFs are excluded.' : `Android made ${things(total, 'image')} available on this phone.`);
-    lines.push(limited ? 'Only the photos you selected are visible.' : 'Only local images available to this app are visible.');
-    lines.push(`Checked: ${things(photos - unchecked, 'photo')}, including earlier scans. Skipped: ${things(screenshots, 'screenshot')}${gifs === undefined ? '' : ` and ${things(gifs, 'GIF')}`}.`);
+    const { screenshots, others, unchecked } = gallery;
+    lines.push(`Checked: ${things(photos - unchecked, 'photo')}, including earlier scans.`);
+    if (limited) lines.push('Only the photos you selected are checked.');
+    else if (others === undefined) lines.push(`Skipped: ${things(screenshots, 'screenshot')}.`);
+    else lines.push(`Only photos taken with your camera are checked. Skipped: ${things(others, 'other image')}, like screenshots, downloads and WhatsApp photos.`);
     if (unchecked) lines.push(`Not checked yet: ${things(unchecked, 'photo')}. We’ll try again next time.`);
   }
   if (left) lines.push(`Couldn’t cut out ${things(left, 'food photo')}.`);

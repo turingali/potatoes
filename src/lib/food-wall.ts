@@ -15,7 +15,7 @@ const FoodFinder = requireOptionalNativeModule<{
   keepWall(wall: string): void;
   deleteCut(name: string): void;
   deleteAll(): void;
-  photos(): Promise<{ ids: number[]; taken: number[]; screenshots: number; gifs?: number }>;
+  photos(): Promise<{ ids: number[]; taken: number[]; screenshots: number; others?: number }>;
   check(ids: number[]): Promise<{ food: number[]; unreadable: number[]; openMs: number; lookMs: number }>;
   keepAwake(on: boolean): void;
   /** Each place is [x, y, longest side, degrees], from the top left, in pixels. Not in 0.1.39. */
@@ -73,7 +73,8 @@ export type WallFood = { id: number; taken: number; uri: string; width: number; 
 
 type Progress = Pick<Wall, 'step' | 'done' | 'total' | 'problem'>;
 
-type GalleryCounts = { screenshots: number; gifs?: number; unchecked: number };
+/** `others` are images that aren't from the camera. Installs before 0.1.46 leave out only screenshots. */
+type GalleryCounts = { screenshots: number; others?: number; unchecked: number };
 
 export type Wall = {
   /** Cut-outs the second look found weren't food. */
@@ -262,7 +263,7 @@ export async function lookForFood() {
     const fresh = gallery.ids.filter((id) => !known.has(keyOf(id, taken.get(id)!)));
     const uncut = mine.foods.filter((f) => f.cut === undefined && !f.notFood);
     mine.photos = gallery.ids.length;
-    mine.gallery = { screenshots: gallery.screenshots, gifs: gallery.gifs, unchecked: fresh.length };
+    mine.gallery = { screenshots: gallery.screenshots, others: gallery.others, unchecked: fresh.length };
     progress = { ...progress, problem: null };
     if (fresh.length === 0 && uncut.length === 0) return;
     show({ step: 'finding', done: 0, total: fresh.length });
