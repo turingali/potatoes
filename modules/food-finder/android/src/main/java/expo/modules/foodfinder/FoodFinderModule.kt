@@ -5,7 +5,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -13,6 +15,7 @@ import android.provider.MediaStore
 import android.system.Os
 import android.system.OsConstants
 import android.util.AtomicFile
+import android.util.Base64
 import android.util.Log
 import android.util.Size
 import android.view.WindowManager
@@ -22,6 +25,7 @@ import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileDescriptor
 import java.io.IOException
@@ -39,6 +43,8 @@ private const val LOOK_AT = 160
 private const val MIN_CAMERA_COPY = 200
 private const val THINNEST = 32
 private const val AT_ONCE = 4
+/** Longest side of a cut-out sent to the server. */
+private const val COPY = 384
 
 /** Finds the food photos in the gallery, on the phone. The app asks for permission first. */
 class FoodFinderModule : Module() {
@@ -49,12 +55,25 @@ class FoodFinderModule : Module() {
   private val model by lazy { FoodModel(context.assets) }
   private val idle = ConcurrentLinkedQueue<FoodClassifier>()
 
+  private val scorerLock = Any()
+  private var scorer: StickerScorer? = null
+
+  private fun closeScorer() = synchronized(scorerLock) {
+    scorer?.close()
+    scorer = null
+  }
+
+  private fun readCut(name: String): Bitmap {
+    require(File(name).name == name && name.endsWith(".webp"))
+    return checkNotNull(BitmapFactory.decodeFile(File(folder(), name).path))
+  }
+
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
   override fun definition() = ModuleDefinition {
     Name("FoodFinder")
-    Constant("foodModel") { 2 }
+    Constant("foodModel") { 3 }
 
     /** Where cut-outs of gallery photos are kept. The app's own file functions can't make files here, so that's done below. */
     Constant("folder") { Uri.fromFile(folder()).toString() }
@@ -109,11 +128,44 @@ class FoodFinderModule : Module() {
       }
     }
 
-    AsyncFunction("checkSticker") Coroutine { name: String ->
+    /** How much a cut-out looks like food. Over 3 is food. */
+    AsyncFunction("scoreSticker") Coroutine { name: String ->
       withContext(checkers) {
-        require(File(name).name == name && name.endsWith(".webp"))
-        val bitmap = checkNotNull(BitmapFactory.decodeFile(File(folder(), name).path))
-        classify(Picture(bitmap, 0), sticker = true)
+        val cut = readCut(name)
+        try {
+          synchronized(scorerLock) { (scorer ?: StickerScorer(context.assets).also { scorer = it }).score(cut) }.toDouble()
+        } finally {
+          cut.recycle()
+        }
+      }
+    }
+
+    /** Frees the memory scoreSticker needs, until it's called again. */
+    AsyncFunction("doneScoring") Coroutine { ->
+      withContext(checkers) { closeScorer() }
+    }
+
+    /** A cut-out as a small JPEG on white, in base64, to send to the server. */
+    AsyncFunction("smallCopy") Coroutine { name: String ->
+      withContext(Dispatchers.IO) {
+        val cut = readCut(name)
+        val scale = minOf(1f, COPY.toFloat() / maxOf(cut.width, cut.height))
+        val copy = Bitmap.createBitmap(
+          maxOf(1, (cut.width * scale).toInt()),
+          maxOf(1, (cut.height * scale).toInt()),
+          Bitmap.Config.ARGB_8888
+        )
+        try {
+          val canvas = Canvas(copy)
+          canvas.drawColor(Color.WHITE)
+          canvas.drawBitmap(cut, null, Rect(0, 0, copy.width, copy.height), Paint(Paint.FILTER_BITMAP_FLAG))
+          val jpeg = ByteArrayOutputStream()
+          copy.compress(Bitmap.CompressFormat.JPEG, 85, jpeg)
+          Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
+        } finally {
+          cut.recycle()
+          copy.recycle()
+        }
       }
     }
 
@@ -132,6 +184,7 @@ class FoodFinderModule : Module() {
     }
 
     OnDestroy {
+      closeScorer()
       while (true) (idle.poll() ?: break).close()
     }
   }
@@ -238,11 +291,11 @@ class FoodFinderModule : Module() {
 
   private class Picture(val bitmap: Bitmap, val rotation: Int)
 
-  private fun classify(image: Picture, sticker: Boolean): Boolean {
+  private fun classify(image: Picture): Boolean {
     try {
       val classifier = idle.poll() ?: FoodClassifier(model)
       try {
-        return classifier.accepts(image.bitmap, image.rotation, sticker)
+        return classifier.accepts(image.bitmap, image.rotation)
       } finally {
         idle.add(classifier)
       }
@@ -254,7 +307,7 @@ class FoodFinderModule : Module() {
   private fun checkImage(id: Double, image: Picture, openMs: Double): Look {
     val start = SystemClock.elapsedRealtimeNanos()
     try {
-      val food = classify(image, sticker = false)
+      val food = classify(image)
       return Look(id, food, unreadable = false, openMs, (SystemClock.elapsedRealtimeNanos() - start) / 1e6)
     } catch (e: Exception) {
       // One odd photo doesn't stop the rest.

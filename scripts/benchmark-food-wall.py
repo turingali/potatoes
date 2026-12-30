@@ -15,9 +15,8 @@ class Classifier:
         self.target = self.model.get_output_details()[0]["index"]
         self.meal = np.fromfile(assets / "food.weights", "<f")
         self.objects = np.fromfile(assets / "produce.weights", "<f").reshape(10, 1281)
-        data = (assets / "objects.weights").read_bytes()
-        self.bias = np.frombuffer(data, "<i4", count=54)
-        self.categories = np.frombuffer(data, "i1", offset=54 * 4).reshape(54, 1280).astype("i4")
+        self.scorer = Interpreter(model_path=str(assets / "stickers.tflite"), num_threads=4)
+        self.scorer.allocate_tensors()
 
     def vector(self, path):
         with Image.open(path) as image:
@@ -34,14 +33,25 @@ class Classifier:
         return x
 
     def accepts(self, path, sticker):
+        if sticker:
+            return self.score(path) > 3
         raw = self.vector(path)
         x = raw / max(np.linalg.norm(raw), 1)
-        score = self.meal[0] + x @ self.meal[1:]
-        accepted = score > (0.4 if sticker else 0.6) or (self.objects[:, 0] + self.objects[:, 1:] @ x).max() > 1
-        if not sticker or not accepted:
-            return accepted
-        logits = self.bias + self.categories @ raw.astype("i4")
-        return (logits[:5].max() - logits[5:].max()) * 0.00008980513 < 1
+        return self.meal[0] + x @ self.meal[1:] > 0 or (self.objects[:, 0] + self.objects[:, 1:] @ x).max() > 0.5
+
+    def score(self, path):
+        with Image.open(path) as image:
+            picture = image.convert("RGBA")
+        background = Image.new("RGB", picture.size, (244, 246, 253))
+        background.paste(picture, mask=picture.getchannel("A"))
+        tile = background.resize((224, 224), Image.Resampling.BILINEAR)
+        turned = [tile.rotate(d, Image.Resampling.BILINEAR, fillcolor=(244, 246, 253)) for d in (10, -10)]
+        scores = []
+        for view in (tile, ImageOps.mirror(tile), *turned):
+            self.scorer.set_tensor(self.scorer.get_input_details()[0]["index"], np.asarray(view, "f")[None])
+            self.scorer.invoke()
+            scores.append(self.scorer.get_tensor(self.scorer.get_output_details()[0]["index"]).item())
+        return np.mean(scores)
 
 
 if __name__ == "__main__":

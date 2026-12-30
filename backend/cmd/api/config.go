@@ -9,6 +9,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"potatoes/backend/internal/api"
+	"potatoes/backend/internal/foodcheck"
 	"potatoes/backend/internal/reels"
 )
 
@@ -43,6 +44,9 @@ func optionsFromEnv(addr string) (api.Options, error) {
 	}
 	if err := setUpRecipeImport(&opts); err != nil {
 		return opts, err
+	}
+	if os.Getenv("ANTHROPIC_API_KEY") != "" {
+		opts.FoodChecker = foodcheck.New()
 	}
 	if opts.DevAuth {
 		if onRailway {
