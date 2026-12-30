@@ -12,7 +12,6 @@ import { FoodWall } from '@/components/food-wall';
 import { GentleError } from '@/components/gentle-error';
 import { HandText } from '@/components/hand-drawn';
 import { RoundButton } from '@/components/round-button';
-import { ShareButton } from '@/components/share-button';
 import { WallFoodSheet } from '@/components/wall-food-sheet';
 import { BAR_TITLE, faded, size, spacing } from '@/constants/theme';
 import { agreeToChecks, canDrawWall, canFindFood, lookForFood, moveFood, setNotFood, tidyPile, useFoodWall, type Timings, type Wall, type WallFood } from '@/lib/food-wall';
@@ -93,6 +92,9 @@ export default function FoodWallScreen() {
         <HandText size={BAR_TITLE} accessibilityRole="header" style={styles.title} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>
           {allowed ? 'Everything you ate' : ''}
         </HandText>
+        {allowed && canShareTo && canDrawWall && resting && wall.foods.length > 0 ? (
+          <RoundButton icon="share" label="Share your wall" onPress={() => router.push({ pathname: '/share-wall', params: { shape } })} />
+        ) : null}
         <RoundButton icon="close" label="Close" onPress={() => router.back()} />
       </View>
 
@@ -112,9 +114,6 @@ export default function FoodWallScreen() {
 
       {allowed ? (
         <View style={styles.footer}>
-          {canShareTo && canDrawWall && resting && wall.foods.length > 0 ? (
-            <ShareButton hint="Share your wall" onPress={() => router.push({ pathname: '/share-wall', params: { shape } })} />
-          ) : null}
           <Status wall={wall} limited={access === 'some'} onRetry={() => void lookForFood()} />
           {removed ? (
             <Button
