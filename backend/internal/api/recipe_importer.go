@@ -120,13 +120,15 @@ func (s *Server) RunRecipeImporter(ctx context.Context) {
 
 // ProcessNextRecipe claims and runs one job. It reports whether there was one.
 func (s *Server) ProcessNextRecipe(ctx context.Context) (bool, error) {
-	if stale, err := s.q.FailStaleRecipeJobs(ctx); err != nil {
-		return false, err
-	} else if len(stale) > 0 {
-		slog.Warn("recipe imports gave up after retries", "count", len(stale))
-		if err := s.q.GiveImportsBack(ctx, stale); err != nil {
-			return false, err
+	if err := s.inTx(ctx, func(q *dbgen.Queries) error {
+		stale, err := q.FailStaleRecipeJobs(ctx)
+		if err != nil || len(stale) == 0 {
+			return err
 		}
+		slog.Warn("recipe imports gave up after retries", "count", len(stale))
+		return q.GiveImportsBack(ctx, stale)
+	}); err != nil {
+		return false, err
 	}
 	job, err := s.q.ClaimRecipeJob(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {

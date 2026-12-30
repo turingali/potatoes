@@ -32,7 +32,7 @@ type Answer struct {
 	SameAs int
 }
 
-const systemPrompt = `You sort pictures for a wall of everything someone ate. Each picture is the foreground cut out of a photo from their phone, on a white background, so edges can be rough or parts missing. The pictures are in the order they were taken.
+const systemPrompt = `You sort pictures for a wall of everything someone ate. Each picture is the foreground cut out of a photo from their phone, on a white background, so edges can be rough or parts missing. The pictures are in the order they were taken, newest first.
 
 food is true when the picture is mainly of something to eat or drink: a meal, a snack, fruit, a drink, raw ingredients, or food in a pan, a box, a lunch box or on a kitchen scale. It's also true when a person is next to food that's clearly there, like a cake beside a baby.
 

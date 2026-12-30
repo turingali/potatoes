@@ -3,7 +3,6 @@ package api
 import (
 	"bytes"
 	"context"
-	"errors"
 	"image"
 	"log/slog"
 	"net/http"
@@ -12,7 +11,6 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"potatoes/backend/internal/foodcheck"
 )
@@ -80,6 +78,10 @@ func (s *Server) checkFood(ctx context.Context, in *CheckFoodInput) (*CheckFoodO
 		slog.Error("food check", "cutouts", len(in.Body.Cutouts), "err", err)
 		return nil, huma.Error503ServiceUnavailable("The AI couldn't check your food right now. Try again in a moment.")
 	}
+	// Counted only now, so a look that got no answers doesn't use up the month.
+	if err := s.q.CountFoodWallLook(ctx, s.userID(ctx)); err != nil {
+		return nil, err
+	}
 	out := &CheckFoodOutput{}
 	for _, a := range answers {
 		out.Body.Food = append(out.Body.Food, a.Food && !a.Person)
@@ -89,14 +91,14 @@ func (s *Server) checkFood(ctx context.Context, in *CheckFoodInput) (*CheckFoodO
 	return out, nil
 }
 
-// allowLook lets everyone look for food once a month. Admins can try it as often as they like.
+// allowLook refuses more looks for food than fit in a month. Admins can try it as often as they like.
 func (s *Server) allowLook(ctx context.Context) error {
 	me, err := s.q.GetUserByID(ctx, s.userID(ctx))
 	if err != nil || s.isAdmin(me) {
 		return err
 	}
-	_, err = s.q.StartFoodWallLook(ctx, me.ID)
-	if errors.Is(err, pgx.ErrNoRows) {
+	over, err := s.q.FoodWallLooksOver(ctx, me.ID)
+	if over {
 		return huma.Error403Forbidden("You’ve made this month’s food wall. You can look for food again next month.")
 	}
 	return err

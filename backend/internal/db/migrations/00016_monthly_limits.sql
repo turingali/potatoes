@@ -6,10 +6,11 @@ ALTER TABLE recipe_import_starts
     ADD COLUMN recipe_id uuid,
     ADD COLUMN failed boolean NOT NULL DEFAULT false;
 
--- When each person last had their gallery's food checked, to limit how often they can.
+-- When each person last started having their gallery's food checked, and how many times that month.
 CREATE TABLE food_wall_looks (
     user_id    uuid PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
-    started_at timestamptz NOT NULL DEFAULT now()
+    started_at timestamptz NOT NULL DEFAULT now(),
+    looks      int NOT NULL DEFAULT 1
 );
 
 -- +goose Down

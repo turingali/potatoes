@@ -137,7 +137,7 @@ export default function FoodWallScreen() {
               ))}
             </View>
           ) : null}
-          {resting && access === 'some' && !wall.nextLook ? <Button compact variant="ghost" label="Choose more photos" onPress={() => void ask()} /> : null}
+          {resting && access === 'some' && wall.canAddPhotos ? <Button compact variant="ghost" label="Choose more photos" onPress={() => void ask()} /> : null}
         </View>
       ) : null}
 

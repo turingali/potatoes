@@ -7,25 +7,38 @@ package dbgen
 
 import (
 	"context"
-	"time"
 
 	"github.com/google/uuid"
 )
 
-const startFoodWallLook = `-- name: StartFoodWallLook :one
+const countFoodWallLook = `-- name: CountFoodWallLook :exec
 INSERT INTO food_wall_looks AS l (user_id) VALUES ($1)
-ON CONFLICT (user_id) DO UPDATE
-SET started_at = CASE WHEN l.started_at > now() - interval '3 days' THEN l.started_at ELSE now() END
-WHERE l.started_at > now() - interval '3 days'
-   OR l.started_at < date_trunc('month', now(), 'UTC')
-RETURNING started_at
+ON CONFLICT (user_id) DO UPDATE SET
+    started_at = now(),
+    looks = CASE WHEN l.started_at >= date_trunc('month', now(), 'UTC') THEN l.looks + 1 ELSE 1 END
+WHERE l.started_at <= now() - interval '3 days'
 `
 
-// Starts this month's look, or carries on with one started in the last 3 days, so a big gallery or a
-// bad connection doesn't use it up. No row when this month's is over. Months are in UTC.
-func (q *Queries) StartFoodWallLook(ctx context.Context, userID uuid.UUID) (time.Time, error) {
-	row := q.db.QueryRow(ctx, startFoodWallLook, userID)
-	var started_at time.Time
-	err := row.Scan(&started_at)
-	return started_at, err
+// Call after an answer: carries on with a look from the last 3 days, or starts one.
+func (q *Queries) CountFoodWallLook(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, countFoodWallLook, userID)
+	return err
+}
+
+const foodWallLooksOver = `-- name: FoodWallLooksOver :one
+SELECT EXISTS (
+    SELECT 1 FROM food_wall_looks
+    WHERE user_id = $1 AND looks >= 2
+      AND started_at <= now() - interval '3 days'
+      AND started_at >= date_trunc('month', now(), 'UTC')
+)
+`
+
+// The app allows one look a month. Here it's two, so signing in again or a new phone, where the wall
+// starts over, isn't refused. A look can be finished for 3 days. Months are in UTC.
+func (q *Queries) FoodWallLooksOver(ctx context.Context, userID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, foodWallLooksOver, userID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }

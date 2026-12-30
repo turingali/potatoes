@@ -14,6 +14,7 @@ import (
 type FoodWallLook struct {
 	UserID    uuid.UUID `json:"user_id"`
 	StartedAt time.Time `json:"started_at"`
+	Looks     int32     `json:"looks"`
 }
 
 type Meal struct {

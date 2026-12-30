@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { ApiError } from '@/api/client';
 import { checkFood } from '@/api/generated/endpoints';
 
-import { cutOutTo, cutPiecesTo, modelReady } from './cutouts';
+import { canCutPieces, cutOutTo, cutPiecesTo, modelReady } from './cutouts';
 import { repeats, sittings, type Print } from './same-food';
 import { canLook, isOpen, nextLook, type Look } from './monthly-look';
 import { layOut, tossed, type WallShape } from './wall-layout';
@@ -48,6 +48,10 @@ type Food = {
   notFood?: boolean;
   /** What the server's AI said about the cut-out, missing until it's asked. */
   isFood?: boolean;
+  /** Which questions that answered. */
+  questions?: number;
+  /** The photo isn't in the gallery, or the app may not see it now. */
+  missing?: boolean;
   /** Someone is in the cut-out with the food, so only the food's own part may go on the wall. */
   withPerson?: boolean;
   /** The cut-out is now just that part. */
@@ -82,8 +86,6 @@ type Kept = {
   foodModel?: number;
   /** This month's look, or the last one. */
   look?: Look;
-  /** Which questions the server answered. */
-  questions?: number;
   gallery?: GalleryCounts;
   /** Photos that aren't food, by id and time. */
   checked: string[];
@@ -124,6 +126,8 @@ export type Wall = {
   timings?: Timings;
   /** When it can look for food again, if this month's look is over. */
   nextLook?: number;
+  /** Whether photos the person picks now are still looked at. */
+  canAddPhotos: boolean;
 };
 
 /** The whole photo, in the gallery. */
@@ -146,13 +150,13 @@ const ASKS_AT_ONCE = 3;
 const ASK_TIMEOUT_MS = 60_000;
 /** One odd cut-out in a batch of 12 fails up to 5 times before it's alone. More in a row means nothing works. */
 const MOST_FAILURES = 5;
-/** Raised when the server says something new about each cut-out, so they're all asked about again. 2: people. */
+/** Raised when the server says something new about each cut-out, so they're all asked about again. Until then the old answer counts. 2: people. */
 const QUESTIONS = 2;
 /** The parts of a photo that may be the food. Most have a person, the food and something else. */
 const MOST_PIECES = 4;
 
 const RESTING: Progress = { step: 'resting', done: 0, total: 0, problem: null };
-const EMPTY: Wall = { ...RESTING, foods: [], mustAgree: asksServer, notFood: 0, again: 0, unasked: 0, left: 0, photos: 0 };
+const EMPTY: Wall = { ...RESTING, foods: [], mustAgree: asksServer, notFood: 0, again: 0, unasked: 0, left: 0, photos: 0, canAddPhotos: true };
 const keyOf = (id: number, taken: number) => `${id}:${taken}`;
 
 let kept: Kept | undefined;
@@ -193,8 +197,8 @@ const shown = new WeakMap<Cut, WallFood>();
 const looksLikeFood = ({ isFood }: Food) => !asksServer || !!isFood;
 
 function onWall(food: Food): WallFood[] {
-  const { id, taken, cut, notFood } = food;
-  if (!cut || notFood || !looksLikeFood(food)) return [];
+  const { id, taken, cut, notFood, missing } = food;
+  if (!cut || notFood || missing || !looksLikeFood(food)) return [];
   let onIt = shown.get(cut);
   if (!onIt) {
     onIt = { id, taken, uri: pathOf(cut.file), width: cut.width, height: cut.height };
@@ -212,7 +216,7 @@ function draw(): Wall {
   const { foods, photos = 0, timings } = mine;
   const cuts = foods.filter((f) => f.cut && !f.notFood);
   // One marked Not food counts too, or its twin would take its place.
-  const again = repeats(foods.filter((f) => f.cut && looksLikeFood(f)));
+  const again = repeats(foods.filter((f) => f.cut && !f.missing && looksLikeFood(f)));
   return {
     ...progress,
     mustAgree,
@@ -224,6 +228,7 @@ function draw(): Wall {
     unasked: asksServer ? notAsked(mine).length : 0,
     left: foods.filter((f) => f.cut === null && !f.notFood).length,
     timings,
+    canAddPhotos: canLook(mine.look, Date.now(), true),
     nextLook: asksServer && !canLook(mine.look, Date.now()) ? nextLook(Date.now()) : undefined,
   };
 }
@@ -302,23 +307,21 @@ export async function lookForFood(more = false) {
     const gallery = await FoodFinder.photos();
     if (gone()) return;
     let mine = readKept();
-    const again = needsRescan(mine) || (asksServer && mine.questions !== QUESTIONS);
+    const again = needsRescan(mine) || mine.foods.some((f) => f.isFood !== undefined && f.questions !== QUESTIONS);
     if (needsRescan(mine)) {
       const removed = mine.foods.filter((food) => food.notFood);
       for (const food of mine.foods) {
         if (!food.notFood && food.cut) deleteFile(food.cut.file);
       }
-      mine = { agreed: mine.agreed, foodModel: FoodFinder.foodModel, questions: mine.questions, look: mine.look, checked: [], foods: removed };
+      mine = { agreed: mine.agreed, foodModel: FoodFinder.foodModel, look: mine.look, checked: [], foods: removed };
       kept = mine;
     }
-    if (asksServer && mine.questions !== QUESTIONS) {
-      for (const food of mine.foods) food.isFood = undefined;
-      mine.questions = QUESTIONS;
-      show();
-    }
-    dropMissing(mine, new Set(gallery.ids.map((id, i) => keyOf(id, gallery.taken[i]))));
-    // A new version of the app looks at everything again, whatever the month.
+    const there = new Set(gallery.ids.map((id, i) => keyOf(id, gallery.taken[i])));
+    for (const food of mine.foods) food.missing = !there.has(keyOf(food.id, food.taken));
+    // A new version of the app looks at everything again, whatever the month. Otherwise missing photos
+    // are only hidden, because one that comes back couldn't be checked.
     if (asksServer && !again && !canLook(mine.look, Date.now(), more)) return;
+    dropMissing(mine, there);
     if (mine.look) mine.look.done = false;
     const known = new Set([...mine.checked, ...mine.foods.map((f) => keyOf(f.id, f.taken))]);
     const taken = new Map(gallery.ids.map((id, i) => [id, gallery.taken[i]]));
@@ -394,7 +397,12 @@ export async function lookForFood(more = false) {
   }
 }
 
-const notAsked = (mine: Kept) => mine.foods.filter((f) => f.cut && !f.notFood && f.isFood === undefined);
+const notAsked = (mine: Kept) => mine.foods.filter((f) => f.cut && !f.notFood && (f.isFood === undefined || f.questions !== QUESTIONS));
+
+function answer(food: Food, isFood: boolean) {
+  food.isFood = isFood;
+  food.questions = QUESTIONS;
+}
 
 /** Has the server check the cut-outs it hasn't. Ones without an answer are tried again on the next look. */
 async function askServer(gone: () => boolean) {
@@ -410,7 +418,7 @@ async function askServer(gone: () => boolean) {
   if (over()) return;
   const compared = await findSame(gone);
   const { look } = readKept();
-  if (!gone() && look && compared && !progress.problem && notAsked(readKept()).length === 0) look.done = true;
+  if (!gone() && look && compared && !progress.problem && notAsked(readKept()).every((f) => f.withPerson && !canCutPieces)) look.done = true;
 }
 
 /** The small copies the server gets, and its answer about each. Foods whose cut-out can't be read are left out. */
@@ -421,11 +429,11 @@ async function check(foods: Food[], gone: () => boolean) {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), ASK_TIMEOUT_MS);
   try {
-    const answer = await checkFood({ cutouts: copies.filter((c) => c !== null) }, { signal: stop.signal });
+    const said = await checkFood({ cutouts: copies.filter((c) => c !== null) }, { signal: stop.signal });
     if (gone()) return null;
     const mine = readKept();
     if (!mine.look || !isOpen(mine.look, Date.now())) mine.look = { started: Date.now() };
-    return { sent, ...answer };
+    return { sent, ...said };
   } finally {
     clearTimeout(timer);
   }
@@ -445,14 +453,16 @@ async function ask(foods: Food[], gone: () => boolean, tell?: (done: number) => 
   const worker = async () => {
     for (let batch = batches.shift(); batch && !stopped && !gone(); batch = batches.shift()) {
       try {
-        const answer = await check(batch, gone);
+        const checked = await check(batch, gone);
         if (gone()) return;
-        if (!answer) continue;
-        answer.sent.forEach((f, i) => {
-          if (answer.withPerson[i]) f.withPerson = true;
-          else f.isFood = answer.food[i];
+        if (!checked) continue;
+        checked.sent.forEach((f, i) => {
+          if (checked.withPerson[i]) {
+            f.withPerson = true;
+            f.isFood = undefined;
+          } else answer(f, checked.food[i]);
         });
-        done += answer.sent.length;
+        done += checked.sent.length;
         failedInARow = 0;
         keep();
         tell?.(done);
@@ -477,7 +487,7 @@ async function ask(foods: Food[], gone: () => boolean, tell?: (done: number) => 
           // Only when others were answered, so no food is given up on while the server is down.
           const [odd] = batch;
           odd.asks = (odd.asks ?? 0) + 1;
-          if (odd.asks >= MOST_TRIES) odd.isFood = false;
+          if (odd.asks >= MOST_TRIES) answer(odd, false);
         }
       }
     }
@@ -491,7 +501,7 @@ const pathOf = (file: string) => `${FoodFinder!.folder.replace(/\/$/, '')}/${fil
 /** Cuts photos with someone in them into parts, and keeps the part that's just food. Without one, the photo is left out. */
 async function takePeopleOut(gone: () => boolean) {
   const foods = notAsked(readKept()).filter((f) => f.withPerson);
-  if (foods.length === 0) return;
+  if (foods.length === 0 || !canCutPieces) return;
   const parts = new Map<Food, Food[]>();
   const line = [...foods];
   const worker = async () => {
@@ -519,10 +529,11 @@ async function takePeopleOut(gone: () => boolean) {
         const print = await printOf(best.cut!.file);
         if (!gone()) {
           deleteFile(food.cut!.file);
-          Object.assign(food, { cut: best.cut, print, isFood: true, piece: true });
+          Object.assign(food, { cut: best.cut, print, piece: true });
+          answer(food, true);
         }
       } else if (unanswered) failed(food);
-      else food.isFood = false;
+      else answer(food, false);
     }
     for (const p of pieces) if (p.cut && (gone() || p !== best)) deleteFile(p.cut.file);
   }
@@ -535,7 +546,7 @@ async function takePeopleOut(gone: () => boolean) {
 function failed(food: Food) {
   if (progress.problem) return;
   food.asks = (food.asks ?? 0) + 1;
-  if (food.asks >= MOST_TRIES) food.isFood = false;
+  if (food.asks >= MOST_TRIES) answer(food, false);
 }
 
 /** Finds photos of one food among those taken around the same time. False if it couldn't, and they all stay until the next look. */
@@ -551,10 +562,10 @@ async function findSame(gone: () => boolean) {
       size = left.length;
       const kept: Food[] = [];
       for (const batch of inBatches(left)) {
-        const answer = await check(batch, gone);
-        if (!answer) return;
-        answer.sent.forEach((food, i) => {
-          const first = answer.sent[answer.sameAs[i]];
+        const checked = await check(batch, gone);
+        if (!checked) return;
+        checked.sent.forEach((food, i) => {
+          const first = checked.sent[checked.sameAs[i]];
           if (first === food) kept.push(food);
           else join(mine, first, food);
         });

@@ -149,6 +149,9 @@ export async function cutOutTo(from: string, to: string): Promise<{ width: numbe
   return PhotoCutout ? PhotoCutout.cutOut(from, to) : null;
 }
 
+/** Whether this install can cut a photo out in separate parts. */
+export const canCutPieces = !!PhotoCutout?.cutPieces;
+
 /** Cuts a photo out in its separate parts, biggest first, into as many files as it needs. None when it's all one part. */
 export async function cutPiecesTo(from: string, to: string[]): Promise<{ width: number; height: number }[]> {
   return (await PhotoCutout?.cutPieces?.(from, to)) ?? [];
