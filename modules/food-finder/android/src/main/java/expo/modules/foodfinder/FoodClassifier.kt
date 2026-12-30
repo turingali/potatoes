@@ -8,15 +8,23 @@ import android.graphics.Paint
 import android.graphics.Rect
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Random
 import kotlin.math.sqrt
 import org.tensorflow.lite.Interpreter
 
 private const val SIDE = 160
 private const val FEATURES = 1280
+private const val PRINT_INTS = 16
 
 internal class FoodModel(assets: AssetManager) {
   val meal = weights(assets, "food.weights", 1)
   val individual = weights(assets, "produce.weights", 10)
+
+  /** Always the same, because prints are kept and compared later. */
+  val signs by lazy {
+    val random = Random(7)
+    Array(PRINT_INTS * 32) { IntArray(FEATURES) { if (random.nextBoolean()) 1 else -1 } }
+  }
 
   private fun weights(assets: AssetManager, name: String, count: Int) = FloatArray((FEATURES + 1) * count).also { values ->
     val bytes = assets.open(name).use { it.readBytes() }
@@ -47,6 +55,34 @@ internal class FoodClassifier(private val model: FoodModel) : AutoCloseable {
 
   /** Lets a few photos too many through, because the server looks again at what was cut out of them. */
   fun accepts(bitmap: Bitmap, degrees: Int): Boolean {
+    look(bitmap, degrees)
+    var squared = 0
+    for (value in output[0]) {
+      val x = value.toInt() + 128
+      squared += x * x
+    }
+    if (squared == 0) return false
+    val length = sqrt(squared.toFloat())
+    return score(model.meal, 0, length) > 0f ||
+      (model.individual.indices step (FEATURES + 1)).any { score(model.individual, it, length) > 0.5f }
+  }
+
+  /** 512 yes-or-no answers about a picture. Two pictures of the same thing differ in few of them. */
+  fun print(bitmap: Bitmap): List<Int> {
+    look(bitmap, 0)
+    return List(PRINT_INTS) { i ->
+      var bits = 0
+      for (bit in 0 until 32) {
+        val signs = model.signs[i * 32 + bit]
+        var sum = 0
+        for (j in 0 until FEATURES) sum += signs[j] * (output[0][j].toInt() + 128)
+        if (sum > 0) bits = bits or (1 shl bit)
+      }
+      bits
+    }
+  }
+
+  private fun look(bitmap: Bitmap, degrees: Int) {
     tile.eraseColor(Color.rgb(244, 246, 253))
     canvas.save()
     try {
@@ -64,15 +100,6 @@ internal class FoodClassifier(private val model: FoodModel) : AutoCloseable {
     }
     input.rewind()
     interpreter.run(input, output)
-    var squared = 0
-    for (value in output[0]) {
-      val x = value.toInt() + 128
-      squared += x * x
-    }
-    if (squared == 0) return false
-    val length = sqrt(squared.toFloat())
-    return score(model.meal, 0, length) > 0f ||
-      (model.individual.indices step (FEATURES + 1)).any { score(model.individual, it, length) > 0.5f }
   }
 
   private fun score(weights: FloatArray, offset: Int, length: Float): Float {

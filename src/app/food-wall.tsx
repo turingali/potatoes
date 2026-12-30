@@ -224,7 +224,7 @@ function Status({ wall, limited, onRetry }: { wall: Wall; limited: boolean; onRe
   );
 }
 
-function scanDetails({ gallery, photos, timings, left, notFood, unasked }: Wall, limited: boolean) {
+function scanDetails({ gallery, photos, timings, left, notFood, again, unasked }: Wall, limited: boolean) {
   const lines: string[] = [];
   if (gallery) {
     const { screenshots, others, unchecked } = gallery;
@@ -236,6 +236,7 @@ function scanDetails({ gallery, photos, timings, left, notFood, unasked }: Wall,
   }
   if (left) lines.push(`Couldn’t cut out ${things(left, 'food photo')}.`);
   if (notFood) lines.push(`Left out: ${things(notFood, 'cut-out')} that didn’t look like food.`);
+  if (again) lines.push(`Left out: ${things(again, 'photo')} of food that’s already on the wall.`);
   if (unasked) lines.push(`Not checked yet: ${things(unasked, 'cut-out')}.`);
   if (timings) lines.push(timingsInWords(timings));
   return lines.join('\n\n');

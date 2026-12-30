@@ -122,6 +122,11 @@ class FoodFinderModule : Module() {
       }
     }
 
+    /** What a cut-out looks like, to find the same food twice. */
+    AsyncFunction("print") Coroutine { name: String ->
+      withContext(checkers) { classify(Picture(readCut(name), 0)) { print(it.bitmap) } }
+    }
+
     /** A cut-out as a small JPEG on white, in base64, to send to the server. */
     AsyncFunction("smallCopy") Coroutine { name: String ->
       withContext(Dispatchers.IO) {
@@ -273,11 +278,11 @@ class FoodFinderModule : Module() {
 
   private class Picture(val bitmap: Bitmap, val rotation: Int)
 
-  private fun classify(image: Picture): Boolean {
+  private fun <T> classify(image: Picture, ask: FoodClassifier.(Picture) -> T): T {
     try {
       val classifier = idle.poll() ?: FoodClassifier(model)
       try {
-        return classifier.accepts(image.bitmap, image.rotation)
+        return classifier.ask(image)
       } finally {
         idle.add(classifier)
       }
@@ -289,7 +294,7 @@ class FoodFinderModule : Module() {
   private fun checkImage(id: Double, image: Picture, openMs: Double): Look {
     val start = SystemClock.elapsedRealtimeNanos()
     try {
-      val food = classify(image)
+      val food = classify(image) { accepts(it.bitmap, it.rotation) }
       return Look(id, food, unreadable = false, openMs, (SystemClock.elapsedRealtimeNanos() - start) / 1e6)
     } catch (e: Exception) {
       // One odd photo doesn't stop the rest.

@@ -5,12 +5,15 @@ import { ApiError } from '@/api/client';
 import { checkFood } from '@/api/generated/endpoints';
 
 import { cutOutTo, modelReady } from './cutouts';
+import { repeats, type Print } from './same-food';
 import { layOut, tossed, type WallShape } from './wall-layout';
 
 /** Missing on iPhone, on the web, and in installs from before the food wall. */
 const FoodFinder = requireOptionalNativeModule<{
   folder: string;
   foodModel?: number;
+  /** What a cut-out looks like. Not in installs before 0.1.48. */
+  print?(name: string): Promise<number[]>;
   /** A small JPEG of a cut-out, in base64. Not in installs before 0.1.45, which show everything they cut out. */
   smallCopy?(name: string): Promise<string>;
   readWall(): string | null;
@@ -44,6 +47,8 @@ type Food = {
   notFood?: boolean;
   /** What the server's AI said about the cut-out, missing until it's asked. */
   isFood?: boolean;
+  /** What the cut-out looks like. */
+  print?: Print;
   /** How many times asking about it alone failed. */
   asks?: number;
 };
@@ -90,6 +95,8 @@ export type Wall = {
   mustAgree: boolean;
   /** Cut-outs that turned out not to be food. */
   notFood: number;
+  /** Photos of food that's already on the wall. */
+  again: number;
   /** Ones that couldn't be checked yet. They're not on the wall. */
   unasked: number;
   gallery?: GalleryCounts;
@@ -128,7 +135,7 @@ const ASK_TIMEOUT_MS = 60_000;
 const MOST_FAILURES = 5;
 
 const RESTING: Progress = { step: 'resting', done: 0, total: 0, problem: null };
-const EMPTY: Wall = { ...RESTING, foods: [], mustAgree: asksServer, notFood: 0, unasked: 0, left: 0, photos: 0 };
+const EMPTY: Wall = { ...RESTING, foods: [], mustAgree: asksServer, notFood: 0, again: 0, unasked: 0, left: 0, photos: 0 };
 const keyOf = (id: number, taken: number) => `${id}:${taken}`;
 
 let kept: Kept | undefined;
@@ -187,12 +194,15 @@ function draw(): Wall {
   if (mustAgree || needsRescan(mine)) return { ...EMPTY, ...progress, mustAgree };
   const { foods, photos = 0, timings } = mine;
   const cuts = foods.filter((f) => f.cut && !f.notFood);
+  // One marked Not food counts too, or its twin would take its place.
+  const again = repeats(foods.filter((f) => f.cut && looksLikeFood(f)));
   return {
     ...progress,
     mustAgree,
     gallery: mine.gallery,
     photos,
-    foods: foods.flatMap(onWall),
+    foods: foods.filter((f) => !again.has(f)).flatMap(onWall),
+    again: cuts.filter((f) => again.has(f)).length,
     notFood: cuts.filter((f) => f.isFood === false).length,
     unasked: asksServer ? notAsked(mine).length : 0,
     left: foods.filter((f) => f.cut === null && !f.notFood).length,
@@ -286,6 +296,8 @@ export async function lookForFood() {
     const taken = new Map(gallery.ids.map((id, i) => [id, gallery.taken[i]]));
     const fresh = gallery.ids.filter((id) => !known.has(keyOf(id, taken.get(id)!)));
     const uncut = mine.foods.filter((f) => f.cut === undefined && !f.notFood);
+    await printAll(mine, gone);
+    if (gone()) return;
     mine.photos = gallery.ids.length;
     mine.gallery = { screenshots: gallery.screenshots, others: gallery.others, unchecked: fresh.length };
     progress = { ...progress, problem: null };
@@ -444,6 +456,26 @@ function deleteFile(name: string) {
 
 const everCut = () => readKept().foods.some((f) => f.cut);
 
+/** Without one, a food is never taken for another. */
+async function printOf(file: string): Promise<Print | undefined> {
+  try {
+    return await FoodFinder!.print?.(file);
+  } catch (e) {
+    console.warn('Could not tell what a cut-out looks like', e);
+    return undefined;
+  }
+}
+
+/** For cut-outs made before installs could do this. */
+async function printAll(mine: Kept, gone: () => boolean) {
+  if (!FoodFinder!.print) return;
+  for (const food of mine.foods) {
+    if (!food.cut || food.print) continue;
+    food.print = await printOf(food.cut.file);
+    if (gone()) return;
+  }
+}
+
 /** Food waiting to be cut out, while more is still being found. */
 class CutLine {
   waiting = true;
@@ -509,10 +541,12 @@ class CutLine {
     const file = `${food.id}-${food.taken}-${person}.webp`;
     try {
       const size = await cutOutTo(photoUri(food), `${FoodFinder!.folder.replace(/\/$/, '')}/${file}`);
+      const print = size && !this.gone() ? await printOf(file) : undefined;
       if (this.gone()) {
         deleteFile(file);
         return;
       }
+      food.print = print;
       food.cut = size ? { file, ...size } : null;
       this.spent.cutMs += Date.now() - start;
       this.spent.cuts += 1;

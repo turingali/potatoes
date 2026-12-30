@@ -11,7 +11,7 @@ import { showAlert } from './dialog';
  * The version people see. Raise it with every update; 1.0.0 is the launch. It's separate from
  * `version` in app.json, which has to match the installed app for updates to reach it.
  */
-const APP_VERSION = '0.1.47';
+const APP_VERSION = '0.1.48';
 
 /** The version, and when the update that's running was made. Tapping it says how photo cut-outs are going. */
 export function AppVersion() {
