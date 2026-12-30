@@ -7,7 +7,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 import { scheduleOnRN } from 'react-native-worklets';
 
 import type { WallFood } from '@/lib/food-wall';
-import { layOut, type WallShape } from '@/lib/wall-layout';
+import { layOut, tossed, type WallShape } from '@/lib/wall-layout';
 
 type Props = {
   foods: WallFood[];
@@ -23,12 +23,6 @@ const boxFor = (count: number) => (count > 2000 ? 32 : count > 800 ? 44 : count 
 const MOST_SLIDING = 150;
 /** Easy to tap, however small. */
 const FINGER = 18;
-
-/** The same small turn and size for a food every time, so a wall looks thrown together but stays put. */
-const chance = (id: number, salt: number) => {
-  const n = Math.sin(id * 12.9898 + salt * 78.233) * 43758.5453;
-  return n - Math.floor(n);
-};
 
 /** Every food at once. Pinch to look closer, drag to move around, tap one to open it. */
 export function FoodWall({ foods, shape, growing, onOpen }: Props) {
@@ -119,8 +113,8 @@ type PieceProps = { food: WallFood; x: number; y: number; size: number; box: num
 /** One food. It pops up where it belongs, and slides when that changes. */
 const Piece = memo(function Piece({ food, x, y, size, box, slides, onOpen }: PieceProps) {
   const reduceMotion = useReducedMotion();
-  const scale = (size * (0.85 + chance(food.id, 1) * 0.35)) / box;
-  const turn = (chance(food.id, 2) - 0.5) * 28;
+  const { bigger, turn } = tossed(food.id);
+  const scale = (size * bigger) / box;
   return (
     <Animated.View
       accessible

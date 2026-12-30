@@ -2,6 +2,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { useSyncExternalStore } from 'react';
 
 import { cutOutTo, modelReady } from './cutouts';
+import { layOut, tossed, type WallShape } from './wall-layout';
 
 /** Missing on iPhone, on the web, and in installs from before the food wall. */
 const FoodFinder = requireOptionalNativeModule<{
@@ -13,6 +14,8 @@ const FoodFinder = requireOptionalNativeModule<{
   photos(): Promise<{ ids: number[]; taken: number[]; screenshots: number }>;
   check(ids: number[]): Promise<{ food: number[]; unreadable: number[]; openMs: number; lookMs: number }>;
   keepAwake(on: boolean): void;
+  /** Each place is [x, y, longest side, degrees], from the top left, in pixels. Not in 0.1.39. */
+  draw?(cuts: string[], places: number[][], width: number, height: number): Promise<string>;
 }>('FoodFinder');
 
 /** Whether this install can look through the gallery. */
@@ -173,6 +176,20 @@ export function useFoodWall(): Wall {
   );
 }
 
+/** Whether this install can make a picture of the wall. */
+export const canDrawWall = !!FoodFinder?.draw;
+
+/** A see-through picture of the wall, `width` by `height` points at `scale` pixels each. */
+export async function drawWall(foods: WallFood[], shape: WallShape, width: number, height: number, scale: number): Promise<string> {
+  if (!FoodFinder?.draw) throw new Error('This install can’t draw the wall.');
+  const { spots, size } = layOut(foods.length, shape, width, height);
+  const places = foods.map(({ id }, i) => {
+    const { bigger, turn } = tossed(id);
+    return [(spots[i].x + width / 2) * scale, (spots[i].y + height / 2) * scale, size * bigger * scale, turn];
+  });
+  return FoodFinder.draw(foods.map((f) => f.uri), places, width * scale, height * scale);
+}
+
 /** Takes a food off the wall for good, or puts it back. */
 export function setNotFood(food: WallFood, notFood: boolean) {
   const { foods } = readKept();
@@ -237,7 +254,7 @@ export async function lookForFood() {
         if (Date.now() - keptAt > KEEP_EVERY_MS) keep();
       }
       // A few odd photos are fine, but not a whole gallery of them.
-      if (unread === fresh.length && unread >= BATCH) progress = { ...progress, problem: 'finding' };
+      if (unread === fresh.length && unread >= BATCH && mine.checked.length === 0) progress = { ...progress, problem: 'finding' };
     } catch (e) {
       console.warn('Could not look through the gallery', e);
       progress = { ...progress, problem: 'finding' };
@@ -364,8 +381,8 @@ class CutLine {
       if (this.gone()) return;
       this.failed += 1;
       food.tries = (food.tries ?? 0) + 1;
-      // It's tried again next time. If nothing was ever cut, it's the tool that fails, not the photo.
-      if (food.tries >= MOST_TRIES && everCut()) food.cut = null;
+      // It's tried again next time. If nothing else was cut either, it may be the tool that fails, not the photo.
+      if (food.tries >= MOST_TRIES && this.spent.cuts > 0) food.cut = null;
     }
     this.done += 1;
     show(this.closed ? { done: this.done, total: this.total } : undefined, false);

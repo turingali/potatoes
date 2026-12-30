@@ -97,7 +97,7 @@ function PhotoOrBowl({ photo }: { photo: SharePhoto | null }) {
   return photo ? <CardPhoto photo={photo} /> : <Sketch name="bowl" size={120} />;
 }
 
-function Brand({ color }: { color: ColorName }) {
+export function Brand({ color }: { color: ColorName }) {
   return (
     <View style={cardStyles.brand}>
       <Sketch name="banana" size={28} />

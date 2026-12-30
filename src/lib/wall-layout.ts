@@ -90,6 +90,14 @@ export type Layout = {
   size: number;
 };
 
+const chance = (id: number, salt: number) => {
+  const n = Math.sin(id * 12.9898 + salt * 78.233) * 43758.5453;
+  return n - Math.floor(n);
+};
+
+/** A food's own size and turn in degrees, the same every time, so a wall looks thrown together but stays put. */
+export const tossed = (id: number) => ({ bigger: 0.85 + chance(id, 1) * 0.35, turn: (chance(id, 2) - 0.5) * 28 });
+
 /** Where `count` foods go, to fill `width` by `height`. The first is in the middle of a pile, or the top of a shape. */
 export function layOut(count: number, shape: WallShape, width: number, height: number): Layout {
   if (count === 0 || width <= 0 || height <= 0) return { spots: [], size: 0 };

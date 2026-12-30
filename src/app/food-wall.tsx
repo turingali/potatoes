@@ -11,12 +11,14 @@ import { FoodWall } from '@/components/food-wall';
 import { GentleError } from '@/components/gentle-error';
 import { HandText } from '@/components/hand-drawn';
 import { RoundButton } from '@/components/round-button';
+import { WallShareSheet } from '@/components/share-card/wall-share-sheet';
 import { WallFoodSheet } from '@/components/wall-food-sheet';
 import { BAR_TITLE, faded, size, spacing } from '@/constants/theme';
-import { canFindFood, lookForFood, setNotFood, useFoodWall, type Timings, type Wall, type WallFood } from '@/lib/food-wall';
+import { canDrawWall, canFindFood, lookForFood, setNotFood, useFoodWall, type Timings, type Wall, type WallFood } from '@/lib/food-wall';
 import { askForGallery, galleryAccess, type GalleryAccess } from '@/lib/gallery-access';
 import { formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
+import { canShareTo } from '@/lib/share-to';
 import { themedStyles } from '@/lib/theme';
 import { ENOUGH_FOR_SHAPES, type WallShape } from '@/lib/wall-layout';
 
@@ -45,6 +47,7 @@ export default function FoodWallScreen() {
   const [access, setAccess] = useState<GalleryAccess | undefined>(canFindFood ? undefined : 'none');
   const [shape, setShape] = useState<WallShape>('pile');
   const [open, setOpen] = useState<WallFood | null>(null);
+  const [sharing, setSharing] = useState(false);
   const [removed, setRemoved] = useState<WallFood | null>(null);
 
   const allowed = access === 'all' || access === 'some';
@@ -83,9 +86,12 @@ export default function FoodWallScreen() {
   return (
     <GestureHandlerRootView style={[styles.page, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.header}>
-        <HandText size={BAR_TITLE} accessibilityRole="header" style={styles.title} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+        <HandText size={BAR_TITLE} accessibilityRole="header" style={styles.title} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>
           {allowed ? 'Everything you ate' : ''}
         </HandText>
+        {canShareTo && canDrawWall && resting && wall.foods.length > 0 ? (
+          <RoundButton icon="share" label="Share your wall" onPress={() => setSharing(true)} />
+        ) : null}
         <RoundButton icon="close" label="Close" onPress={() => router.back()} />
       </View>
 
@@ -128,6 +134,8 @@ export default function FoodWallScreen() {
           {resting && access === 'some' ? <Button compact variant="ghost" label="Choose more photos" onPress={() => void ask()} /> : null}
         </View>
       ) : null}
+
+      {sharing ? <WallShareSheet foods={wall.foods} shape={shapes ? shape : 'pile'} onClose={() => setSharing(false)} /> : null}
 
       {open ? (
         <WallFoodSheet

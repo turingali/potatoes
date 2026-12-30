@@ -37,6 +37,7 @@ type Events = {
   supplement_taken: Record<string, never>;
   cook_name_changed: Record<string, never>;
   goals_changed: Record<string, never>;
+  wall_shared: { to: 'instagram' | 'x'; shape: string };
   card_shared: {
     has_photo: boolean;
     card: 'recipe' | 'print' | 'photo' | 'sticker' | 'day';

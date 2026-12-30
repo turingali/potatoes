@@ -4,6 +4,8 @@ import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -102,6 +104,11 @@ class FoodFinderModule : Module() {
       }
     }
 
+    /** Draws cut-outs onto one see-through picture and gives its address. A place is [x, y, longest side, degrees]. */
+    AsyncFunction("draw") Coroutine { cuts: List<String>, places: List<List<Double>>, width: Int, height: Int ->
+      withContext(Dispatchers.IO) { draw(cuts, places, width, height) }
+    }
+
     /** Keeps the screen from turning off during a long look. */
     Function("keepAwake") { on: Boolean ->
       val activity = appContext.currentActivity
@@ -147,6 +154,38 @@ class FoodFinderModule : Module() {
       } ?: throw UnreadableGalleryException()
     found.sortByDescending { it.second }
     return mapOf("ids" to found.map { it.first }, "taken" to found.map { it.second }, "screenshots" to screenshots)
+  }
+
+  /** One cut-out is open at a time, so even a wall of thousands fits in memory. */
+  private fun draw(cuts: List<String>, places: List<List<Double>>, width: Int, height: Int): String {
+    val picture = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(picture)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    cuts.zip(places).forEach { (cut, place) ->
+      val (x, y, side, turn) = place.map { it.toFloat() }
+      val path = Uri.parse(cut).path ?: return@forEach
+      val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      BitmapFactory.decodeFile(path, size)
+      val options = BitmapFactory.Options().apply {
+        inSampleSize = 1
+        while (maxOf(size.outWidth, size.outHeight) / (inSampleSize * 2) >= side) inSampleSize *= 2
+      }
+      val food = BitmapFactory.decodeFile(path, options) ?: return@forEach
+      val scale = side / maxOf(food.width, food.height)
+      canvas.save()
+      canvas.translate(x, y)
+      canvas.rotate(turn)
+      canvas.scale(scale, scale)
+      canvas.drawBitmap(food, -food.width / 2f, -food.height / 2f, paint)
+      canvas.restore()
+      food.recycle()
+    }
+    // A new name each time, so the last picture isn't shown instead.
+    context.cacheDir.listFiles { file -> file.name.startsWith("wall-") }?.forEach { it.delete() }
+    val file = File(context.cacheDir, "wall-${System.currentTimeMillis()}.png")
+    file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    picture.recycle()
+    return Uri.fromFile(file).toString()
   }
 
   private class Look(
