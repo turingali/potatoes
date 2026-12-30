@@ -165,6 +165,8 @@ let progress = RESTING;
 const listeners = new Set<() => void>();
 /** Who the look going on is for. */
 let looking: number | null = null;
+/** Photos were picked during a look, so another one comes after it. */
+let pickedMore = false;
 let shownAt = 0;
 let keptAt = 0;
 /** Raised on signing out, so a look started by the last person stops and keeps nothing. */
@@ -294,6 +296,7 @@ export function agreeToChecks() {
  * look a month. `more` adds photos they just picked to it.
  */
 export async function lookForFood(more = false) {
+  if (looking === person && more) pickedMore = true;
   if (!FoodFinder || looking === person || (asksServer && !readKept().agreed)) return;
   const madeFor = person;
   looking = madeFor;
@@ -307,7 +310,7 @@ export async function lookForFood(more = false) {
     const gallery = await FoodFinder.photos();
     if (gone()) return;
     let mine = readKept();
-    const again = needsRescan(mine) || mine.foods.some((f) => f.isFood !== undefined && f.questions !== QUESTIONS);
+    const again = needsRescan(mine) || mine.foods.some((f) => !f.notFood && f.isFood !== undefined && f.questions !== QUESTIONS);
     if (needsRescan(mine)) {
       const removed = mine.foods.filter((food) => food.notFood);
       for (const food of mine.foods) {
@@ -393,6 +396,10 @@ export async function lookForFood(more = false) {
       FoodFinder.keepAwake(false);
       keep();
       show({ step: 'resting' });
+      if (pickedMore) {
+        pickedMore = false;
+        void lookForFood(true);
+      }
     }
   }
 }
@@ -743,6 +750,7 @@ class CutLine {
 export function deleteFoodWall() {
   if (!FoodFinder) return;
   person += 1;
+  pickedMore = false;
   kept = undefined;
   progress = RESTING;
   try {
