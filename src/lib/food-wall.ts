@@ -90,6 +90,8 @@ const SHOW_EVERY_MS = 700;
 const BIG_WALL = 200;
 /** After this many failed goes at cutting it out, a food is left out. */
 const MOST_TRIES = 3;
+/** And after this many whatever happened to the others. */
+const GIVE_UP_TRIES = 10;
 const KEEP_EVERY_MS = 4_000;
 
 const RESTING: Progress = { step: 'resting', done: 0, total: 0, problem: null };
@@ -382,7 +384,7 @@ class CutLine {
       this.failed += 1;
       food.tries = (food.tries ?? 0) + 1;
       // It's tried again next time. If nothing else was cut either, it may be the tool that fails, not the photo.
-      if (food.tries >= MOST_TRIES && this.spent.cuts > 0) food.cut = null;
+      if (food.tries >= (this.spent.cuts > 0 ? MOST_TRIES : GIVE_UP_TRIES)) food.cut = null;
     }
     this.done += 1;
     show(this.closed ? { done: this.done, total: this.total } : undefined, false);

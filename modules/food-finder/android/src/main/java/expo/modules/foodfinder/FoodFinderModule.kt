@@ -84,7 +84,14 @@ class FoodFinderModule : Module() {
 
     Function("deleteCut") { name: String -> File(folder(), name).delete() }
 
-    Function("deleteAll") { folder().deleteRecursively() }
+    Function("deleteAll") {
+      folder().deleteRecursively()
+      pictures(context.cacheDir).forEach { it.delete() }
+      // Pictures that were shared are kept by react-native-view-shot under this name.
+      listOfNotNull(context.cacheDir, context.externalCacheDir)
+        .flatMap { dir -> dir.listFiles { file -> file.name.startsWith("ReactNative-snapshot-image") }.orEmpty().toList() }
+        .forEach { it.delete() }
+    }
 
     /** Every photo the app may see, newest first, without screenshots. */
     AsyncFunction("photos") Coroutine { ->
@@ -156,6 +163,8 @@ class FoodFinderModule : Module() {
     return mapOf("ids" to found.map { it.first }, "taken" to found.map { it.second }, "screenshots" to screenshots)
   }
 
+  private fun pictures(dir: File) = dir.listFiles { file -> file.name.startsWith("wall-") }.orEmpty()
+
   /** One cut-out is open at a time, so even a wall of thousands fits in memory. */
   private fun draw(cuts: List<String>, places: List<List<Double>>, width: Int, height: Int): String {
     val picture = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -181,7 +190,9 @@ class FoodFinderModule : Module() {
       food.recycle()
     }
     // A new name each time, so the last picture isn't shown instead.
-    context.cacheDir.listFiles { file -> file.name.startsWith("wall-") }?.forEach { it.delete() }
+    // Only old ones go: another may have just been drawn.
+    val old = System.currentTimeMillis() - 60_000
+    pictures(context.cacheDir).filter { it.lastModified() < old }.forEach { it.delete() }
     val file = File(context.cacheDir, "wall-${System.currentTimeMillis()}.png")
     file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     picture.recycle()
