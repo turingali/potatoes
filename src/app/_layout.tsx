@@ -49,6 +49,8 @@ const importSheetOptions = {
   sheetAllowedDetents: Platform.OS === 'android' ? [0.62] : [0.62, 1],
 };
 
+const shortSheetOptions = { ...sheetOptions, sheetAllowedDetents: 'fitToContents' } as const;
+
 const navFonts = {
   regular: { fontFamily: fonts.sans, fontWeight: '400' },
   medium: { fontFamily: fonts.sans, fontWeight: '400' },
@@ -133,7 +135,7 @@ function RootNavigator() {
           <Stack.Screen name="dish/[id]" options={{ title: 'Dish', headerBackTitle: 'Back' }} />
           <Stack.Screen name="import-recipe" options={importSheetOptions} />
           <Stack.Screen name="write-recipe" options={typingSheetOptions} />
-          <Stack.Screen name="share-recipe" options={sheetOptions} />
+          <Stack.Screen name="share-recipe" options={shortSheetOptions} />
           <Stack.Screen name="recipe-edit" options={typingSheetOptions} />
           <Stack.Screen name="recipe/[id]" options={{ headerBackTitle: 'Back' }} />
         </Stack.Protected>

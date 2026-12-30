@@ -47,12 +47,11 @@ export function dishFromPost(post: TavernPost, uploading?: { uri: string }): Sha
   };
 }
 
-/** `cookName` is yours, for a recipe you wrote. */
-export function dishFromRecipe(recipe: Recipe, cookName?: string | null): ShareDish {
+export function dishFromRecipe(recipe: Recipe): ShareDish {
   const cover = recipe.cover ?? recipe.images[0];
   const { kcal, proteinG, carbsG, fatG, fiberG } = recipe.totals;
   const per = recipe.servings;
-  const author = recipe.written ? cookName : recipe.source?.author;
+  const author = recipe.source?.author;
   return {
     from: 'recipe',
     name: recipe.title,

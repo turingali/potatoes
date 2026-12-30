@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BAR_TITLE, border, radius, size, spacing } from '@/constants/theme';
 import { useRouter } from '@/lib/navigation';
 import { themedStyles } from '@/lib/theme';
-import { isDrawnSheet } from '@/lib/typing-sheets';
+import { isDrawnSheet, isShortSheet } from '@/lib/typing-sheets';
 
 import { HandText } from './hand-drawn';
 import { RoundButton } from './round-button';
@@ -31,20 +31,35 @@ export function SheetFrame({ title, header, footer, floating, onClose, children 
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [floatingHeight, setFloatingHeight] = useState(0);
-  const drawn = isDrawnSheet(useRoute().name);
+  const { name } = useRoute();
+  const drawn = isDrawnSheet(name);
+
+  const bar = (
+    <View style={styles.header}>
+      <View style={styles.title}>
+        {header ?? (
+          <HandText size={BAR_TITLE} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
+            {title}
+          </HandText>
+        )}
+      </View>
+      <RoundButton icon="close" label="Close" onPress={onClose ?? (() => router.back())} />
+    </View>
+  );
+
+  // The sheet takes its height from this, so nothing in it may stretch.
+  if (isShortSheet(name)) {
+    return (
+      <View>
+        {bar}
+        <View style={[styles.content, { paddingBottom: insets.bottom + spacing.lg }]}>{children}</View>
+      </View>
+    );
+  }
 
   const content = (
     <>
-      <View style={styles.header}>
-        <View style={styles.title}>
-          {header ?? (
-            <HandText size={BAR_TITLE} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
-              {title}
-            </HandText>
-          )}
-        </View>
-        <RoundButton icon="close" label="Close" onPress={onClose ?? (() => router.back())} />
-      </View>
+      {bar}
 
       <ScrollView
         style={styles.flex}
