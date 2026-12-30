@@ -177,6 +177,8 @@ class FoodFinderModule : Module() {
 
   /** Where phones and cameras save what they take, on the phone or its memory card, and an album of food made from it. */
   private val cameraFolder = Regex("""/DCIM/(Camera|OpenCamera|Expert RAW|Food|\d{3}[^/]*)/""", RegexOption.IGNORE_CASE)
+  /** Pictures shared from this app that the person saved. They're made of food photos already on the wall. */
+  private val ourAlbum = "/Pictures/Potatoes/"
   private val screenshot = Regex("""^screen[ _-]?shot[ _-]*\d""", RegexOption.IGNORE_CASE)
 
   /** Someone who picked which photos the app sees meant all of those, wherever they came from. */
@@ -201,7 +203,7 @@ class FoodFinderModule : Module() {
         while (row.moveToNext()) {
           val path = row.getString(4).orEmpty()
           val wanted = picked || (cameraFolder.containsMatchIn(path) && !screenshot.containsMatchIn(path.substringAfterLast('/')))
-          if (!wanted || row.getString(3) == "image/gif") {
+          if (!wanted || path.contains(ourAlbum) || row.getString(3) == "image/gif") {
             others += 1
             continue
           }

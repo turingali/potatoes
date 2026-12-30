@@ -66,7 +66,22 @@
             "type": "string"
           },
           "food": {
-            "description": "Whether each cut-out shows food, in the order sent.",
+            "description": "Whether each cut-out shows food and nobody in it, in the order sent.",
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "sameAs": {
+            "description": "The place, from 0, of the first cut-out that shows the same food. Its own when there's none before it.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "withPerson": {
+            "description": "Whether each cut-out shows food together with a person.",
             "items": {
               "type": "boolean"
             },
@@ -74,7 +89,9 @@
           }
         },
         "required": [
-          "food"
+          "food",
+          "withPerson",
+          "sameAs"
         ],
         "type": "object"
       },

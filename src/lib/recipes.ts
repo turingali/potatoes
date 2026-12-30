@@ -1,3 +1,4 @@
+import { describeError } from '@/api/client';
 import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -74,7 +75,7 @@ export function importErrorCopy(error: unknown): { title: string; body: string }
     return { title: 'That video is too big', body: 'Pick one under 100 MB, or trim it first.' };
   }
   if (status === 429) {
-    return { title: 'That’s enough cooking for today', body: 'You’ve used today’s recipe imports. Try again tomorrow.' };
+    return { title: 'That’s enough cooking for now', body: describeError(error) };
   }
   if (status != null && status >= 400 && status < 500) {
     return { title: 'That link didn’t work', body: 'Make sure it’s a link to an Instagram reel or post, then try again.' };

@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image"
 	"log/slog"
 	"net/http"
@@ -11,11 +12,14 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"potatoes/backend/internal/foodcheck"
 )
 
-// FoodChecker says which of these JPEGs show food, in the same order.
+// FoodChecker says what each of these JPEGs shows, in the same order.
 type FoodChecker interface {
-	CheckFood(ctx context.Context, jpegs [][]byte) ([]bool, error)
+	CheckFood(ctx context.Context, jpegs [][]byte) ([]foodcheck.Answer, error)
 }
 
 const (
@@ -35,7 +39,10 @@ type CheckFoodInput struct {
 
 type CheckFoodOutput struct {
 	Body struct {
-		Food []bool `json:"food" doc:"Whether each cut-out shows food, in the order sent."`
+		// Installs before 0.1.49 only know this one, so a person never counts as food in it.
+		Food       []bool `json:"food" doc:"Whether each cut-out shows food and nobody in it, in the order sent."`
+		WithPerson []bool `json:"withPerson" doc:"Whether each cut-out shows food together with a person."`
+		SameAs     []int  `json:"sameAs" doc:"The place, from 0, of the first cut-out that shows the same food. Its own when there's none before it."`
 	}
 }
 
@@ -60,19 +67,39 @@ func (s *Server) checkFood(ctx context.Context, in *CheckFoodInput) (*CheckFoodO
 			return nil, huma.Error422UnprocessableEntity("Cut-outs have to be small JPEGs.")
 		}
 	}
+	if err := s.allowLook(ctx); err != nil {
+		return nil, err
+	}
 	if !s.foodChecks.take(s.userID(ctx), len(in.Body.Cutouts), time.Now()) {
 		return nil, huma.Error429TooManyRequests("That's all the AI food checks for today. Try again tomorrow.")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 50*time.Second)
 	defer cancel()
-	food, err := s.foodChecker.CheckFood(ctx, in.Body.Cutouts)
+	answers, err := s.foodChecker.CheckFood(ctx, in.Body.Cutouts)
 	if err != nil {
 		slog.Error("food check", "cutouts", len(in.Body.Cutouts), "err", err)
 		return nil, huma.Error503ServiceUnavailable("The AI couldn't check your food right now. Try again in a moment.")
 	}
 	out := &CheckFoodOutput{}
-	out.Body.Food = food
+	for _, a := range answers {
+		out.Body.Food = append(out.Body.Food, a.Food && !a.Person)
+		out.Body.WithPerson = append(out.Body.WithPerson, a.Food && a.Person)
+		out.Body.SameAs = append(out.Body.SameAs, a.SameAs)
+	}
 	return out, nil
+}
+
+// allowLook lets everyone look for food once a month. Admins can try it as often as they like.
+func (s *Server) allowLook(ctx context.Context) error {
+	me, err := s.q.GetUserByID(ctx, s.userID(ctx))
+	if err != nil || s.isAdmin(me) {
+		return err
+	}
+	_, err = s.q.StartFoodWallLook(ctx, me.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return huma.Error403Forbidden("You’ve made this month’s food wall. You can look for food again next month.")
+	}
+	return err
 }
 
 // foodCheckCounter counts today's checked cut-outs. It starts over when the server restarts.

@@ -1,3 +1,4 @@
+import { format } from 'date-fns';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Pressable, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -70,7 +71,7 @@ export default function FoodWallScreen() {
     const answer = await askForGallery();
     setAccess(answer);
     // Picking more photos leaves the answer the same, so it's looked through from here.
-    if (answer === 'all' || answer === 'some') void lookForFood();
+    if (answer === 'all' || answer === 'some') void lookForFood(true);
     if (answer === 'blocked') {
       showAlert('Allow photos in settings', 'Your phone won’t let Potatoes ask again. In settings, open Permissions, then Photos and videos.', [
         { text: 'Not now', style: 'cancel' },
@@ -107,8 +108,8 @@ export default function FoodWallScreen() {
           <GentleError
             plain
             sketch="potato"
-            title={wall.left ? 'Nothing for the wall yet' : 'No food photos yet'}
-            body={wall.left ? `Found ${things(wall.left, 'food photo')}, but none could be cut out.` : access === 'some' ? 'There’s no food in the photos you picked.' : 'Take a photo of what you eat and it shows up here.'}
+            title={wall.nextLook && wall.unasked ? 'That’s it for this month' : wall.left ? 'Nothing for the wall yet' : 'No food photos yet'}
+            body={wall.nextLook && wall.unasked ? `You can look for food again from ${format(wall.nextLook, 'd MMMM')}.` : wall.left ? `Found ${things(wall.left, 'food photo')}, but none could be cut out.` : access === 'some' ? 'There’s no food in the photos you picked.' : 'Take a photo of what you eat and it shows up here.'}
           />
         </View>
       ) : (
@@ -136,7 +137,7 @@ export default function FoodWallScreen() {
               ))}
             </View>
           ) : null}
-          {resting && access === 'some' ? <Button compact variant="ghost" label="Choose more photos" onPress={() => void ask()} /> : null}
+          {resting && access === 'some' && !wall.nextLook ? <Button compact variant="ghost" label="Choose more photos" onPress={() => void ask()} /> : null}
         </View>
       ) : null}
 
@@ -166,7 +167,7 @@ function Ask({ onAsk }: { onAsk: () => void }) {
       </HandText>
       <AppText variant="body" color="textSecondary" style={styles.words}>
         {canFindFood
-          ? 'Potatoes looks through your camera photos for food and cuts it out. Small copies of the cut-outs go through our server to OpenAI, to check they’re food. We don’t keep them, but OpenAI may for up to 30 days. Your whole photos stay on your phone.'
+          ? 'Potatoes looks through your camera photos for food and cuts it out. Small copies of the cut-outs go through our server to OpenAI, to check they’re food. We don’t keep them, but OpenAI may for up to 30 days. Your whole photos stay on your phone. You can do this once a month.'
           : 'This needs the newest Potatoes app for Android.'}
       </AppText>
       {canFindFood ? <Button floating label="Find my food" onPress={onAsk} /> : null}
@@ -215,9 +216,9 @@ function Status({ wall, limited, onRetry }: { wall: Wall; limited: boolean; onRe
       <AppText variant="row" style={styles.words}>
         {things(foods.length, 'food')} · {things(checked, 'photo')} checked
       </AppText>
-      {timings ? (
+      {wall.nextLook || timings ? (
         <AppText variant="caption" color="textSecondary" style={styles.words}>
-          Found in {duration(timings.findMs)}, all cut out by {duration(timings.allMs)}
+          {wall.nextLook ? `You can look for new food from ${format(wall.nextLook, 'd MMMM')}` : `Found in ${duration(timings!.findMs)}, all cut out by ${duration(timings!.allMs)}`}
         </AppText>
       ) : null}
     </Pressable>
@@ -235,7 +236,7 @@ function scanDetails({ gallery, photos, timings, left, notFood, again, unasked }
     if (unchecked) lines.push(`Not checked yet: ${things(unchecked, 'photo')}. We’ll try again next time.`);
   }
   if (left) lines.push(`Couldn’t cut out ${things(left, 'food photo')}.`);
-  if (notFood) lines.push(`Left out: ${things(notFood, 'cut-out')} that didn’t look like food.`);
+  if (notFood) lines.push(`Left out: ${things(notFood, 'cut-out')} that didn’t look like food, or had someone in them.`);
   if (again) lines.push(`Left out: ${things(again, 'photo')} of food that’s already on the wall.`);
   if (unasked) lines.push(`Not checked yet: ${things(unasked, 'cut-out')}.`);
   if (timings) lines.push(timingsInWords(timings));

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { repeats } from './same-food.ts';
+import { repeats, sittings } from './same-food.ts';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -17,12 +17,18 @@ test('a copy is a repeat, whenever it was saved', () => {
   assert.deepEqual([...repeats(foods)], [foods[1]]);
 });
 
-test('two shots of a plate are one food, but the same dish on another day is not', () => {
-  const now = { taken: 30 * DAY, print: print(0) };
-  const justBefore = { taken: 30 * DAY - 2 * MINUTE, print: print(105) };
-  const lastWeek = { taken: 23 * DAY, print: print(105) };
-  assert.deepEqual([...repeats([now, justBefore])], [justBefore]);
-  assert.equal(repeats([now, lastWeek]).size, 0);
+test('what the AI calls the same food shows once, and the whole photo wins over a piece', () => {
+  const piece = { taken: 2 * MINUTE, same: 'cake', piece: true };
+  const cake = { taken: MINUTE, same: 'cake' };
+  const older = { taken: 0, same: 'cake' };
+  assert.deepEqual([...repeats([piece, cake, older])], [older, piece]);
+  assert.equal(repeats([cake, { taken: 0, same: 'soup' }]).size, 0);
+});
+
+test('only foods from one sitting are compared', () => {
+  const at = (taken: number) => ({ taken });
+  const foods = [at(9 * DAY), at(DAY + 170 * MINUTE), at(DAY + 100 * MINUTE), at(DAY), at(DAY - 20 * MINUTE)];
+  assert.deepEqual(sittings(foods), [foods.slice(1, 4)]);
 });
 
 test('two dishes of one meal both stay', () => {

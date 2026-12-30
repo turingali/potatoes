@@ -98,6 +98,19 @@ func setupServer(t *testing.T, opts api.Options) (*httptest.Server, *api.Server)
 	return srv, server
 }
 
+// testDB changes the test database directly, for things that take time to happen.
+func testDB(t *testing.T, sql string) {
+	t.Helper()
+	pool, err := db.Connect(context.Background(), os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(context.Background(), sql); err != nil {
+		t.Fatal(err)
+	}
+}
+
 const day = "from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z"
 
 func meal(name string) map[string]any {

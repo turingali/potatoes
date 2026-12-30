@@ -4,8 +4,9 @@ import { useSyncExternalStore } from 'react';
 import { ApiError } from '@/api/client';
 import { checkFood } from '@/api/generated/endpoints';
 
-import { cutOutTo, modelReady } from './cutouts';
-import { repeats, type Print } from './same-food';
+import { cutOutTo, cutPiecesTo, modelReady } from './cutouts';
+import { repeats, sittings, type Print } from './same-food';
+import { canLook, isOpen, nextLook, type Look } from './monthly-look';
 import { layOut, tossed, type WallShape } from './wall-layout';
 
 /** Missing on iPhone, on the web, and in installs from before the food wall. */
@@ -47,8 +48,14 @@ type Food = {
   notFood?: boolean;
   /** What the server's AI said about the cut-out, missing until it's asked. */
   isFood?: boolean;
+  /** Someone is in the cut-out with the food, so only the food's own part may go on the wall. */
+  withPerson?: boolean;
+  /** The cut-out is now just that part. */
+  piece?: boolean;
   /** What the cut-out looks like. */
   print?: Print;
+  /** The same for every photo of one food, missing until it's compared with what was photographed around it. */
+  same?: string;
   /** How many times asking about it alone failed. */
   asks?: number;
 };
@@ -73,6 +80,10 @@ type Kept = {
   /** The person knows cut-outs are sent to be checked, and said go ahead. */
   agreed?: boolean;
   foodModel?: number;
+  /** This month's look, or the last one. */
+  look?: Look;
+  /** Which questions the server answered. */
+  questions?: number;
   gallery?: GalleryCounts;
   /** Photos that aren't food, by id and time. */
   checked: string[];
@@ -111,6 +122,8 @@ export type Wall = {
   total: number;
   problem: 'finding' | 'cutting' | 'asking' | 'limit' | null;
   timings?: Timings;
+  /** When it can look for food again, if this month's look is over. */
+  nextLook?: number;
 };
 
 /** The whole photo, in the gallery. */
@@ -133,6 +146,10 @@ const ASKS_AT_ONCE = 3;
 const ASK_TIMEOUT_MS = 60_000;
 /** One odd cut-out in a batch of 12 fails up to 5 times before it's alone. More in a row means nothing works. */
 const MOST_FAILURES = 5;
+/** Raised when the server says something new about each cut-out, so they're all asked about again. 2: people. */
+const QUESTIONS = 2;
+/** The parts of a photo that may be the food. Most have a person, the food and something else. */
+const MOST_PIECES = 4;
 
 const RESTING: Progress = { step: 'resting', done: 0, total: 0, problem: null };
 const EMPTY: Wall = { ...RESTING, foods: [], mustAgree: asksServer, notFood: 0, again: 0, unasked: 0, left: 0, photos: 0 };
@@ -180,7 +197,7 @@ function onWall(food: Food): WallFood[] {
   if (!cut || notFood || !looksLikeFood(food)) return [];
   let onIt = shown.get(cut);
   if (!onIt) {
-    onIt = { id, taken, uri: `${FoodFinder!.folder.replace(/\/$/, '')}/${cut.file}`, width: cut.width, height: cut.height };
+    onIt = { id, taken, uri: pathOf(cut.file), width: cut.width, height: cut.height };
     shown.set(cut, onIt);
   }
   return [onIt];
@@ -207,6 +224,7 @@ function draw(): Wall {
     unasked: asksServer ? notAsked(mine).length : 0,
     left: foods.filter((f) => f.cut === null && !f.notFood).length,
     timings,
+    nextLook: asksServer && !canLook(mine.look, Date.now()) ? nextLook(Date.now()) : undefined,
   };
 }
 
@@ -267,9 +285,10 @@ export function agreeToChecks() {
 
 /**
  * Looks through photos it hasn't checked yet, newest first, and cuts the food out as it's found.
- * It carries on if the page is closed, and picks up where it stopped if the app is.
+ * It carries on if the page is closed, and picks up where it stopped if the app is. Someone gets one
+ * look a month. `more` adds photos they just picked to it.
  */
-export async function lookForFood() {
+export async function lookForFood(more = false) {
   if (!FoodFinder || looking === person || (asksServer && !readKept().agreed)) return;
   const madeFor = person;
   looking = madeFor;
@@ -283,15 +302,24 @@ export async function lookForFood() {
     const gallery = await FoodFinder.photos();
     if (gone()) return;
     let mine = readKept();
+    const again = needsRescan(mine) || (asksServer && mine.questions !== QUESTIONS);
     if (needsRescan(mine)) {
       const removed = mine.foods.filter((food) => food.notFood);
       for (const food of mine.foods) {
         if (!food.notFood && food.cut) deleteFile(food.cut.file);
       }
-      mine = { agreed: mine.agreed, foodModel: FoodFinder.foodModel, checked: [], foods: removed };
+      mine = { agreed: mine.agreed, foodModel: FoodFinder.foodModel, questions: mine.questions, look: mine.look, checked: [], foods: removed };
       kept = mine;
     }
+    if (asksServer && mine.questions !== QUESTIONS) {
+      for (const food of mine.foods) food.isFood = undefined;
+      mine.questions = QUESTIONS;
+      show();
+    }
     dropMissing(mine, new Set(gallery.ids.map((id, i) => keyOf(id, gallery.taken[i]))));
+    // A new version of the app looks at everything again, whatever the month.
+    if (asksServer && !again && !canLook(mine.look, Date.now(), more)) return;
+    if (mine.look) mine.look.done = false;
     const known = new Set([...mine.checked, ...mine.foods.map((f) => keyOf(f.id, f.taken))]);
     const taken = new Map(gallery.ids.map((id, i) => [id, gallery.taken[i]]));
     const fresh = gallery.ids.filter((id) => !known.has(keyOf(id, taken.get(id)!)));
@@ -368,39 +396,75 @@ export async function lookForFood() {
 
 const notAsked = (mine: Kept) => mine.foods.filter((f) => f.cut && !f.notFood && f.isFood === undefined);
 
-/** Sends the cut-outs it hasn't checked to the server. Ones without an answer are tried again on the next look. */
+/** Has the server check the cut-outs it hasn't. Ones without an answer are tried again on the next look. */
 async function askServer(gone: () => boolean) {
   if (!asksServer) return;
-  const foods = notAsked(readKept());
-  if (foods.length === 0) return;
-  show({ step: 'asking', done: 0, total: foods.length });
-  const batches = Array.from({ length: Math.ceil(foods.length / ASK_BATCH) }, (_, i) => foods.slice(i * ASK_BATCH, (i + 1) * ASK_BATCH));
+  const fresh = notAsked(readKept()).filter((f) => !f.withPerson);
+  if (fresh.length > 0) {
+    show({ step: 'asking', done: 0, total: fresh.length });
+    await ask(fresh, gone, (done) => show({ done }));
+  }
+  // The server says this month's look is over.
+  const over = () => gone() || !!readKept().look?.done;
+  if (!over()) await takePeopleOut(gone);
+  if (over()) return;
+  const compared = await findSame(gone);
+  const { look } = readKept();
+  if (!gone() && look && compared && !progress.problem && notAsked(readKept()).length === 0) look.done = true;
+}
+
+/** The small copies the server gets, and its answer about each. Foods whose cut-out can't be read are left out. */
+async function check(foods: Food[], gone: () => boolean) {
+  const copies = await Promise.all(foods.map(smallCopy));
+  const sent = foods.filter((_, i) => copies[i] !== null);
+  if (gone() || sent.length === 0) return null;
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), ASK_TIMEOUT_MS);
+  try {
+    const answer = await checkFood({ cutouts: copies.filter((c) => c !== null) }, { signal: stop.signal });
+    if (gone()) return null;
+    const mine = readKept();
+    if (!mine.look || !isOpen(mine.look, Date.now())) mine.look = { started: Date.now() };
+    return { sent, ...answer };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function inBatches<T>(all: T[]): T[][] {
+  return Array.from({ length: Math.ceil(all.length / ASK_BATCH) }, (_, i) => all.slice(i * ASK_BATCH, (i + 1) * ASK_BATCH));
+}
+
+/** Asks whether each cut-out is food, and whether someone is in it. */
+async function ask(foods: Food[], gone: () => boolean, tell?: (done: number) => void) {
+  const batches = inBatches(foods);
   let done = 0;
   let failedInARow = 0;
   let problem: Progress['problem'] = null;
   let stopped = false;
   const worker = async () => {
     for (let batch = batches.shift(); batch && !stopped && !gone(); batch = batches.shift()) {
-      const stop = new AbortController();
-      const timer = setTimeout(() => stop.abort(), ASK_TIMEOUT_MS);
       try {
-        const copies = await Promise.all(batch.map(smallCopy));
+        const answer = await check(batch, gone);
         if (gone()) return;
-        batch = batch.filter((_, i) => copies[i] !== null);
-        if (batch.length === 0) continue;
-        const { food } = await checkFood({ cutouts: copies.filter((c) => c !== null) }, { signal: stop.signal });
-        if (gone()) return;
-        batch.forEach((f, i) => {
-          f.isFood = food[i];
+        if (!answer) continue;
+        answer.sent.forEach((f, i) => {
+          if (answer.withPerson[i]) f.withPerson = true;
+          else f.isFood = answer.food[i];
         });
-        done += batch.length;
+        done += answer.sent.length;
         failedInARow = 0;
         keep();
-        show({ done });
+        tell?.(done);
       } catch (e) {
         if (gone()) return;
         console.warn('Could not check some cut-outs', e);
         const status = e instanceof ApiError ? e.status : 0;
+        if (status === 403) {
+          // Looked already this month, on another phone or before signing out.
+          readKept().look = { started: Date.now(), done: true };
+          return;
+        }
         failedInARow += 1;
         problem = status === 429 ? 'limit' : 'asking';
         // One odd cut-out can fail its whole batch, so the rest are asked about without it. When nothing works, it stops.
@@ -415,13 +479,111 @@ async function askServer(gone: () => boolean) {
           odd.asks = (odd.asks ?? 0) + 1;
           if (odd.asks >= MOST_TRIES) odd.isFood = false;
         }
-      } finally {
-        clearTimeout(timer);
       }
     }
   };
   await Promise.all(Array.from({ length: ASKS_AT_ONCE }, worker));
   if (problem && !gone() && notAsked(readKept()).length > 0) progress = { ...progress, problem: progress.problem ?? problem };
+}
+
+const pathOf = (file: string) => `${FoodFinder!.folder.replace(/\/$/, '')}/${file}`;
+
+/** Cuts photos with someone in them into parts, and keeps the part that's just food. Without one, the photo is left out. */
+async function takePeopleOut(gone: () => boolean) {
+  const foods = notAsked(readKept()).filter((f) => f.withPerson);
+  if (foods.length === 0) return;
+  const parts = new Map<Food, Food[]>();
+  const line = [...foods];
+  const worker = async () => {
+    for (let food = line.shift(); food && !gone(); food = line.shift()) {
+      const { id, taken } = food;
+      const files = Array.from({ length: MOST_PIECES }, (_, i) => `${id}-${taken}-${person}-part${i}.webp`);
+      try {
+        const sizes = await cutPiecesTo(photoUri(food), files.map(pathOf));
+        parts.set(food, sizes.map((size, i) => ({ id, taken, cut: { file: files[i], ...size } })));
+      } catch (e) {
+        console.warn('Could not cut a photo into parts', e);
+        files.forEach(deleteFile);
+        failed(food);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: CUTS_AT_ONCE }, worker));
+  if (!gone()) await ask([...parts.values()].flat(), gone);
+  for (const [food, pieces] of parts) {
+    const size = ({ cut }: Food) => cut!.width * cut!.height;
+    const [best] = pieces.filter((p) => p.cut && p.isFood).sort((a, b) => size(b) - size(a));
+    if (!gone()) {
+      const unanswered = pieces.some((p) => p.isFood === undefined && !p.withPerson);
+      if (best) {
+        const print = await printOf(best.cut!.file);
+        if (!gone()) {
+          deleteFile(food.cut!.file);
+          Object.assign(food, { cut: best.cut, print, isFood: true, piece: true });
+        }
+      } else if (unanswered) failed(food);
+      else food.isFood = false;
+    }
+    for (const p of pieces) if (p.cut && (gone() || p !== best)) deleteFile(p.cut.file);
+  }
+  if (gone()) return;
+  keep();
+  show();
+}
+
+/** Tried again on the next look, up to a point. */
+function failed(food: Food) {
+  if (progress.problem) return;
+  food.asks = (food.asks ?? 0) + 1;
+  if (food.asks >= MOST_TRIES) food.isFood = false;
+}
+
+/** Finds photos of one food among those taken around the same time. False if it couldn't, and they all stay until the next look. */
+async function findSame(gone: () => boolean) {
+  const mine = readKept();
+  const ready = mine.foods.filter((f) => f.cut && !f.notFood && f.isFood);
+  const again = repeats(ready);
+  const groups = sittings(ready.filter((f) => !again.has(f))).filter((s) => s.some((f) => !f.same));
+  // A sitting too big for one go starts from what's left of it, until it fits or nothing more is the same.
+  const compare = async (sitting: Food[]) => {
+    let left = sitting;
+    for (let size = 0; left.length > 1 && left.length !== size && !gone(); ) {
+      size = left.length;
+      const kept: Food[] = [];
+      for (const batch of inBatches(left)) {
+        const answer = await check(batch, gone);
+        if (!answer) return;
+        answer.sent.forEach((food, i) => {
+          const first = answer.sent[answer.sameAs[i]];
+          if (first === food) kept.push(food);
+          else join(mine, first, food);
+        });
+      }
+      left = kept;
+      if (size <= ASK_BATCH) break;
+    }
+    for (const food of sitting) food.same ??= keyOf(food.id, food.taken);
+    keep();
+    show();
+  };
+  try {
+    const worker = async () => {
+      for (let sitting = groups.shift(); sitting && !gone(); sitting = groups.shift()) await compare(sitting);
+    };
+    await Promise.all(Array.from({ length: ASKS_AT_ONCE }, worker));
+    return true;
+  } catch (e) {
+    console.warn('Could not compare foods', e);
+    return false;
+  }
+}
+
+/** Gives two foods, and everything that's the same as either, one name. */
+function join(mine: Kept, first: Food, again: Food) {
+  const name = (first.same ??= keyOf(first.id, first.taken));
+  const old = again.same;
+  again.same = name;
+  if (old) for (const food of mine.foods) if (food.same === old) food.same = name;
 }
 
 /** Null if the file can't be read. Then it's cut out again on the next look. */
@@ -540,13 +702,14 @@ class CutLine {
     // Never the same name for two people, so one's leftovers can't touch the other's.
     const file = `${food.id}-${food.taken}-${person}.webp`;
     try {
-      const size = await cutOutTo(photoUri(food), `${FoodFinder!.folder.replace(/\/$/, '')}/${file}`);
+      const size = await cutOutTo(photoUri(food), pathOf(file));
       const print = size && !this.gone() ? await printOf(file) : undefined;
       if (this.gone()) {
         deleteFile(file);
         return;
       }
       food.print = print;
+      food.isFood = food.withPerson = food.piece = food.same = undefined;
       food.cut = size ? { file, ...size } : null;
       this.spent.cutMs += Date.now() - start;
       this.spent.cuts += 1;

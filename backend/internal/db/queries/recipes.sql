@@ -51,11 +51,19 @@ SELECT count(*) FROM recipe_import_starts
 WHERE user_id = $1 AND started_at > now() - interval '24 hours';
 
 -- name: AddImportStart :exec
-INSERT INTO recipe_import_starts (user_id) VALUES ($1);
+INSERT INTO recipe_import_starts (user_id, recipe_id) VALUES ($1, sqlc.narg(recipe_id));
+
+-- name: CountImportsThisMonth :one
+-- Recipes imported from a reel or a video, or being imported now. Ones that failed don't count. Months are in UTC.
+SELECT count(DISTINCT recipe_id) FROM recipe_import_starts
+WHERE user_id = $1 AND NOT failed AND started_at >= date_trunc('month', now(), 'UTC');
+
+-- name: GiveImportsBack :exec
+UPDATE recipe_import_starts SET failed = true WHERE recipe_id = ANY(sqlc.arg(recipe_ids)::uuid[]);
 
 -- name: DeleteOldImportStarts :exec
 DELETE FROM recipe_import_starts
-WHERE user_id = $1 AND started_at <= now() - interval '24 hours';
+WHERE user_id = $1 AND started_at <= now() - interval '32 days';
 
 -- name: ListRecipes :many
 -- One row per recipe with its cover and whole-recipe totals; no transcript or steps.

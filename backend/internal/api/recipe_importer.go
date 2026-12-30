@@ -124,6 +124,9 @@ func (s *Server) ProcessNextRecipe(ctx context.Context) (bool, error) {
 		return false, err
 	} else if len(stale) > 0 {
 		slog.Warn("recipe imports gave up after retries", "count", len(stale))
+		if err := s.q.GiveImportsBack(ctx, stale); err != nil {
+			return false, err
+		}
 	}
 	job, err := s.q.ClaimRecipeJob(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -144,11 +147,10 @@ func (s *Server) ProcessNextRecipe(ctx context.Context) (bool, error) {
 	switch {
 	case failure != "":
 		slog.Info("recipe import failed", "id", job.ID, "failure", failure, "took", time.Since(start).Round(time.Millisecond))
-		return true, s.q.FailRecipeJob(bg, dbgen.FailRecipeJobParams{ID: job.ID, Failure: &failure})
+		return true, s.failImport(bg, job.ID, failure)
 	case err != nil:
 		if job.Attempts >= maxImportAttempt {
-			f := "error"
-			_ = s.q.FailRecipeJob(bg, dbgen.FailRecipeJobParams{ID: job.ID, Failure: &f})
+			_ = s.failImport(bg, job.ID, "error")
 		} else {
 			_ = s.q.ReleaseRecipeJob(bg, job.ID)
 		}
@@ -157,6 +159,16 @@ func (s *Server) ProcessNextRecipe(ctx context.Context) (bool, error) {
 		slog.Info("recipe imported", "id", job.ID, "took", time.Since(start).Round(time.Millisecond))
 		return true, nil
 	}
+}
+
+// failImport ends a job without a recipe, so it doesn't count toward the month's imports.
+func (s *Server) failImport(ctx context.Context, id uuid.UUID, failure string) error {
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		if err := q.FailRecipeJob(ctx, dbgen.FailRecipeJobParams{ID: id, Failure: &failure}); err != nil {
+			return err
+		}
+		return q.GiveImportsBack(ctx, []uuid.UUID{id})
+	})
 }
 
 // runImportJob runs one job. A non-empty failure is final (no retry); an error is retried.

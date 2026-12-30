@@ -11,6 +11,8 @@ const PhotoCutout = requireOptionalNativeModule<{
   longest?: number;
   prepare(): Promise<boolean>;
   cutOut(from: string, to: string): Promise<{ width: number; height: number } | null>;
+  /** Not in installs before 0.1.49. */
+  cutPieces?(from: string, to: string[]): Promise<{ width: number; height: number }[]>;
 }>('PhotoCutout');
 
 /** The food cut out of a photo, with nothing around it. */
@@ -145,6 +147,11 @@ export async function modelReady(stop = () => false): Promise<boolean> {
 /** Cuts a photo in the gallery (content://) out into a file. Null when there's nothing good to cut out. */
 export async function cutOutTo(from: string, to: string): Promise<{ width: number; height: number } | null> {
   return PhotoCutout ? PhotoCutout.cutOut(from, to) : null;
+}
+
+/** Cuts a photo out in its separate parts, biggest first, into as many files as it needs. None when it's all one part. */
+export async function cutPiecesTo(from: string, to: string[]): Promise<{ width: number; height: number }[]> {
+  return (await PhotoCutout?.cutPieces?.(from, to)) ?? [];
 }
 
 /** Whether there's a new cut-out to show. */

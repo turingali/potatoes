@@ -9,6 +9,10 @@
 export interface CheckFoodOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** Whether each cut-out shows food, in the order sent. */
+  /** Whether each cut-out shows food and nobody in it, in the order sent. */
   food: boolean[];
+  /** The place, from 0, of the first cut-out that shows the same food. Its own when there's none before it. */
+  sameAs: number[];
+  /** Whether each cut-out shows food together with a person. */
+  withPerson: boolean[];
 }

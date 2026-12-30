@@ -26,7 +26,7 @@ const NAME_WIDTH = CARD.width - 2 * spacing.xl - 2 * spacing.md;
 
 const MARKER = require('@/assets/marker-line.png');
 /** The marker's yellow, behind pinned paper. */
-export const YELLOW = '#F6C945';
+const YELLOW = '#F6C945';
 
 type CardProps = { ref: Ref<ComponentRef<typeof View>>; dish: ShareDish; numbers: ShareNumbers | null };
 

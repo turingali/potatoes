@@ -10,7 +10,6 @@ import { WALL_ART, WallCard, type WallLook } from './wall-card';
 
 const LOOKS: { key: WallLook; label: string }[] = [
   { key: 'blue', label: 'Blue' },
-  { key: 'pinned', label: 'Pinned' },
   { key: 'light', label: 'Light' },
 ];
 

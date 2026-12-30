@@ -12,7 +12,7 @@ import { HandText } from '@/components/hand-drawn';
 import type { IconName } from '@/components/icon';
 import { RoundButton } from '@/components/round-button';
 import { BAR_TITLE, card as cardSurface, faded, radius, size, spacing } from '@/constants/theme';
-import { canShareTo, shareTo, SHARE_PLACES, type SharePlace } from '@/lib/share-to';
+import { canSaveToGallery, canShareTo, saveToGallery, shareTo, SHARE_PLACES, type SharePlace } from '@/lib/share-to';
 import { ThemeContext, themedStyles } from '@/lib/theme';
 
 import { CARD, PhotoResult, POST_CARD } from './cards';
@@ -21,8 +21,10 @@ import { CARD, PhotoResult, POST_CARD } from './cards';
 const SHARP = 3;
 /** How much of the page's width a card may take, so the next one shows at the edge. */
 const PAGE_SHARE = 0.72;
+/** How long the button says the picture was saved. */
+const SAVED_MS = 3_000;
 
-export type SharedWith = SharePlace | 'other';
+export type SharedWith = SharePlace | 'gallery' | 'other';
 type CardRef = Ref<ComponentRef<typeof View>>;
 
 /** One picture to share. */
@@ -83,6 +85,7 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
   const [photos, setPhotos] = useState<ReadonlyMap<string, boolean>>(new Map());
   /** Raised to load the photos again. */
   const [attempt, setAttempt] = useState(0);
+  const [saved, setSaved] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const pages = useRef<ScrollViewInstance>(null);
   const chips = useRef<ScrollViewInstance>(null);
@@ -101,8 +104,14 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
   const failed = results.includes(false);
   const message = failure ?? outside ?? (failed ? 'A photo didn’t load. Check your internet and try again.' : null);
   /** Every card keeps room for it, because the cards change size with what's below them. */
-  const secondRow = (moreApps && canShareTo) || cards.some((c) => c.other);
+  const secondRow = canSaveToGallery || (moreApps && canShareTo) || cards.some((c) => c.other);
   const busy = sharing !== null || !!outsideBusy;
+
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(false), SAVED_MS);
+    return () => clearTimeout(timer);
+  }, [saved]);
 
   // On a narrow phone the chips scroll too, so the picked one is kept in view.
   useEffect(() => {
@@ -128,6 +137,7 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
   /** The card a tapped chip is scrolling to: the ones it passes on the way aren't picked. */
   const goingTo = useRef<number | null>(null);
   const goTo = (to: number) => {
+    setSaved(false);
     if (to !== at) goingTo.current = to;
     setFailure(null);
     onMovedOn?.();
@@ -140,12 +150,16 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
     const view = drawn.current[post ? `${card.key} post` : card.key];
     if (!view) return;
     setFailure(null);
+    setSaved(false);
     onMovedOn?.();
     setSharing(to);
     try {
       const { width: w, height: h } = post ? POST_CARD : CARD;
       const uri = await captureRef(view, { format: 'jpg', quality: 0.95, result: 'tmpfile', width: w * SHARP, height: h * SHARP });
-      if (to !== 'other') {
+      if (to === 'gallery') {
+        await saveToGallery(uri);
+        setSaved(true);
+      } else if (to !== 'other') {
         if (!(await shareTo(to, uri))) {
           setFailure(`${SHARE_PLACES[to].app} isn’t on this phone.`);
           return;
@@ -158,7 +172,7 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
       }
       onShared?.(card.key, to);
     } catch (e) {
-      setFailure(`Couldn’t share the picture. ${describeError(e)}`);
+      setFailure(`Couldn’t ${to === 'gallery' ? 'save' : 'share'} the picture. ${describeError(e)}`);
     } finally {
       setSharing(null);
     }
@@ -316,17 +330,29 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
             {secondRow ? (
               <View style={[styles.buttons, styles.second]}>
                 {card.other ? (
-                  <View style={styles.flex}>
+                  <View style={styles.grow}>
                     <Button compact variant="secondary" {...card.other} disabled={busy} />
                   </View>
                 ) : null}
+                {canSaveToGallery ? (
+                  <View style={styles.grow}>
+                    <Button
+                      compact
+                      variant="secondary"
+                      label={saved ? 'Saved' : card.other ? 'Save' : 'Save to gallery'}
+                      onPress={() => void share('gallery')}
+                      loading={sharing === 'gallery'}
+                      disabled={busy || !ready}
+                    />
+                  </View>
+                ) : null}
                 {moreApps && canShareTo ? (
-                  <View style={styles.flex}>
+                  <View style={styles.grow}>
                     <Button
                       compact
                       variant="secondary"
                       label="More apps"
-                      icon="share"
+                      icon={card.other ? undefined : 'share'}
                       onPress={() => void share('other')}
                       loading={sharing === 'other'}
                       disabled={busy || !ready}
@@ -355,6 +381,10 @@ const useStyles = themedStyles((colors) => ({
   },
   flex: {
     flex: 1,
+  },
+  /** As wide as its words need, and a fair part of what's left. */
+  grow: {
+    flexGrow: 1,
   },
   header: {
     flexDirection: 'row',
