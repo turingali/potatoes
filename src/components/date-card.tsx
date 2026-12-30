@@ -10,11 +10,11 @@ import { usePendingPhoto } from '@/lib/photo-uploads';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
+import { FoodPicture } from './food-picture';
 import { MealIcon } from './meal-icon';
-import { photoSource } from './meal-photo';
 
 type Props = {
-  /** On the left, in its own shape. */
+  /** On the left, with no box around it. */
   picture: ReactNode;
   title: string;
   /** The number that matters, like the calories. */
@@ -64,10 +64,10 @@ export function DateCard({ picture, title, amount, detail, day, onPress, accessi
 export function MealPicture({ meal }: { meal: Meal }) {
   const styles = useStyles();
   const pending = usePendingPhoto(meal.id);
-  const photo = pending?.photo ?? meal.photo;
-  if (!photo) return <MealIcon meal={meal} size={48} />;
-  const source = pending ? { uri: pending.photo.uri } : photoSource(meal.photo!);
-  return <Image source={source} style={[styles.photo, photoShape(photo)]} contentFit="cover" transition={150} accessible={false} />;
+  if (pending) {
+    return <Image source={{ uri: pending.photo.uri }} style={[styles.photo, photoShape(pending.photo)]} contentFit="cover" accessible={false} />;
+  }
+  return meal.photo ? <FoodPicture photo={meal.photo} /> : <MealIcon meal={meal} size={48} />;
 }
 
 const PICTURE = 64;
@@ -92,7 +92,6 @@ const useStyles = themedStyles((colors) => ({
   },
   photo: {
     borderRadius: radius.sm,
-    backgroundColor: colors.surfaceMuted,
   },
   text: {
     flex: 1,

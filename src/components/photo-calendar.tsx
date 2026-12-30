@@ -1,5 +1,4 @@
 import { addMonths, format, isSameMonth, setDate, startOfToday, subMonths } from 'date-fns';
-import { Image } from 'expo-image';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -7,14 +6,13 @@ import { useListMeals } from '@/api/generated/endpoints';
 import type { Photo } from '@/api/generated/model';
 import { border, faded, iconSize, radius, spacing } from '@/constants/theme';
 import { monthRange, monthWeeks, photoByDay } from '@/lib/calendar';
-import { photoShape } from '@/lib/photo-shape';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
 import { DayPhotos } from './day-photos';
+import { FoodPicture } from './food-picture';
 import { HandText } from './hand-drawn';
 import { Icon } from './icon';
-import { photoSource } from './meal-photo';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -106,15 +104,13 @@ function Day({ day, photo, isToday, isLater, onPress }: DayProps) {
       accessibilityHint={photo ? 'Shows the photos' : 'Opens this day'}
       style={({ pressed }) => [styles.day, isLater && styles.later, pressed && styles.pressed]}>
       {photo ? (
-        <View style={[styles.photo, photoShape(photo), isToday && styles.today]}>
-          <Image source={photoSource(photo)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
-        </View>
+        <FoodPicture photo={photo} />
       ) : (
         <AppText variant="body" color="onBackdrop" maxFontSizeMultiplier={1.2}>
           {day.getDate()}
         </AppText>
       )}
-      {isToday && !photo ? <View style={[StyleSheet.absoluteFill, styles.today]} /> : null}
+      {isToday ? <View style={photo ? styles.dot : styles.today} /> : null}
     </Pressable>
   );
 }
@@ -168,10 +164,6 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  photo: {
-    borderRadius: radius.sm,
-    overflow: 'hidden',
-  },
   later: {
     opacity: 0.35,
   },
@@ -179,9 +171,19 @@ const useStyles = themedStyles((colors) => ({
     opacity: faded.pressed,
   },
   today: {
+    ...StyleSheet.absoluteFill,
     borderWidth: border.picked,
     borderColor: colors.onBackdrop,
     borderRadius: radius.sm,
+  },
+  // Under today's food, which has no box to outline.
+  dot: {
+    position: 'absolute',
+    bottom: -spacing.xs,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.onBackdrop,
   },
   note: {
     marginTop: spacing.sm,
