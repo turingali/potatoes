@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 const TYPING_SHEETS = ['log-meal', 'supplement', 'post-dish', 'recipe-edit', 'write-recipe'];
 
 /** Sheets only as tall as what's in them, so the page behind stays in view. */
-const SHORT_SHEETS = ['share-recipe'];
+const SHORT_SHEETS = ['share-recipe', 'share-dish'];
 
 export function isShortSheet(routeName: string) {
   return SHORT_SHEETS.includes(routeName);

@@ -106,7 +106,7 @@ export default function FoodWallScreen() {
         <View style={styles.center}>
           <GentleError
             plain
-            sketch="potato"
+            sketch="banana"
             title={wall.nextLook && wall.unasked ? 'That’s it for this month' : wall.left ? 'Nothing for the wall yet' : 'No food photos yet'}
             body={wall.nextLook && wall.unasked ? `You can look for food again from ${format(wall.nextLook, 'd MMMM')}.` : wall.left ? `Found ${things(wall.left, 'food photo')}, but none could be cut out.` : access === 'some' ? 'There’s no food in the photos you picked.' : 'Take a photo of what you eat and it shows up here.'}
           />

@@ -12,14 +12,14 @@ type Props = {
   body: string;
   /** Buttons for the way forward. */
   children?: ReactNode;
-  /** Defaults to the worried potato; the happy one suits empty states. */
+  /** Defaults to the worried banana; the happy one suits empty states. */
   sketch?: SketchName;
   /** No card: for quiet screens like Saved. */
   plain?: boolean;
 };
 
 /** A calm, friendly card for failures and empty states: what happened, then what to do. */
-export function GentleError({ title, body, children, sketch = 'potatoSad', plain }: Props) {
+export function GentleError({ title, body, children, sketch = 'bananaSad', plain }: Props) {
   const styles = useStyles();
   const content = (
     <>

@@ -136,6 +136,7 @@ function RootNavigator() {
           <Stack.Screen name="import-recipe" options={importSheetOptions} />
           <Stack.Screen name="write-recipe" options={typingSheetOptions} />
           <Stack.Screen name="share-recipe" options={shortSheetOptions} />
+          <Stack.Screen name="share-dish" options={shortSheetOptions} />
           <Stack.Screen name="recipe-edit" options={typingSheetOptions} />
           <Stack.Screen name="recipe/[id]" options={{ headerBackTitle: 'Back' }} />
         </Stack.Protected>

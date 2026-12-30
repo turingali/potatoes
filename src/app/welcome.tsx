@@ -6,7 +6,7 @@ const STORIES: Story[] = [
     lines: ['What’s', 'on your'],
     hand: 'plate?',
     body: 'Log what you ate, save a recipe for later, or see what everyone else is cooking.',
-    art: require('@/assets/pixel-icons/banana-whole.png'),
+    art: require('@/assets/pixel-icons/banana.png'),
     inset: true,
   },
   {

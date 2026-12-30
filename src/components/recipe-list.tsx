@@ -51,7 +51,7 @@ export function RecipeList({ recipes, pending, error, refreshing, refresh, onAdd
       <ShelfScreen {...screen}>
         <GentleError
           plain
-          sketch="potato"
+          sketch="banana"
           title="No recipes yet"
           body="Write one the way you’d tell a friend, or share a cooking reel from Instagram to potatoes.">
           <Button label="New recipe" icon="recipe" compact onPress={onAdd} />
@@ -83,7 +83,7 @@ export function RecipeList({ recipes, pending, error, refreshing, refresh, onAdd
 
 function RecipePicture({ recipe, room }: { recipe: RecipeSummary; room: Room }) {
   if (recipe.cover) return <FoodPicture photo={recipe.cover} room={room} />;
-  const sketch = recipe.status === 'processing' ? 'pot' : recipe.status === 'ready' ? 'scroll' : 'potatoSad';
+  const sketch = recipe.status === 'processing' ? 'pot' : recipe.status === 'ready' ? 'scroll' : 'bananaSad';
   return <Sketch name={sketch} size={Math.min(room.width, room.height) * 0.75} />;
 }
 

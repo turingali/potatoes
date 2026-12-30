@@ -1,19 +1,17 @@
-import { startOfDay } from 'date-fns';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { describeError } from '@/api/client';
-import { useListMeals, useListSupplementIntakes } from '@/api/generated/endpoints';
 import { SwitchRow } from '@/components/switch-row';
 import { faded } from '@/constants/theme';
 import { track } from '@/lib/analytics';
-import { dayRange } from '@/lib/meals';
 import { pickPhoto, type PickedPhoto } from '@/lib/photos';
 import { mainNumbers } from '@/lib/share-cards';
-import { dayToShare, type ShareDish } from '@/lib/share-dish';
+import type { ShareDish } from '@/lib/share-dish';
 
 import { DayCard, PhotoCard, PrintCard, RecipeCard, StickerCard } from './cards';
 import { ShareSheet, type ShareCard } from './share-sheet';
+import { useDayToShare } from './use-day-to-share';
 
 type CardStyle = 'recipe' | 'print' | 'photo' | 'sticker' | 'day';
 
@@ -23,7 +21,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** Shares a meal, a Tavern dish or a recipe. */
+/** Shares a meal, or a recipe from a video. */
 export function DishShareSheet({ visible, ...props }: Props) {
   return visible ? <Dish {...props} /> : null;
 }
@@ -34,13 +32,7 @@ function Dish({ dish, onClose }: Omit<Props, 'visible'>) {
   const [picking, setPicking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const range = dayRange(startOfDay(dish.day ?? new Date()));
-  const dayMeals = useListMeals(range, { query: { enabled: !!dish.day } });
-  const dayIntakes = useListSupplementIntakes(range, { query: { enabled: !!dish.day } });
-  const day =
-    dish.day && dayMeals.data && dayIntakes.data
-      ? dayToShare(dish.day, dayMeals.data.meals, dayIntakes.data.intakes)
-      : null;
+  const day = useDayToShare(dish.day);
 
   const choosePhoto = async () => {
     setProblem(null);

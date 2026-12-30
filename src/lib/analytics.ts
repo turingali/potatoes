@@ -37,12 +37,12 @@ type Events = {
   supplement_taken: Record<string, never>;
   cook_name_changed: Record<string, never>;
   goals_changed: Record<string, never>;
-  wall_shared: { to: 'story' | 'x' | 'gallery' | 'other'; look: string; shape: string };
+  wall_shared: { to: 'whatsapp' | 'story' | 'x' | 'gallery' | 'other'; look: string; shape: string };
   card_shared: {
     has_photo: boolean;
     card: 'recipe' | 'print' | 'photo' | 'sticker' | 'day';
     from: 'meal' | 'tavern' | 'recipe';
-    to: 'story' | 'x' | 'gallery' | 'other';
+    to: 'whatsapp' | 'story' | 'x' | 'gallery' | 'other';
   };
   recipe_import_started: { source: 'text' | 'link' | 'share' | 'upload' | 'retry' | 'retry_upload' };
   recipe_imported: { ok: boolean; failure?: string };

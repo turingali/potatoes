@@ -1,10 +1,7 @@
-import * as Sharing from 'expo-sharing';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Modal, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { captureRef } from 'react-native-view-shot';
 
-import { describeError } from '@/api/client';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
@@ -12,19 +9,15 @@ import { HandText } from '@/components/hand-drawn';
 import type { IconName } from '@/components/icon';
 import { RoundButton } from '@/components/round-button';
 import { BAR_TITLE, card as cardSurface, faded, radius, size, spacing } from '@/constants/theme';
-import { canSaveToGallery, canShareTo, saveToGallery, shareTo, SHARE_PLACES, type SharePlace } from '@/lib/share-to';
+import { canSaveToGallery, canShareTo, POST_PLACES, SHARE_PLACES } from '@/lib/share-to';
 import { ThemeContext, themedStyles } from '@/lib/theme';
 
 import { CARD, PhotoResult, POST_CARD } from './cards';
+import { useSendPicture, type SharedWith } from './use-send-picture';
 
-/** A card's pixels for each of its points: a story comes out at 1080 × 1920. */
-const SHARP = 3;
 /** How much of the page's width a card may take, so the next one shows at the edge. */
 const PAGE_SHARE = 0.72;
-/** How long the button says the picture was saved. */
-const SAVED_MS = 3_000;
 
-export type SharedWith = SharePlace | 'gallery' | 'other';
 type CardRef = Ref<ComponentRef<typeof View>>;
 
 /** One picture to share. */
@@ -80,13 +73,11 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
   const { width } = useWindowDimensions();
   const [room, setRoom] = useState(0);
   const [index, setIndex] = useState(0);
-  const [sharing, setSharing] = useState<SharedWith | null>(null);
+  const { send, sending: sharing, saved, failure, clear } = useSendPicture(name);
   /** Whether each photo was drawn, by "card photo". */
   const [photos, setPhotos] = useState<ReadonlyMap<string, boolean>>(new Map());
   /** Raised to load the photos again. */
   const [attempt, setAttempt] = useState(0);
-  const [saved, setSaved] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
   const pages = useRef<ScrollViewInstance>(null);
   const chips = useRef<ScrollViewInstance>(null);
   const chipLefts = useRef<Record<string, number>>({});
@@ -107,12 +98,6 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
   const secondRow = canSaveToGallery || (moreApps && canShareTo) || cards.some((c) => c.other);
   const busy = sharing !== null || !!outsideBusy;
 
-  useEffect(() => {
-    if (!saved) return;
-    const timer = setTimeout(() => setSaved(false), SAVED_MS);
-    return () => clearTimeout(timer);
-  }, [saved]);
-
   // On a narrow phone the chips scroll too, so the picked one is kept in view.
   useEffect(() => {
     chips.current?.scrollTo({ x: Math.max(0, (chipLefts.current[card.key] ?? 0) - spacing.xxl * 2), animated: true });
@@ -128,7 +113,7 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
   }, [step]);
 
   const loadAgain = () => {
-    setFailure(null);
+    clear();
     setPhotos(new Map());
     setAttempt(attempt + 1);
     onRetry?.();
@@ -137,9 +122,8 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
   /** The card a tapped chip is scrolling to: the ones it passes on the way aren't picked. */
   const goingTo = useRef<number | null>(null);
   const goTo = (to: number) => {
-    setSaved(false);
+    clear();
     if (to !== at) goingTo.current = to;
-    setFailure(null);
     onMovedOn?.();
     setIndex(to);
     pages.current?.scrollTo({ x: to * step, animated: true });
@@ -149,33 +133,8 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
     const post = to === 'x' && !!card.drawPost;
     const view = drawn.current[post ? `${card.key} post` : card.key];
     if (!view) return;
-    setFailure(null);
-    setSaved(false);
     onMovedOn?.();
-    setSharing(to);
-    try {
-      const { width: w, height: h } = post ? POST_CARD : CARD;
-      const uri = await captureRef(view, { format: 'jpg', quality: 0.95, result: 'tmpfile', width: w * SHARP, height: h * SHARP });
-      if (to === 'gallery') {
-        await saveToGallery(uri);
-        setSaved(true);
-      } else if (to !== 'other') {
-        if (!(await shareTo(to, uri))) {
-          setFailure(`${SHARE_PLACES[to].app} isn’t on this phone.`);
-          return;
-        }
-      } else if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: `Share ${name}` });
-      } else {
-        setFailure('This phone can’t share pictures.');
-        return;
-      }
-      onShared?.(card.key, to);
-    } catch (e) {
-      setFailure(`Couldn’t ${to === 'gallery' ? 'save' : 'share'} the picture. ${describeError(e)}`);
-    } finally {
-      setSharing(null);
-    }
+    if (await send(view, post ? POST_CARD : CARD, to)) onShared?.(card.key, to);
   };
 
   /** Shared pictures look the same whatever theme the phone is on. */
@@ -311,7 +270,7 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
         ) : (
           <>
             <View style={styles.buttons}>
-              {(canShareTo ? (Object.keys(SHARE_PLACES) as SharePlace[]) : []).map((to) => (
+              {(canShareTo ? POST_PLACES : []).map((to) => (
                 <View key={to} style={styles.flex}>
                   <Button
                     label={SHARE_PLACES[to].label}
