@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from 'react';
-import { Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Pressable, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedRef,
+  useAnimatedStyle,
+  useReducedMotion,
+  useScrollOffset,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 
 import { faded, radius, spacing } from '@/constants/theme';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
@@ -46,7 +55,6 @@ type ScreenProps = { refreshing: boolean; onRefresh: () => void };
 
 /** One dish big, with its name, and the rest small below. Tap a small one to bring it up; tap the big one to open it. */
 export function FoodShelf({ foods, note, ...screen }: ScreenProps & { foods: ShelfFood[]; note?: string }) {
-  const styles = useStyles();
   const { big, small } = useRooms();
   const stage = useRef<ComponentRef<typeof View>>(null);
   const [picked, setPicked] = useState<{ key: string; from?: From } | null>(null);
@@ -58,7 +66,16 @@ export function FoodShelf({ foods, note, ...screen }: ScreenProps & { foods: She
     if (!spot || !stage.current) return setPicked({ key });
     spot.measureInWindow((x, y, width, height) => {
       stage.current?.measureInWindow((bx, by, bw, bh) => {
-        setPicked({ key, from: { x: x + width / 2 - bx - bw / 2, y: y + height / 2 - by - bh / 2, scale: small.width / big.width } });
+        // The big one may be drawn smaller, after scrolling. The way up is measured in its own size.
+        const drawn = bw / big.width || 1;
+        setPicked({
+          key,
+          from: {
+            x: (x + width / 2 - bx - bw / 2) / drawn,
+            y: (y + height / 2 - by - bh / 2) / drawn,
+            scale: small.width / bw,
+          },
+        });
       });
     });
   };
@@ -66,7 +83,8 @@ export function FoodShelf({ foods, note, ...screen }: ScreenProps & { foods: She
   return (
     <ShelfScreen
       {...screen}
-      top={
+      shrinks={shrinkOf(big)}
+      top={(scrolled) => (
         <Pressable
           onPress={shown.onOpen}
           onLongPress={shown.hold?.onHold}
@@ -76,11 +94,13 @@ export function FoodShelf({ foods, note, ...screen }: ScreenProps & { foods: She
           accessibilityActions={shown.hold && [{ name: 'longpress', label: shown.hold.label }]}
           onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && shown.hold?.onHold()}
           style={({ pressed }) => [styles.stage, pressed && styles.pressed]}>
-          <View ref={stage} collapsable={false} style={[styles.picture, big]}>
-            <Arriving key={shown.key} from={shown.key === picked?.key ? picked.from : undefined}>
-              {shown.picture(big)}
-            </Arriving>
-          </View>
+          <Shrinking room={big} scrolled={scrolled}>
+            <View ref={stage} collapsable={false} style={[styles.picture, big]}>
+              <Arriving key={shown.key} from={shown.key === picked?.key ? picked.from : undefined}>
+                {shown.picture(big)}
+              </Arriving>
+            </View>
+          </Shrinking>
           <View style={styles.words}>
             <AppText variant="heading" numberOfLines={1} maxFontSizeMultiplier={1.3}>
               {shown.name}
@@ -94,7 +114,7 @@ export function FoodShelf({ foods, note, ...screen }: ScreenProps & { foods: She
             )}
           </View>
         </Pressable>
-      }>
+      )}>
       {foods.length > 1 ? (
         <View style={styles.grid}>
           {foods.map((food) => (
@@ -119,7 +139,6 @@ type SmallProps = {
 };
 
 function Small({ food, room, picked, onPick }: SmallProps) {
-  const styles = useStyles();
   const spot = useRef<ComponentRef<typeof View>>(null);
   return (
     <Pressable
@@ -137,6 +156,18 @@ function Small({ food, room, picked, onPick }: SmallProps) {
       {food.picture(room)}
     </Pressable>
   );
+}
+
+/** How much the big picture gives up to the small ones once they're scrolled. */
+const shrinkOf = (room: Room) => Math.round(room.height * 0.45);
+
+/** Keeps the big picture whole while the top of its place scrolls away. */
+function Shrinking({ room, scrolled, children }: { room: Room; scrolled: SharedValue<number>; children: ReactNode }) {
+  const most = shrinkOf(room);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 - Math.min(Math.max(scrolled.get(), 0), most) / room.height }],
+  }));
+  return <Animated.View style={[styles.fromBottom, style]}>{children}</Animated.View>;
 }
 
 /** The big picture, growing out of the small one that was tapped. */
@@ -162,12 +193,11 @@ function Arriving({ from, children }: { from?: From; children: ReactNode }) {
 
 /** The same shape in grey while the food loads. */
 export function FoodShelfSkeleton(screen: ScreenProps) {
-  const styles = useStyles();
   const { big, small } = useRooms();
   return (
     <ShelfScreen
       {...screen}
-      top={
+      top={() => (
         <View style={styles.stage}>
           <View style={[styles.picture, big]}>
             <Skeleton width={big.height} height={big.height} rounded={radius.pill} />
@@ -176,7 +206,7 @@ export function FoodShelfSkeleton(screen: ScreenProps) {
             <Skeleton width={140} height={18} />
           </View>
         </View>
-      }>
+      )}>
       <View style={styles.grid}>
         {Array.from({ length: COLUMNS * 2 }, (_, i) => (
           <View key={i} style={[styles.picture, small]}>
@@ -188,37 +218,51 @@ export function FoodShelfSkeleton(screen: ScreenProps) {
   );
 }
 
-/** One tab's scrolling page, with pull to refresh. `top` stays put while the rest scrolls under it. */
-export function ShelfScreen({ top, children, refreshing, onRefresh }: ScreenProps & { top?: ReactNode; children: ReactNode }) {
-  const styles = useStyles();
+type ShelfScreenProps = ScreenProps & {
+  /** Stays in view while the rest scrolls under it. */
+  top?: (scrolled: SharedValue<number>) => ReactNode;
+  /** How much of `top` scrolls away before it stays. */
+  shrinks?: number;
+  children: ReactNode;
+};
+
+/** One tab's scrolling page, with pull to refresh. */
+export function ShelfScreen({ top, shrinks = 0, children, refreshing, onRefresh }: ShelfScreenProps) {
+  const themed = useStyles();
   const colors = useColors();
   const tabBarSpace = useTabBarSpace();
   const hideTabBar = useHideTabBarOnScroll();
+  const list = useAnimatedRef<Animated.ScrollView>();
+  const scrolled = useScrollOffset(list);
+  const stay = useAnimatedStyle(() => ({ transform: [{ translateY: Math.max(0, scrolled.get() - shrinks) }] }));
   return (
-    <View style={styles.screen}>
-      {top ? <View style={styles.top}>{top}</View> : null}
-      <ScrollView
-        {...hideTabBar}
-        style={styles.screen}
-        contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textSecondary} />}>
-        {children}
-      </ScrollView>
-    </View>
+    <Animated.ScrollView
+      {...hideTabBar}
+      ref={list}
+      // The top is drawn away from where it's laid out, so it must not be dropped as out of view.
+      removeClippedSubviews={false}
+      contentContainerStyle={{ paddingBottom: tabBarSpace }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textSecondary} />}>
+      {top ? <Animated.View style={[themed.top, stay]}>{top(scrolled)}</Animated.View> : null}
+      <View style={styles.rest}>{children}</View>
+    </Animated.ScrollView>
   );
 }
 
-const useStyles = themedStyles(() => ({
-  screen: {
-    flex: 1,
-  },
-  // Over the list, so a picture on its way up isn't hidden by it.
+const useStyles = themedStyles((colors) => ({
+  // Over the list, which scrolls under it. A picture on its way up is in front too.
   top: {
     zIndex: 1,
+    backgroundColor: colors.background,
   },
-  content: {
-    paddingTop: spacing.lg,
-    paddingHorizontal: spacing.lg,
+}));
+
+const styles = StyleSheet.create({
+  rest: {
+    padding: spacing.lg,
+  },
+  fromBottom: {
+    transformOrigin: 'bottom',
   },
   stage: {
     alignItems: 'center',
@@ -232,6 +276,7 @@ const useStyles = themedStyles(() => ({
     justifyContent: 'center',
   },
   words: {
+    alignSelf: 'stretch',
     minHeight: WORDS,
     alignItems: 'center',
     gap: spacing.xs,
@@ -254,4 +299,4 @@ const useStyles = themedStyles(() => ({
     marginTop: spacing.xl,
     textAlign: 'center',
   },
-}));
+});

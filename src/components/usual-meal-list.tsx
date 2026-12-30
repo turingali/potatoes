@@ -101,15 +101,13 @@ function useRemoveMeal() {
   const remove = useDeleteSavedMeal();
 
   const removeSaved = (id: string) =>
-    remove.mutate(
-      { id },
-      {
-        onSuccess: () => {
-          deleteSavedMealPhoto(id);
-          void queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
-        },
-        onError: (e) => showAlert('Couldn’t remove it', describeError(e)),
+    // Not mutate's own callbacks: removing another meal before this one is done would drop them.
+    remove.mutateAsync({ id }).then(
+      () => {
+        deleteSavedMealPhoto(id);
+        void queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
       },
+      (e: unknown) => showAlert('Couldn’t remove it', describeError(e)),
     );
   return (meal: UsualMeal) => {
     // One that was never logged is only here, so it's deleted. The rest are just left out.

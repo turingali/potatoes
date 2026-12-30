@@ -186,8 +186,8 @@ export function deleteCutouts() {
   tries.clear();
   known = undefined;
   try {
-    const dir = folder();
-    if (dir.exists) dir.delete();
+    // Older installs kept them under other names.
+    for (const dir of Paths.cache.list()) if (dir instanceof Directory && dir.name.startsWith('cutouts-')) dir.delete();
   } catch (e) {
     console.warn('Could not delete cut-outs', e);
   }
