@@ -361,7 +361,7 @@ class CutLine {
       if (this.closed) show({ step: 'cutting' });
       await Promise.all(Array.from({ length: CUTS_AT_ONCE }, () => this.worker()));
       // A few that never work are left out, but none working at all is worth saying.
-      if (this.failed > 0 && !everCut()) progress = { ...progress, problem: 'cutting' };
+      if (this.failed > 0 && this.spent.cuts === 0 && !everCut()) progress = { ...progress, problem: 'cutting' };
     } catch (e) {
       console.warn('Could not cut out gallery photos', e);
       progress = { ...progress, problem: 'cutting' };

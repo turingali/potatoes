@@ -36,6 +36,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 private const val LOOK_AT = 160
+private const val MIN_CAMERA_COPY = 200
 private const val THINNEST = 32
 private const val AT_ONCE = 4
 
@@ -291,7 +292,7 @@ class FoodFinderModule : Module() {
   private fun cameraCopy(exif: ExifInterface, width: Int, height: Int): Bitmap? {
     val copy = exif.thumbnailBitmap ?: return null
     val sameShape = abs(copy.width.toFloat() / copy.height - width.toFloat() / height) < 0.03f
-    if (sameShape && maxOf(copy.width, copy.height) >= LOOK_AT) return copy
+    if (sameShape && maxOf(copy.width, copy.height) >= MIN_CAMERA_COPY) return copy
     copy.recycle()
     return null
   }

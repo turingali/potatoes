@@ -8,6 +8,8 @@ Changes: 160x160 input, 5x5 average pooling, original classification
 layers and metadata removed. The output is a quantized 1280-element vector.
 food.weights is a separate Potatoes binary classifier trained on 120 dish
 photos from rajistics/indian_food_images and 207 negative examples
-(COCO photos, COCO object crops and text). No user photos are included.
+(COCO photos, COCO object crops and text). produce.weights holds ten
+individual food classes scored against a non-food class, fitted on 179 food
+and 203 non-food COCO masks. No user photos are included.
 The weights are little-endian floats, intercept first, for an L2-normalized
 vector. See food-model-license.txt for the base model license.

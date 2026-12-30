@@ -15,8 +15,12 @@ private const val SIDE = 160
 private const val FEATURES = 1280
 
 internal class FoodModel(assets: AssetManager) {
-  val weights = FloatArray(FEATURES + 1).also { values ->
-    val bytes = assets.open("food.weights").use { it.readBytes() }
+  val meal = weights(assets, "food.weights", 1)
+  val individual = weights(assets, "produce.weights", 10)
+
+  private fun weights(assets: AssetManager, name: String, count: Int) = FloatArray((FEATURES + 1) * count).also { values ->
+    val bytes = assets.open(name).use { it.readBytes() }
+    require(bytes.size == values.size * Float.SIZE_BYTES)
     ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(values)
   }
   val network = assets.open("potatoes.tflite").use { stream ->
@@ -28,8 +32,7 @@ internal class FoodModel(assets: AssetManager) {
   }
 }
 
-internal class FoodClassifier(model: FoodModel) : AutoCloseable {
-  private val weights = model.weights
+internal class FoodClassifier(private val model: FoodModel) : AutoCloseable {
   private val interpreter = Interpreter(
     model.network.duplicate().order(ByteOrder.nativeOrder()),
     Interpreter.Options().setNumThreads(1)
@@ -61,15 +64,23 @@ internal class FoodClassifier(model: FoodModel) : AutoCloseable {
     input.rewind()
     interpreter.run(input, output)
     var squared = 0
-    var dot = 0f
-    for (i in 0 until FEATURES) {
-      val x = output[0][i].toInt() + 128
+    for (value in output[0]) {
+      val x = value.toInt() + 128
       squared += x * x
-      dot += weights[i + 1] * x
     }
     if (squared == 0) return false
-    val margin = weights[0] + dot / sqrt(squared.toFloat())
-    return margin > (if (sticker) 0.4f else 0.6f)
+    val length = sqrt(squared.toFloat())
+    if (score(model.meal, 0, length) > (if (sticker) 0.4f else 0.6f)) return true
+    for (offset in model.individual.indices step (FEATURES + 1)) {
+      if (score(model.individual, offset, length) > 1f) return true
+    }
+    return false
+  }
+
+  private fun score(weights: FloatArray, offset: Int, length: Float): Float {
+    var dot = 0f
+    for (i in 0 until FEATURES) dot += weights[offset + 1 + i] * (output[0][i].toInt() + 128)
+    return weights[offset] + dot / length
   }
 
   override fun close() {
