@@ -166,7 +166,7 @@ function Ask({ onAsk }: { onAsk: () => void }) {
       </HandText>
       <AppText variant="body" color="textSecondary" style={styles.words}>
         {canFindFood
-          ? 'Potatoes looks through your camera photos for food and cuts it out. Small copies of the cut-outs go through our server to OpenAI, to check they’re food. We don’t keep them, and your whole photos stay on your phone.'
+          ? 'Potatoes looks through your camera photos for food and cuts it out. Small copies of the cut-outs go through our server to OpenAI, to check they’re food. We don’t keep them, but OpenAI may for up to 30 days. Your whole photos stay on your phone.'
           : 'This needs the newest Potatoes app for Android.'}
       </AppText>
       {canFindFood ? <Button floating label="Find my food" onPress={onAsk} /> : null}
@@ -197,7 +197,7 @@ function Status({ wall, limited, onRetry }: { wall: Wall; limited: boolean; onRe
     return (
       <>
         <AppText variant="body" color="textSecondary" style={styles.words}>
-          {problem === 'finding' ? 'Couldn’t look through all your photos.' : problem === 'asking' ? `Couldn’t check ${things(wall.unasked, 'new cut-out')}. Try again in a moment.` : 'Couldn’t cut your food out. Google Play may still be fetching the cutting tool.'}
+          {problem === 'finding' ? 'Couldn’t look through all your photos.' : problem === 'limit' ? 'That’s all the food checks for today. The rest are checked tomorrow.' : problem === 'asking' ? `Couldn’t check ${things(wall.unasked, 'new cut-out')}. Try again in a moment.` : 'Couldn’t cut your food out. Google Play may still be fetching the cutting tool.'}
         </AppText>
         <Button compact variant="ghost" label="Try again" onPress={onRetry} />
       </>

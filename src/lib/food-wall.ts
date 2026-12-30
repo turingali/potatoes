@@ -44,6 +44,8 @@ type Food = {
   notFood?: boolean;
   /** What the server's AI said about the cut-out, missing until it's asked. */
   isFood?: boolean;
+  /** How many times asking about it alone failed. */
+  asks?: number;
 };
 
 /** How long the last full look took, in milliseconds. */
@@ -100,7 +102,7 @@ export type Wall = {
   step: 'resting' | 'finding' | 'waiting' | 'cutting' | 'asking';
   done: number;
   total: number;
-  problem: 'finding' | 'cutting' | 'asking' | null;
+  problem: 'finding' | 'cutting' | 'asking' | 'limit' | null;
   timings?: Timings;
 };
 
@@ -122,6 +124,8 @@ const KEEP_EVERY_MS = 4_000;
 const ASK_BATCH = 12;
 const ASKS_AT_ONCE = 3;
 const ASK_TIMEOUT_MS = 60_000;
+/** One odd cut-out in a batch of 12 fails up to 5 times before it's alone. More in a row means nothing works. */
+const MOST_FAILURES = 5;
 
 const RESTING: Progress = { step: 'resting', done: 0, total: 0, problem: null };
 const EMPTY: Wall = { ...RESTING, foods: [], mustAgree: asksServer, notFood: 0, unasked: 0, left: 0, photos: 0 };
@@ -360,36 +364,62 @@ async function askServer(gone: () => boolean) {
   show({ step: 'asking', done: 0, total: foods.length });
   const batches = Array.from({ length: Math.ceil(foods.length / ASK_BATCH) }, (_, i) => foods.slice(i * ASK_BATCH, (i + 1) * ASK_BATCH));
   let done = 0;
-  let failures = 0;
+  let failedInARow = 0;
+  let problem: Progress['problem'] = null;
   let stopped = false;
   const worker = async () => {
     for (let batch = batches.shift(); batch && !stopped && !gone(); batch = batches.shift()) {
       const stop = new AbortController();
       const timer = setTimeout(() => stop.abort(), ASK_TIMEOUT_MS);
       try {
-        const cutouts = await Promise.all(batch.map((f) => FoodFinder!.smallCopy!(f.cut!.file)));
+        const copies = await Promise.all(batch.map(smallCopy));
         if (gone()) return;
-        const { food } = await checkFood({ cutouts }, { signal: stop.signal });
+        batch = batch.filter((_, i) => copies[i] !== null);
+        if (batch.length === 0) continue;
+        const { food } = await checkFood({ cutouts: copies.filter((c) => c !== null) }, { signal: stop.signal });
         if (gone()) return;
         batch.forEach((f, i) => {
           f.isFood = food[i];
         });
         done += batch.length;
+        failedInARow = 0;
         keep();
         show({ done });
       } catch (e) {
         if (gone()) return;
         console.warn('Could not check some cut-outs', e);
-        failures += 1;
-        // The server may not manage one batch, but the next. A second failure, or anything else, like no internet, stops it.
-        if (failures > 1 || !(e instanceof ApiError && e.status === 503)) stopped = true;
+        const status = e instanceof ApiError ? e.status : 0;
+        failedInARow += 1;
+        problem = status === 429 ? 'limit' : 'asking';
+        // One odd cut-out can fail its whole batch, so the rest are asked about without it. When nothing works, it stops.
+        if (status !== 503 || failedInARow > MOST_FAILURES) {
+          stopped = true;
+        } else if (batch.length > 1) {
+          const half = Math.ceil(batch.length / 2);
+          batches.push(batch.slice(0, half), batch.slice(half));
+        } else {
+          const [odd] = batch;
+          odd.asks = (odd.asks ?? 0) + 1;
+          if (odd.asks >= (done > 0 ? MOST_TRIES : GIVE_UP_TRIES)) odd.isFood = false;
+        }
       } finally {
         clearTimeout(timer);
       }
     }
   };
   await Promise.all(Array.from({ length: ASKS_AT_ONCE }, worker));
-  if (failures > 0 && !gone()) progress = { ...progress, problem: progress.problem ?? 'asking' };
+  if (problem && !gone() && notAsked(readKept()).length > 0) progress = { ...progress, problem: progress.problem ?? problem };
+}
+
+/** Null if the file can't be read. Then it's cut out again on the next look. */
+async function smallCopy(food: Food) {
+  try {
+    return await FoodFinder!.smallCopy!(food.cut!.file);
+  } catch (e) {
+    console.warn('Could not read a cut-out', e);
+    food.cut = undefined;
+    return null;
+  }
 }
 
 /** Photos that left the gallery, or that the app may no longer see, leave the wall too. */
