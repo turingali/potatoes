@@ -75,7 +75,7 @@ const useStyles = themedStyles((colors) => {
       backgroundColor: colors.backdrop,
     },
     light: {
-      backgroundColor: colors.accentSoft,
+      backgroundColor: colors.surface,
     },
   };
 });

@@ -10,7 +10,7 @@ import { wallShape } from '@/lib/wall-layout';
 
 const LOOKS: { key: WallLook; label: string }[] = [
   { key: 'blue', label: 'Blue' },
-  { key: 'light', label: 'Light' },
+  { key: 'light', label: 'White' },
 ];
 
 /** Pixels for each point of the wall's picture, as sharp as the card it goes on. */
