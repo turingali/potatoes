@@ -1,7 +1,7 @@
 import { addMonths, format, isSameMonth, setDate, startOfToday, subMonths } from 'date-fns';
 import { Image } from 'expo-image';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { useListMeals } from '@/api/generated/endpoints';
 import type { Photo } from '@/api/generated/model';
@@ -92,6 +92,12 @@ export function PhotoCalendar({ month, onMonth, onOpenDay }: Props) {
   );
 }
 
+/** As big as fits its day in its own shape. Only a very long or tall one is trimmed, so it can still be made out. */
+function photoShape({ width, height }: Photo): ViewStyle {
+  const aspectRatio = width && height ? Math.min(Math.max(width / height, 0.5), 2) : 1;
+  return aspectRatio >= 1 ? { width: '100%', aspectRatio } : { height: '100%', aspectRatio };
+}
+
 type DayProps = { day: Date; photo?: Photo; isToday: boolean; isLater: boolean; onPress: () => void };
 
 function Day({ day, photo, isToday, isLater, onPress }: DayProps) {
@@ -105,13 +111,15 @@ function Day({ day, photo, isToday, isLater, onPress }: DayProps) {
       accessibilityHint={photo ? 'Shows the photos' : 'Opens this day'}
       style={({ pressed }) => [styles.day, isLater && styles.later, pressed && styles.pressed]}>
       {photo ? (
-        <Image source={photoSource(photo)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+        <View style={[styles.photo, photoShape(photo), isToday && styles.today]}>
+          <Image source={photoSource(photo)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+        </View>
       ) : (
         <AppText variant="body" color="onBackdrop" maxFontSizeMultiplier={1.2}>
           {day.getDate()}
         </AppText>
       )}
-      {isToday ? <View style={styles.today} /> : null}
+      {isToday && !photo ? <View style={[StyleSheet.absoluteFill, styles.today]} /> : null}
     </Pressable>
   );
 }
@@ -164,7 +172,9 @@ const useStyles = themedStyles((colors) => ({
     aspectRatio: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.md,
+  },
+  photo: {
+    borderRadius: radius.sm,
     overflow: 'hidden',
   },
   later: {
@@ -174,10 +184,9 @@ const useStyles = themedStyles((colors) => ({
     opacity: faded.pressed,
   },
   today: {
-    ...StyleSheet.absoluteFill,
     borderWidth: border.picked,
     borderColor: colors.onBackdrop,
-    borderRadius: radius.md,
+    borderRadius: radius.sm,
   },
   note: {
     marginTop: spacing.sm,
