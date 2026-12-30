@@ -397,10 +397,11 @@ async function askServer(gone: () => boolean) {
         } else if (batch.length > 1) {
           const half = Math.ceil(batch.length / 2);
           batches.push(batch.slice(0, half), batch.slice(half));
-        } else {
+        } else if (done > 0) {
+          // Only when others were answered, so no food is given up on while the server is down.
           const [odd] = batch;
           odd.asks = (odd.asks ?? 0) + 1;
-          if (odd.asks >= (done > 0 ? MOST_TRIES : GIVE_UP_TRIES)) odd.isFood = false;
+          if (odd.asks >= MOST_TRIES) odd.isFood = false;
         }
       } finally {
         clearTimeout(timer);
