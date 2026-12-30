@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { Keyframe } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useListMeals } from '@/api/generated/endpoints';
 import type { Meal } from '@/api/generated/model';
@@ -35,9 +35,9 @@ export function Plate({ onPress }: { onPress: () => void }) {
       <View style={styles.rim} />
       {meal ? (
         <>
-          <Animated.View key={meal.id} entering={isNew ? drop : undefined} style={styles.food}>
+          <Dropped key={meal.id} from={isNew ? 0 : 1}>
             <Food meal={meal} />
-          </Animated.View>
+          </Dropped>
           <View style={styles.badge}>
             <View style={styles.badgeFill}>
               <Icon name="add" size={iconSize.sm} color="onAccent" />
@@ -76,12 +76,27 @@ function useLastMeal() {
 
 const loggedAt = (meal: Meal) => Date.parse(meal.createdAt);
 
-const drop = new Keyframe({
-  from: { opacity: 0, transform: [{ translateY: -190 }, { rotate: '-40deg' }, { scale: 1.5 }] },
-  60: { opacity: 1, transform: [{ translateY: 4 }, { rotate: '4deg' }, { scale: 0.94 }] },
-  80: { opacity: 1, transform: [{ translateY: -5 }, { rotate: '-1deg' }, { scale: 1.03 }] },
-  to: { opacity: 1, transform: [{ translateY: 0 }, { rotate: '0deg' }, { scale: 1 }] },
-}).duration(520);
+/** Falls onto the plate, squashes a little and settles. `from` 1, it's already there. */
+function Dropped({ from, children }: { from: 0 | 1; children: ReactNode }) {
+  const styles = useStyles();
+  const fallen = useSharedValue<number>(from);
+  useEffect(() => {
+    fallen.set(withTiming(1, { duration: 520, easing: Easing.linear }));
+  }, [fallen]);
+  const fall = useAnimatedStyle(() => {
+    const at = fallen.get();
+    const along = (values: number[]) => interpolate(at, [0, 0.6, 0.8, 1], values);
+    return {
+      opacity: Math.min(1, at * 3),
+      transform: [
+        { translateY: along([-190, 4, -5, 0]) },
+        { rotate: `${along([-40, 4, -1, 0])}deg` },
+        { scale: along([1.5, 0.94, 1.03, 1]) },
+      ],
+    };
+  });
+  return <Animated.View style={[styles.food, fall]}>{children}</Animated.View>;
+}
 
 /** China stays white in the dark. */
 const china = palettes.day;
