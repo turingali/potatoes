@@ -119,7 +119,9 @@ type sharedMacro struct {
 }
 
 type sharedPage struct {
-	Nonce       string
+	Nonce string
+	// Home is the page at the bare address, about the app itself.
+	Home        bool
 	Found       bool
 	Title       string
 	Cook        string

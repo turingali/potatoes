@@ -30,11 +30,15 @@ const (
 )
 
 // requireSession resolves `Authorization: Bearer <session token>` to a user for every
-// endpoint except the public ones (health, docs, sign-in). The bare root redirects to the docs.
+// endpoint except the public ones (health, docs, sign-in). The bare root is a page about the app.
 func (s *Server) requireSession(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
-			http.Redirect(w, r, "/docs", http.StatusFound)
+			renderShared(w, http.StatusOK, sharedPage{Nonce: shareHeaders(w), Home: true})
+			return
+		}
+		if s.hideDocs && isDocs(r.URL.Path) {
+			http.NotFound(w, r)
 			return
 		}
 		if isPublic(r.URL.Path) {
@@ -78,14 +82,18 @@ func (s *Server) userID(ctx context.Context) uuid.UUID {
 
 func isPublic(path string) bool {
 	switch path {
-	case "/health", "/auth/google", "/auth/dev", "/auth/providers",
-		"/docs", "/openapi.json", "/openapi.yaml", "/openapi-3.0.json", "/openapi-3.0.yaml":
+	case "/health", "/auth/google", "/auth/dev", "/auth/providers":
 		return true
 	}
 	// Browser sign-in: start, provider callback, finish. The admin site checks its own cookie session.
-	return strings.HasPrefix(path, "/schemas/") || strings.HasPrefix(path, "/auth/oauth/") ||
+	return isDocs(path) || strings.HasPrefix(path, "/auth/oauth/") ||
 		path == "/admin" || strings.HasPrefix(path, "/admin/") ||
 		strings.HasPrefix(path, "/r/") // shared recipes
+}
+
+// isDocs says whether this describes the API, for developers.
+func isDocs(path string) bool {
+	return path == "/docs" || strings.HasPrefix(path, "/openapi") || strings.HasPrefix(path, "/schemas/")
 }
 
 func unauthorized(w http.ResponseWriter, detail string) {

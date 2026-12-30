@@ -26,6 +26,7 @@ func optionsFromEnv(addr string) (api.Options, error) {
 	onRailway := os.Getenv("RAILWAY_ENVIRONMENT") != ""
 	opts := api.Options{
 		DevAuth:   os.Getenv("DEV_AUTH") == "1",
+		HideDocs:  onRailway,
 		PublicURL: publicURL(addr),
 		ShareURL:  os.Getenv("SHARE_URL"),
 		// The admin site (/admin): who can sign in, and the bcrypt hash of the password.
