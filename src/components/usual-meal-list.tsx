@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { describeError } from '@/api/client';
 import { useDeleteSavedMeal } from '@/api/generated/endpoints';
-import { radius, spacing } from '@/constants/theme';
+import { radius } from '@/constants/theme';
 import { formatNumber, mealTypeForTime, toDayParam } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { removeUsualMeal } from '@/lib/removed-meals';
@@ -13,14 +13,14 @@ import { deleteSavedMealPhoto, savedMealPhoto } from '@/lib/saved-meal-photos';
 import { themedStyles } from '@/lib/theme';
 import type { UsualMeal } from '@/lib/usual-meals';
 
-import { AppText } from './app-text';
 import { Button } from './button';
 import { showAlert } from './dialog';
+import { FoodPicture } from './food-picture';
+import { FoodShelf, FoodShelfSkeleton, ShelfScreen, type Room } from './food-shelf';
 import { GentleError } from './gentle-error';
-import { ListGroup, ListRow } from './list-group';
+import { ListRow } from './list-group';
 import { MealIcon } from './meal-icon';
 import { photoSource } from './meal-photo';
-import { Skeleton } from './skeleton';
 
 export const THUMB = 44;
 
@@ -28,95 +28,90 @@ type Props = {
   meals: UsualMeal[];
   pending: boolean;
   failed: boolean;
-  retry: () => void;
+  refreshing: boolean;
+  refresh: () => void;
 };
 
-/** What you usually eat, filled in from what you log. Tap one to open it, ready to log. */
-export function UsualMealList({ meals, pending, failed, retry }: Props) {
-  const styles = useStyles();
+/** What you usually eat, filled in from what you log. The one you eat most starts out big. */
+export function UsualMealList({ meals, pending, failed, refreshing, refresh }: Props) {
   const router = useRouter();
+  const confirmRemove = useRemoveMeal();
+  const screen = { refreshing, onRefresh: refresh };
 
   const open = (again: string) => {
     const now = new Date();
     router.push({ pathname: '/log-meal', params: { again, date: toDayParam(now), mealType: mealTypeForTime(now) } });
   };
 
-  if (pending) {
-    return (
-      <ListGroup>
-        {Array.from({ length: 3 }, (_, i) => (
-          <View key={i} style={styles.skeletonRow}>
-            <Skeleton height={14} width="55%" rounded={radius.sm} />
-            <Skeleton height={12} width="80%" rounded={radius.sm} />
-          </View>
-        ))}
-      </ListGroup>
-    );
-  }
+  if (pending) return <FoodShelfSkeleton {...screen} />;
   if (failed) {
     return (
-      <GentleError plain title="Your meals didn’t load" body="Pull down to refresh, or try again in a moment.">
-        <Button label="Try again" icon="refresh" variant="secondary" compact onPress={retry} />
-      </GentleError>
+      <ShelfScreen {...screen}>
+        <GentleError plain title="Your meals didn’t load" body="Pull down to refresh, or try again in a moment.">
+          <Button label="Try again" icon="refresh" variant="secondary" compact onPress={refresh} />
+        </GentleError>
+      </ShelfScreen>
     );
   }
   if (meals.length === 0) {
     return (
-      <GentleError
-        plain
-        sketch="potato"
-        title="No meals yet"
-        body="Every meal you log shows up here by itself, so next time you don’t have to type it.">
-        <Button label="Log a meal" icon="add" compact onPress={() => router.push('/log-meal')} />
-      </GentleError>
+      <ShelfScreen {...screen}>
+        <GentleError
+          plain
+          sketch="potato"
+          title="No meals yet"
+          body="Every meal you log shows up here by itself, so next time you don’t have to type it.">
+          <Button label="Log a meal" icon="add" compact onPress={() => router.push('/log-meal')} />
+        </GentleError>
+      </ShelfScreen>
     );
   }
   return (
-    <View style={styles.list}>
-      <ListGroup inset={spacing.lg + THUMB + spacing.md}>
-        {meals.map((meal) => (
-          <UsualMealRow key={meal.key} meal={meal} onPress={() => open(meal.key)} removable />
-        ))}
-      </ListGroup>
-      <AppText variant="caption" color="textSecondary" style={styles.hint}>
-        Hold a meal to remove it
-      </AppText>
-    </View>
+    <FoodShelf
+      {...screen}
+      note="Hold a meal to remove it"
+      foods={meals.map((meal) => {
+        const kcal = kcalOf(meal);
+        return {
+          key: meal.key,
+          name: meal.name,
+          detail: kcal,
+          picture: (room) => <UsualMealPicture meal={meal} room={room} />,
+          onOpen: () => open(meal.key),
+          hold: { label: 'Remove from this list', onHold: () => confirmRemove(meal) },
+          accessibilityLabel: `${meal.name}${kcal ? `, ${kcal}` : ''}`,
+        };
+      })}
+    />
   );
 }
 
-type RowProps = {
-  meal: UsualMeal;
-  onPress: () => void;
-  /** Holding it offers to take it off the list. */
-  removable?: boolean;
-};
+function UsualMealPicture({ meal, room }: { meal: UsualMeal; room: Room }) {
+  if (meal.photo) return <FoodPicture photo={meal.photo} room={room} />;
+  const kept = meal.savedId ? savedMealPhoto(meal.savedId) : null;
+  return kept ? <FoodPicture uploading={kept} room={room} /> : <MealIcon meal={meal} size={Math.min(room.width, room.height) * 0.75} />;
+}
 
-export function UsualMealRow({ meal, onPress, removable }: RowProps) {
-  const styles = useStyles();
+const kcalOf = (meal: UsualMeal) =>
+  meal.totals.itemsMissingKcal < meal.items.length ? `${formatNumber(Math.round(meal.totals.kcal))} kcal` : undefined;
+
+/** Asks, then takes a meal off the list. */
+function useRemoveMeal() {
   const queryClient = useQueryClient();
   const remove = useDeleteSavedMeal();
 
-  const items = meal.items.map((i) => i.name).join(', ');
-  const hasKcal = meal.totals.itemsMissingKcal < meal.items.length;
-  const kcal = hasKcal ? `${formatNumber(Math.round(meal.totals.kcal))} kcal` : undefined;
-  const kept = !meal.photo && meal.savedId ? savedMealPhoto(meal.savedId) : null;
-  const picture = meal.photo ? photoSource(meal.photo) : kept && { uri: kept.uri };
-
-  /** One that was never logged is only here, so it's deleted. The rest are just left out. */
-  const onlySaved = meal.times === 0 ? meal.savedId : null;
   const removeSaved = (id: string) =>
-    remove.mutate(
-      { id },
-      {
-        onSuccess: () => {
-          deleteSavedMealPhoto(id);
-          void queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
-        },
-        onError: (e) => showAlert('Couldn’t remove it', describeError(e)),
+    // Not mutate's own callbacks: removing another meal before this one is done would drop them.
+    remove.mutateAsync({ id }).then(
+      () => {
+        deleteSavedMealPhoto(id);
+        void queryClient.invalidateQueries({ queryKey: SAVED_MEALS_LIST_KEY });
       },
+      (e: unknown) => showAlert('Couldn’t remove it', describeError(e)),
     );
-  const confirmRemove = () =>
+  return (meal: UsualMeal) => {
+    // One that was never logged is only here, so it's deleted. The rest are just left out.
+    const onlySaved = meal.times === 0 ? meal.savedId : null;
     showAlert(
       `Remove “${meal.name}” from this list?`,
       onlySaved
@@ -131,6 +126,16 @@ export function UsualMealRow({ meal, onPress, removable }: RowProps) {
         },
       ],
     );
+  };
+}
+
+/** One of them as a row, for picking from while typing. */
+export function UsualMealRow({ meal, onPress }: { meal: UsualMeal; onPress: () => void }) {
+  const styles = useStyles();
+  const items = meal.items.map((i) => i.name).join(', ');
+  const kcal = kcalOf(meal);
+  const kept = !meal.photo && meal.savedId ? savedMealPhoto(meal.savedId) : null;
+  const picture = meal.photo ? photoSource(meal.photo) : kept && { uri: kept.uri };
 
   return (
     <ListRow
@@ -147,9 +152,8 @@ export function UsualMealRow({ meal, onPress, removable }: RowProps) {
       subtitle={items}
       value={kcal}
       onPress={onPress}
-      accessibilityLabel={`${removable ? '' : 'Log '}${meal.name}${kcal ? `, ${kcal}` : ''}: ${items}`}
-      accessibilityHint={removable ? 'Opens it ready to log' : 'Logs it with the same numbers as last time'}
-      hold={removable ? { label: 'Remove from this list', onHold: confirmRemove } : undefined}
+      accessibilityLabel={`Log ${meal.name}${kcal ? `, ${kcal}` : ''}: ${items}`}
+      accessibilityHint="Logs it with the same numbers as last time"
     />
   );
 }
@@ -162,16 +166,5 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceMuted,
-  },
-  list: {
-    gap: spacing.md,
-  },
-  hint: {
-    textAlign: 'center',
-  },
-  skeletonRow: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
   },
 }));
