@@ -131,10 +131,10 @@ async function work() {
   }
 }
 
-/** Waits for the cutting tool, up to five minutes. False if this phone can't have it, or not yet. */
-export async function modelReady(): Promise<boolean> {
+/** Waits for the cutting tool, up to five minutes. False if this phone can't have it, not yet, or `stop` says to give up. */
+export async function modelReady(stop = () => false): Promise<boolean> {
   if (!PhotoCutout) return false;
-  for (let i = 0; i < MODEL_CHECKS; i++) {
+  for (let i = 0; i < MODEL_CHECKS && !stop(); i++) {
     if (await PhotoCutout.prepare()) return true;
     step = 'Waiting for Google Play to download the cutting tool';
     await new Promise((done) => setTimeout(done, MODEL_CHECK_MS));

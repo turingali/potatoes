@@ -4,3 +4,5 @@
 -keep class com.google.android.datatransport.cct.CctBackendFactory { <init>(); }
 -keep class com.google.mlkit.** { *; }
 -keep class com.google.android.gms.internal.mlkit_** { *; }
+# Its native code finds this one by name.
+-keep class com.google.android.libraries.vision.visionkit.pipeline.PipelineException { *; }

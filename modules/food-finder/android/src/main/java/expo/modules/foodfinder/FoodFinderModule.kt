@@ -10,6 +10,8 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.system.Os
 import android.system.OsConstants
+import android.util.AtomicFile
+import android.util.Log
 import android.util.Size
 import android.view.WindowManager
 import androidx.exifinterface.media.ExifInterface
@@ -25,6 +27,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.io.FileDescriptor
+import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
@@ -38,6 +41,8 @@ import kotlinx.coroutines.withContext
 private const val LOOK_AT = 256
 /** The camera's own small copy is used if it's at least this long. */
 private const val SMALLEST_COPY = 200
+/** ML Kit refuses anything thinner, like a very long panorama made small. */
+private const val THINNEST = 32
 private const val AT_ONCE = 4
 private const val TIMEOUT_SECONDS = 30L
 
@@ -53,10 +58,31 @@ class FoodFinderModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("FoodFinder")
 
-    /** Where cut-outs of gallery photos are kept: Android doesn't back this up, so they stay on the phone. */
-    Constant("folder") { Uri.fromFile(File(context.noBackupFilesDir, "food-wall")).toString() }
+    /** Where cut-outs of gallery photos are kept. The app's own file functions can't make files here, so that's done below. */
+    Constant("folder") { Uri.fromFile(folder()).toString() }
 
-    Constant("atOnce") { AT_ONCE }
+    /** What was found so far, as it was last kept. */
+    Function("readWall") {
+      val file = wallFile()
+      if (file.baseFile.exists()) String(file.readFully()) else null
+    }
+
+    /** All of it or none of it, even if the app is closed halfway. */
+    Function("keepWall") { wall: String ->
+      val file = wallFile()
+      val stream = file.startWrite()
+      try {
+        stream.write(wall.toByteArray())
+        file.finishWrite(stream)
+      } catch (e: IOException) {
+        file.failWrite(stream)
+        throw e
+      }
+    }
+
+    Function("deleteCut") { name: String -> File(folder(), name).delete() }
+
+    Function("deleteAll") { folder().deleteRecursively() }
 
     /** Every photo the app may see, newest first, without screenshots. */
     AsyncFunction("photos") Coroutine { ->
@@ -89,6 +115,11 @@ class FoodFinderModule : Module() {
       while (true) (idle.poll() ?: break).close()
     }
   }
+
+  /** Android doesn't back this up, so what's in it stays on the phone. */
+  private fun folder() = File(context.noBackupFilesDir, "food-wall").apply { mkdirs() }
+
+  private fun wallFile() = AtomicFile(File(folder(), "wall.json"))
 
   private fun photos(): Map<String, Any> {
     val columns = mutableListOf(
@@ -136,12 +167,17 @@ class FoodFinderModule : Module() {
     val opened = SystemClock.elapsedRealtimeNanos()
     val openMs = (opened - start) / 1e6
     if (image == null) return Look(id, food = false, unreadable = true, openMs, 0.0)
+    if (minOf(image.width, image.height) < THINNEST) return Look(id, food = false, unreadable = false, openMs, 0.0)
 
     val labeler = idle.poll() ?: ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
     try {
       val labels = Tasks.await(labeler.process(image), TIMEOUT_SECONDS, TimeUnit.SECONDS)
       val food = isFood(labels.associate { it.text to it.confidence })
       return Look(id, food, unreadable = false, openMs, (SystemClock.elapsedRealtimeNanos() - opened) / 1e6)
+    } catch (e: Exception) {
+      // One odd photo doesn't stop the rest.
+      Log.w("FoodFinder", "Could not check a photo", e)
+      return Look(id, food = false, unreadable = true, openMs, (SystemClock.elapsedRealtimeNanos() - opened) / 1e6)
     } finally {
       idle.add(labeler)
     }

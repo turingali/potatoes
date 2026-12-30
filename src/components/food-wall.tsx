@@ -12,12 +12,15 @@ import { layOut, type WallShape } from '@/lib/wall-layout';
 type Props = {
   foods: WallFood[];
   shape: WallShape;
+  /** More food is on its way. */
+  growing: boolean;
   onOpen: (food: WallFood) => void;
 };
 
 const MOST_ZOOM = 7;
 /** Foods are loaded this big and drawn smaller, so they're still sharp zoomed in. Smaller when there are many, to fit in memory. */
-const boxFor = (count: number) => (count > 800 ? 44 : count > 250 ? 64 : 110);
+const boxFor = (count: number) => (count > 2000 ? 32 : count > 800 ? 44 : count > 250 ? 64 : 110);
+const MOST_SLIDING = 150;
 /** Easy to tap, however small. */
 const FINGER = 18;
 
@@ -28,10 +31,12 @@ const chance = (id: number, salt: number) => {
 };
 
 /** Every food at once. Pinch to look closer, drag to move around, tap one to open it. */
-export function FoodWall({ foods, shape, onOpen }: Props) {
+export function FoodWall({ foods, shape, growing, onOpen }: Props) {
   const [area, setArea] = useState({ width: 0, height: 0 });
   const { width, height } = area;
   const { spots, size } = useMemo(() => layOut(foods.length, shape, width, height), [foods.length, shape, width, height]);
+  // A big wall that keeps growing would never stop moving.
+  const slides = !useReducedMotion() && !(growing && foods.length > MOST_SLIDING);
   const box = boxFor(foods.length);
 
   const zoom = useSharedValue(1);
@@ -52,9 +57,9 @@ export function FoodWall({ foods, shape, onOpen }: Props) {
     y.set(Math.min(roomY, Math.max(-roomY, toY)));
   };
 
-  const open = (atX: number, atY: number) => {
+  const open = (atX: number, atY: number, zoomed: number) => {
     let nearest = -1;
-    let least = Math.max(size * 0.6, FINGER);
+    let least = Math.max(size * 0.6, FINGER / zoomed);
     spots.forEach((spot, i) => {
       const away = Math.hypot(spot.x - atX, spot.y - atY);
       if (away < least) {
@@ -85,7 +90,7 @@ export function FoodWall({ foods, shape, onOpen }: Props) {
   const tap = useTapGesture({
     maxDistance: 8,
     onActivate: (e) => {
-      scheduleOnRN(open, (e.x - width / 2 - x.get()) / zoom.get(), (e.y - height / 2 - y.get()) / zoom.get());
+      scheduleOnRN(open, (e.x - width / 2 - x.get()) / zoom.get(), (e.y - height / 2 - y.get()) / zoom.get(), zoom.get());
     },
   });
   const gesture = useSimultaneousGestures(pinch, pan, tap);
@@ -101,7 +106,7 @@ export function FoodWall({ foods, shape, onOpen }: Props) {
         onLayout={(e) => setArea({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
         <Animated.View style={[styles.middle, camera]}>
           {foods.map((food, i) =>
-            spots[i] ? <Piece key={food.id} food={food} x={spots[i].x} y={spots[i].y} size={size} box={box} onOpen={onOpen} /> : null,
+            spots[i] ? <Piece key={food.id} food={food} x={spots[i].x} y={spots[i].y} size={size} box={box} slides={slides} onOpen={onOpen} /> : null,
           )}
         </Animated.View>
       </View>
@@ -109,10 +114,10 @@ export function FoodWall({ foods, shape, onOpen }: Props) {
   );
 }
 
-type PieceProps = { food: WallFood; x: number; y: number; size: number; box: number; onOpen: (food: WallFood) => void };
+type PieceProps = { food: WallFood; x: number; y: number; size: number; box: number; slides: boolean; onOpen: (food: WallFood) => void };
 
 /** One food. It pops up where it belongs, and slides when that changes. */
-const Piece = memo(function Piece({ food, x, y, size, box, onOpen }: PieceProps) {
+const Piece = memo(function Piece({ food, x, y, size, box, slides, onOpen }: PieceProps) {
   const reduceMotion = useReducedMotion();
   const scale = (size * (0.85 + chance(food.id, 1) * 0.35)) / box;
   const turn = (chance(food.id, 2) - 0.5) * 28;
@@ -132,7 +137,7 @@ const Piece = memo(function Piece({ food, x, y, size, box, onOpen }: PieceProps)
           top: -box / 2,
           transform: [{ translateX: x }, { translateY: y }, { rotate: `${turn}deg` }, { scale }],
           transitionProperty: 'transform',
-          transitionDuration: reduceMotion ? 0 : 600,
+          transitionDuration: slides ? 500 : 0,
           transitionTimingFunction: 'ease-out',
         },
       ]}>

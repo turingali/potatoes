@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { AppState, Linking, Pressable, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -48,12 +48,20 @@ export default function FoodWallScreen() {
   const [removed, setRemoved] = useState<WallFood | null>(null);
 
   const allowed = access === 'all' || access === 'some';
+  // Also after coming back, from the phone's settings or from taking a photo.
   useEffect(() => {
-    if (canFindFood) void galleryAccess().then(setAccess);
+    if (!canFindFood) return;
+    const look = async () => {
+      const now = await galleryAccess();
+      setAccess(now);
+      if (now !== 'none') void lookForFood();
+    };
+    void look();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void look();
+    });
+    return () => subscription.remove();
   }, []);
-  useEffect(() => {
-    if (allowed) void lookForFood();
-  }, [allowed]);
 
   const ask = async () => {
     const answer = await askForGallery();
@@ -70,7 +78,7 @@ export default function FoodWallScreen() {
 
   const openFood = useCallback((food: WallFood) => setOpen(food), []);
   const resting = wall.step === 'resting';
-  const shapes = resting && wall.foods.length >= ENOUGH_FOR_SHAPES;
+  const shapes = wall.foods.length >= ENOUGH_FOR_SHAPES;
 
   return (
     <GestureHandlerRootView style={[styles.page, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -88,12 +96,12 @@ export default function FoodWallScreen() {
           <GentleError
             plain
             sketch="potato"
-            title="No food photos yet"
-            body={access === 'some' ? 'There’s no food in the photos you picked.' : 'Take a photo of what you eat and it shows up here.'}
+            title={wall.left ? 'Nothing for the wall yet' : 'No food photos yet'}
+            body={wall.left ? `Found ${things(wall.left, 'food photo')}, but none could be cut out.` : access === 'some' ? 'There’s no food in the photos you picked.' : 'Take a photo of what you eat and it shows up here.'}
           />
         </View>
       ) : (
-        <FoodWall foods={wall.foods} shape={shapes ? shape : 'pile'} onOpen={openFood} />
+        <FoodWall foods={wall.foods} shape={shapes ? shape : 'pile'} growing={!resting} onOpen={openFood} />
       )}
 
       {allowed ? (
@@ -110,7 +118,7 @@ export default function FoodWallScreen() {
               }}
             />
           ) : null}
-          {shapes ? (
+          {shapes && resting ? (
             <View style={styles.shapes}>
               {SHAPES.map(({ key, label }) => (
                 <Chip key={key} label={label} selected={key === shape} onPress={() => setShape(key)} />
@@ -160,7 +168,7 @@ function Status({ wall, onRetry }: { wall: Wall; onRetry: () => void }) {
   if (step !== 'resting') {
     const doing =
       step === 'finding'
-        ? `Looking… ${formatNumber(done)} of ${formatNumber(total)}`
+        ? total === 0 ? 'Looking…' : `Looking… ${formatNumber(done)} of ${formatNumber(total)}`
         : step === 'cutting'
           ? `Cutting out… ${formatNumber(done)} of ${formatNumber(total)}`
           : 'Google Play is fetching the cutting tool…';

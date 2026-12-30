@@ -191,7 +191,7 @@ export function LiftSheet<T>({
           <View
             style={[styles.title, { paddingTop: insets.top + spacing.lg }]}
             onLayout={(e) => setTitleBottom(e.nativeEvent.layout.height)}>
-            <Animated.Text accessibilityRole="header" style={[typography.title, titleStyle]}>
+            <Animated.Text accessibilityRole="header" style={[typography.title, styles.name, titleStyle]}>
               {title}
             </Animated.Text>
             {action ? (
@@ -258,6 +258,9 @@ const useStyles = themedStyles((colors) => ({
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
+  },
+  name: {
+    flexShrink: 1,
   },
   behind: {
     position: 'absolute',

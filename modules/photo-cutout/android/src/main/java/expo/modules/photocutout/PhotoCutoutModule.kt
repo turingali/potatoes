@@ -29,6 +29,8 @@ import kotlinx.coroutines.withContext
 private const val LOOK_AT = 1024
 /** Longest side of a finished cut-out: sharp as the big dish on Saved. */
 private const val CUTOUT = 640
+/** ML Kit refuses anything thinner. */
+private const val THINNEST = 32
 private const val TIMEOUT_SECONDS = 30L
 
 /** Cuts what's in front out of a photo, on the phone. The model comes from Google Play services. */
@@ -77,6 +79,7 @@ class PhotoCutoutModule : Module() {
 
   private fun cutOut(from: String, to: String): Map<String, Int>? {
     val photo = read(from) ?: throw UnreadablePhotoException()
+    if (minOf(photo.width, photo.height) < THINNEST) return null
     val result = Tasks.await(segmenter().process(InputImage.fromBitmap(photo, 0)), TIMEOUT_SECONDS, TimeUnit.SECONDS)
     val buffer = result.foregroundConfidenceMask ?: return null
     val confidence = FloatArray(photo.width * photo.height)

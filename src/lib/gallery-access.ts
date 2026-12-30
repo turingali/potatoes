@@ -12,10 +12,16 @@ export async function galleryAccess(): Promise<GalleryAccess> {
   return SOME && (await PermissionsAndroid.check(SOME)) ? 'some' : 'none';
 }
 
+/** Nobody answers this fast: the phone said no without asking. */
+const TOO_FAST_MS = 500;
+
 /** Asks for the gallery. Asking again after "some" lets the person pick more. "blocked" means only the phone's settings can allow it now. */
 export async function askForGallery(): Promise<GalleryAccess> {
+  const askedAt = Date.now();
   const answers = await PermissionsAndroid.requestMultiple(SOME ? [ALL, SOME] : [ALL]);
+  const answeredIn = Date.now() - askedAt;
   const access = await galleryAccess();
   if (access !== 'none') return access;
-  return answers[ALL] === 'never_ask_again' ? 'blocked' : 'none';
+  // Closing the question without answering also comes back as never_ask_again.
+  return answers[ALL] === 'never_ask_again' && answeredIn < TOO_FAST_MS ? 'blocked' : 'none';
 }
