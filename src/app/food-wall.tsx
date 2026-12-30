@@ -112,7 +112,7 @@ export default function FoodWallScreen() {
 
       {allowed ? (
         <View style={styles.footer}>
-          <Status wall={wall} onRetry={() => void lookForFood()} />
+          <Status wall={wall} limited={access === 'some'} onRetry={() => void lookForFood()} />
           {removed ? (
             <Button
               compact
@@ -170,9 +170,9 @@ function Ask({ onAsk }: { onAsk: () => void }) {
 }
 
 /** What the phone is doing, then what it found and how long that took. */
-function Status({ wall, onRetry }: { wall: Wall; onRetry: () => void }) {
+function Status({ wall, limited, onRetry }: { wall: Wall; limited: boolean; onRetry: () => void }) {
   const styles = useStyles();
-  const { step, done, total, problem, timings, foods, photos, left } = wall;
+  const { step, done, total, problem, timings, foods, photos } = wall;
   if (step !== 'resting') {
     const doing =
       step === 'finding'
@@ -196,16 +196,17 @@ function Status({ wall, onRetry }: { wall: Wall; onRetry: () => void }) {
       </>
     );
   }
-  if (foods.length === 0) return null;
+  if (foods.length === 0 && !wall.gallery) return null;
+  const checked = photos - (wall.gallery?.unchecked ?? 0);
   return (
     <Pressable
-      disabled={!timings}
-      onPress={() => timings && showAlert('How long it took', timingsInWords(timings, left))}
-      accessibilityRole={timings ? 'button' : 'text'}
-      accessibilityHint={timings ? 'Shows how long each step took' : undefined}
+      disabled={!timings && !wall.gallery}
+      onPress={() => showAlert('Photo scan', scanDetails(wall, limited))}
+      accessibilityRole="button"
+      accessibilityHint="Shows which photos were checked and how long it took"
       style={({ pressed }) => [styles.status, pressed && styles.pressed]}>
       <AppText variant="row" style={styles.words}>
-        {things(foods.length, 'food')} from {things(photos, 'photo')}
+        {things(foods.length, 'food')} · {things(checked, 'photo')} checked
       </AppText>
       {timings ? (
         <AppText variant="caption" color="textSecondary" style={styles.words}>
@@ -216,12 +217,27 @@ function Status({ wall, onRetry }: { wall: Wall; onRetry: () => void }) {
   );
 }
 
-function timingsInWords(t: Timings, left: number) {
+function scanDetails({ gallery, photos, timings, left, rejected }: Wall, limited: boolean) {
+  const lines: string[] = [];
+  if (gallery) {
+    const { screenshots, gifs, unchecked } = gallery;
+    const total = photos + screenshots + (gifs ?? 0);
+    lines.push(gifs === undefined ? 'GIFs are excluded.' : `Android made ${things(total, 'image')} available on this phone.`);
+    lines.push(limited ? 'Only the photos you selected are visible.' : 'Only local images available to this app are visible.');
+    lines.push(`Checked: ${things(photos - unchecked, 'photo')}, including earlier scans. Skipped: ${things(screenshots, 'screenshot')}${gifs === undefined ? '' : ` and ${things(gifs, 'GIF')}`}.`);
+    if (unchecked) lines.push(`Not checked yet: ${things(unchecked, 'photo')}. We’ll try again next time.`);
+  }
+  if (left) lines.push(`Couldn’t cut out ${things(left, 'food photo')}.`);
+  if (rejected) lines.push(`Left out after a second food check: ${things(rejected, 'cutout')}.`);
+  if (timings) lines.push(timingsInWords(timings));
+  return lines.join('\n\n');
+}
+
+function timingsInWords(t: Timings) {
   const each = (ms: number, n: number) => `${Math.round(ms / Math.max(n, 1))} ms`;
   return [
     `Finding: ${things(t.photos, 'photo')} in ${duration(t.findMs)}, or ${each(t.findMs, t.photos)} a photo. Several go at once: one takes ${each(t.openMs, t.photos)} to open and ${each(t.lookMs, t.photos)} to check.`,
     `Cutting: ${things(t.cuts, 'food')}, the last one done ${duration(t.allMs)} after the start. One takes ${each(t.cutMs, t.cuts)}.`,
-    `Left out: ${things(left, 'food photo')} that couldn’t be cut out, and ${things(t.screenshots, 'screenshot')}.`,
   ].join('\n\n');
 }
 

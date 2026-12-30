@@ -13,10 +13,34 @@ import org.tensorflow.lite.Interpreter
 
 private const val SIDE = 160
 private const val FEATURES = 1280
+private const val OBJECTS = 5
+private const val CLASSES = OBJECTS + 49
+private const val LOGIT_STEP = 0.00008980513f
 
 internal class FoodModel(assets: AssetManager) {
   val meal = weights(assets, "food.weights", 1)
   val individual = weights(assets, "produce.weights", 10)
+  private val bias = IntArray(CLASSES)
+  private val categories = ByteArray(CLASSES * FEATURES)
+
+  init {
+    val bytes = assets.open("objects.weights").use { it.readBytes() }
+    val data = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+    for (i in bias.indices) bias[i] = data.int
+    data.get(categories)
+  }
+
+  fun looksLikePackagingOrGear(features: ByteArray): Boolean {
+    var objectScore = Int.MIN_VALUE
+    var foodScore = Int.MIN_VALUE
+    for (i in bias.indices) {
+      var total = bias[i]
+      val offset = i * FEATURES
+      for (j in features.indices) total += categories[offset + j] * (features[j].toInt() + 128)
+      if (i < OBJECTS) objectScore = maxOf(objectScore, total) else foodScore = maxOf(foodScore, total)
+    }
+    return (objectScore - foodScore) * LOGIT_STEP >= 1f
+  }
 
   private fun weights(assets: AssetManager, name: String, count: Int) = FloatArray((FEATURES + 1) * count).also { values ->
     val bytes = assets.open(name).use { it.readBytes() }
@@ -70,11 +94,11 @@ internal class FoodClassifier(private val model: FoodModel) : AutoCloseable {
     }
     if (squared == 0) return false
     val length = sqrt(squared.toFloat())
-    if (score(model.meal, 0, length) > (if (sticker) 0.4f else 0.6f)) return true
-    for (offset in model.individual.indices step (FEATURES + 1)) {
-      if (score(model.individual, offset, length) > 1f) return true
+    val meal = score(model.meal, 0, length) > (if (sticker) 0.4f else 0.6f)
+    if (!meal && (model.individual.indices step (FEATURES + 1)).none { score(model.individual, it, length) > 1f }) {
+      return false
     }
-    return false
+    return !sticker || !model.looksLikePackagingOrGear(output[0])
   }
 
   private fun score(weights: FloatArray, offset: Int, length: Float): Float {

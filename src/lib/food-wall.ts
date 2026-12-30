@@ -13,7 +13,7 @@ const FoodFinder = requireOptionalNativeModule<{
   keepWall(wall: string): void;
   deleteCut(name: string): void;
   deleteAll(): void;
-  photos(): Promise<{ ids: number[]; taken: number[]; screenshots: number }>;
+  photos(): Promise<{ ids: number[]; taken: number[]; screenshots: number; gifs?: number }>;
   check(ids: number[]): Promise<{ food: number[]; unreadable: number[]; openMs: number; lookMs: number }>;
   keepAwake(on: boolean): void;
   /** Each place is [x, y, longest side, degrees], from the top left, in pixels. Not in 0.1.39. */
@@ -56,6 +56,7 @@ export type Timings = {
 
 type Kept = {
   foodModel?: number;
+  gallery?: GalleryCounts;
   /** Photos that aren't food, by id and time. */
   checked: string[];
   foods: Food[];
@@ -69,11 +70,15 @@ export type WallFood = { id: number; taken: number; uri: string; width: number; 
 
 type Progress = Pick<Wall, 'step' | 'done' | 'total' | 'problem'>;
 
+type GalleryCounts = { screenshots: number; gifs?: number; unchecked: number };
+
 export type Wall = {
+  gallery?: GalleryCounts;
   /** Newest first. */
   foods: WallFood[];
   /** Food photos nothing good could be cut out of. */
   left: number;
+  rejected: number;
   /** Photos in the gallery. */
   photos: number;
   step: 'resting' | 'finding' | 'waiting' | 'cutting';
@@ -99,7 +104,7 @@ const GIVE_UP_TRIES = 10;
 const KEEP_EVERY_MS = 4_000;
 
 const RESTING: Progress = { step: 'resting', done: 0, total: 0, problem: null };
-const EMPTY: Wall = { ...RESTING, foods: [], left: 0, photos: 0 };
+const EMPTY: Wall = { ...RESTING, foods: [], left: 0, rejected: 0, photos: 0 };
 const keyOf = (id: number, taken: number) => `${id}:${taken}`;
 
 let kept: Kept | undefined;
@@ -155,9 +160,11 @@ function draw(): Wall {
   const { foods, photos = 0, timings } = mine;
   return {
     ...progress,
+    gallery: mine.gallery,
     photos,
     foods: foods.flatMap(onWall),
     left: foods.filter((f) => f.cut === null && !f.notFood && !f.rejected).length,
+    rejected: foods.filter((f) => f.rejected).length,
     timings,
   };
 }
@@ -242,6 +249,7 @@ export async function lookForFood() {
     const fresh = gallery.ids.filter((id) => !known.has(keyOf(id, taken.get(id)!)));
     const uncut = mine.foods.filter((f) => f.cut === undefined && !f.notFood);
     mine.photos = gallery.ids.length;
+    mine.gallery = { screenshots: gallery.screenshots, gifs: gallery.gifs, unchecked: fresh.length };
     progress = { ...progress, problem: null };
     if (fresh.length === 0 && uncut.length === 0) return;
     show({ step: 'finding', done: 0, total: fresh.length });
@@ -262,6 +270,7 @@ export async function lookForFood() {
         // One that can't be opened now is tried again next time.
         const skip = new Set(unreadable);
         unread += unreadable.length;
+        mine.gallery.unchecked -= batch.length - unreadable.length;
         const found = batch.filter((id) => isFood.has(id)).map((id): Food => ({ id, taken: taken.get(id)! }));
         mine.checked.push(...batch.filter((id) => !isFood.has(id) && !skip.has(id)).map((id) => keyOf(id, taken.get(id)!)));
         mine.foods.push(...found);

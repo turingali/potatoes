@@ -54,7 +54,7 @@ class FoodFinderModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("FoodFinder")
-    Constant("foodModel") { 1 }
+    Constant("foodModel") { 2 }
 
     /** Where cut-outs of gallery photos are kept. The app's own file functions can't make files here, so that's done below. */
     Constant("folder") { Uri.fromFile(folder()).toString() }
@@ -142,7 +142,7 @@ class FoodFinderModule : Module() {
   private fun wallFile() = AtomicFile(File(folder(), "wall.json"))
 
   private fun photos(): Map<String, Any> {
-    val columns = mutableListOf(
+    val columns = arrayOf(
       MediaStore.Images.Media._ID,
       MediaStore.Images.Media.DATE_TAKEN,
       MediaStore.Images.Media.DATE_ADDED,
@@ -150,14 +150,19 @@ class FoodFinderModule : Module() {
       MediaStore.Images.Media.DISPLAY_NAME,
       MediaStore.Images.Media.BUCKET_DISPLAY_NAME
     )
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) columns += MediaStore.Images.Media.RELATIVE_PATH
     val found = ArrayList<Pair<Double, Double>>()
     var screenshots = 0
-    context.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, columns.toTypedArray(), null, null, null)
+    var gifs = 0
+    val screenshot = Regex("""^screen[ _-]?shot[ _-]*\d""", RegexOption.IGNORE_CASE)
+    context.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, columns, null, null, null)
       ?.use { row ->
         while (row.moveToNext()) {
-          if (row.getString(3) == "image/gif") continue
-          if ((4 until columns.size).any { row.getString(it)?.contains("screenshot", ignoreCase = true) == true }) {
+          if (row.getString(3) == "image/gif") {
+            gifs += 1
+            continue
+          }
+          if (row.getString(5).equals("Screenshots", ignoreCase = true) ||
+            screenshot.containsMatchIn(row.getString(4).orEmpty())) {
             screenshots += 1
             continue
           }
@@ -166,7 +171,7 @@ class FoodFinderModule : Module() {
         }
       } ?: throw UnreadableGalleryException()
     found.sortByDescending { it.second }
-    return mapOf("ids" to found.map { it.first }, "taken" to found.map { it.second }, "screenshots" to screenshots)
+    return mapOf("ids" to found.map { it.first }, "taken" to found.map { it.second }, "screenshots" to screenshots, "gifs" to gifs)
   }
 
   private fun pictures(dir: File) = dir.listFiles { file -> file.name.startsWith("wall-") }.orEmpty()

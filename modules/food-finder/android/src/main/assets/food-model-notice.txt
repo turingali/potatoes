@@ -11,5 +11,9 @@ photos from rajistics/indian_food_images and 207 negative examples
 (COCO photos, COCO object crops and text). produce.weights holds ten
 individual food classes scored against a non-food class, fitted on 179 food
 and 203 non-food COCO masks. No user photos are included.
-The weights are little-endian floats, intercept first, for an L2-normalized
-vector. See food-model-license.txt for the base model license.
+These two files use little-endian floats, intercept first, for an L2-normalized
+vector. objects.weights retains 54 original classifier rows for a second
+opinion on stickers (little-endian int32 biases then signed int8 rows):
+478,588,636,728,790
+versus 923 through 969 except 958, then 505,809,849. No extra image pass.
+See food-model-license.txt for the base model license.

@@ -15,6 +15,9 @@ class Classifier:
         self.target = self.model.get_output_details()[0]["index"]
         self.meal = np.fromfile(assets / "food.weights", "<f")
         self.objects = np.fromfile(assets / "produce.weights", "<f").reshape(10, 1281)
+        data = (assets / "objects.weights").read_bytes()
+        self.bias = np.frombuffer(data, "<i4", count=54)
+        self.categories = np.frombuffer(data, "i1", offset=54 * 4).reshape(54, 1280).astype("i4")
 
     def vector(self, path):
         with Image.open(path) as image:
@@ -28,12 +31,17 @@ class Classifier:
         self.model.set_tensor(self.source, np.asarray(tile)[None])
         self.model.invoke()
         x = self.model.get_tensor(self.target)[0].astype("f") + 128
-        return x / max(np.linalg.norm(x), 1)
+        return x
 
     def accepts(self, path, sticker):
-        x = self.vector(path)
+        raw = self.vector(path)
+        x = raw / max(np.linalg.norm(raw), 1)
         score = self.meal[0] + x @ self.meal[1:]
-        return score > (0.4 if sticker else 0.6) or (self.objects[:, 0] + self.objects[:, 1:] @ x).max() > 1
+        accepted = score > (0.4 if sticker else 0.6) or (self.objects[:, 0] + self.objects[:, 1:] @ x).max() > 1
+        if not sticker or not accepted:
+            return accepted
+        logits = self.bias + self.categories @ raw.astype("i4")
+        return (logits[:5].max() - logits[5:].max()) * 0.00008980513 < 1
 
 
 if __name__ == "__main__":
