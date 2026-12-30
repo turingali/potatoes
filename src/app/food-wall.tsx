@@ -12,7 +12,7 @@ import { FoodWall } from '@/components/food-wall';
 import { GentleError } from '@/components/gentle-error';
 import { HandText } from '@/components/hand-drawn';
 import { RoundButton } from '@/components/round-button';
-import { WallShareSheet } from '@/components/share-card/wall-share-sheet';
+import { ShareButton } from '@/components/share-button';
 import { WallFoodSheet } from '@/components/wall-food-sheet';
 import { BAR_TITLE, faded, size, spacing } from '@/constants/theme';
 import { agreeToChecks, canDrawWall, canFindFood, lookForFood, moveFood, setNotFood, tidyPile, useFoodWall, type Timings, type Wall, type WallFood } from '@/lib/food-wall';
@@ -48,7 +48,6 @@ export default function FoodWallScreen() {
   const [access, setAccess] = useState<GalleryAccess | undefined>(canFindFood ? undefined : 'none');
   const [shape, setShape] = useState<WallShape>('pile');
   const [open, setOpen] = useState<WallFood | null>(null);
-  const [sharing, setSharing] = useState(false);
   const [removed, setRemoved] = useState<WallFood | null>(null);
 
   const allowed = (access === 'all' || access === 'some') && !wall.mustAgree;
@@ -94,9 +93,6 @@ export default function FoodWallScreen() {
         <HandText size={BAR_TITLE} accessibilityRole="header" style={styles.title} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>
           {allowed ? 'Everything you ate' : ''}
         </HandText>
-        {canShareTo && canDrawWall && resting && wall.foods.length > 0 ? (
-          <RoundButton icon="share" label="Share your wall" onPress={() => setSharing(true)} />
-        ) : null}
         <RoundButton icon="close" label="Close" onPress={() => router.back()} />
       </View>
 
@@ -116,6 +112,9 @@ export default function FoodWallScreen() {
 
       {allowed ? (
         <View style={styles.footer}>
+          {canShareTo && canDrawWall && resting && wall.foods.length > 0 ? (
+            <ShareButton hint="Share your wall" onPress={() => router.push({ pathname: '/share-wall', params: { shape } })} />
+          ) : null}
           <Status wall={wall} limited={access === 'some'} onRetry={() => void lookForFood()} />
           {removed ? (
             <Button
@@ -138,8 +137,6 @@ export default function FoodWallScreen() {
           {resting && access === 'some' && wall.canAddPhotos ? <Button compact variant="ghost" label="Choose more photos" onPress={() => void ask()} /> : null}
         </View>
       ) : null}
-
-      {sharing ? <WallShareSheet foods={wall.foods} shape={shape} onClose={() => setSharing(false)} /> : null}
 
       {open ? (
         <WallFoodSheet

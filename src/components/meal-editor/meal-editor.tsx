@@ -13,6 +13,7 @@ import { HandButton } from '@/components/hand-button';
 import { HandText } from '@/components/hand-drawn';
 import { macroA11y, MacroNotes } from '@/components/macro-line';
 import { usePhotoPicker } from '@/components/meal-photo';
+import { ShareButton } from '@/components/share-button';
 import { SheetFrame } from '@/components/sheet-frame';
 import { fonts, size, spacing } from '@/constants/theme';
 import {
@@ -371,11 +372,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
             </PhotoFrame>
           </View>
         </View>
-        {meal ? (
-          <View style={styles.centered}>
-            <HandButton label="Share" hint="Share this meal as a picture" onPress={share} disabled={busy} />
-          </View>
-        ) : null}
+        {meal ? <ShareButton hint="Share this meal as a picture" onPress={share} disabled={busy} /> : null}
         {photoPicker.error ? (
           <AppText variant="caption" color="danger" accessibilityLiveRegion="polite">
             {photoPicker.error}
@@ -411,7 +408,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
         </View>
 
         {meal ? (
-          <View style={styles.centered}>
+          <View style={styles.deleteRow}>
             <HandButton
               label={deleting ? 'Deleting…' : 'Delete'}
               hint="Delete meal"
@@ -480,7 +477,7 @@ const useStyles = themedStyles((colors) => ({
   error: {
     alignSelf: 'stretch',
   },
-  centered: {
+  deleteRow: {
     alignItems: 'center',
   },
 }));

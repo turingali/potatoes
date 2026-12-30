@@ -49,7 +49,7 @@ type Events = {
   recipe_edited: Record<string, never>;
   recipe_deleted: Record<string, never>;
   recipe_shared: { on: boolean };
-  recipe_sent: { to: 'whatsapp' | 'copy' | 'other' };
+  recipe_sent: { to: 'copy' | 'other' };
 };
 
 /** Records one product event. Properties are counts and flags only, never user content. */

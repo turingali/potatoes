@@ -15,6 +15,7 @@ import { ListGroup } from '@/components/list-group';
 import { photoSource } from '@/components/meal-photo';
 import { Print } from '@/components/print';
 import { SegmentedControl } from '@/components/segmented-control';
+import { ShareButton } from '@/components/share-button';
 import { border, faded, iconSize, radius, size, spacing } from '@/constants/theme';
 import { formatAmount, formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
@@ -39,6 +40,15 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
   const [servings, setServings] = useState(recipe.servings);
   const [celebrating, setCelebrating] = useState(justSaved);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  /** Your own recipe has a page to send; one from a video goes as a picture. */
+  const share = () => {
+    if (recipe.written) {
+      router.push({ pathname: '/share-recipe', params: { id: recipe.id } });
+      return;
+    }
+    handOver(dishFromRecipe(recipe));
+    router.push('/share-dish');
+  };
   const factor = servings / recipe.servings;
 
   const cover = recipe.cover ?? recipe.images[0];
@@ -87,6 +97,8 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
             <SourceLink recipe={recipe} />
           </View>
         )}
+
+        <ShareButton hint={`Share ${recipe.title}`} onPress={share} />
 
         <NutritionCard recipe={recipe} />
 
@@ -156,36 +168,12 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
 
       <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
         <View style={styles.flex}>
-          {recipe.written ? (
-            <Button
-              label="Share"
-              icon="share"
-              onPress={() => router.push({ pathname: '/share-recipe', params: { id: recipe.id } })}
-            />
-          ) : save.saved ? (
+          {save.saved ? (
             <Button label="Saved · View in Saved" icon="check" variant="secondary" onPress={() => router.push('/saved')} />
           ) : (
             <Button label="Save as meal" icon="bookmark" onPress={save.run} loading={save.pending} />
           )}
         </View>
-        {recipe.written ? (
-          <IconButton
-            icon={save.saved ? 'check' : 'bookmark'}
-            label={save.saved ? 'Saved as a meal. View in Saved' : 'Save as meal'}
-            onPress={save.saved ? () => router.push('/saved') : save.run}
-            disabled={save.pending}
-          />
-        ) : null}
-        {recipe.written ? null : (
-          <IconButton
-            icon="share"
-            label="Share as a picture"
-            onPress={() => {
-              handOver(dishFromRecipe(recipe));
-              router.push('/share-dish');
-            }}
-          />
-        )}
         <IconButton
           icon="edit"
           label="Edit recipe"

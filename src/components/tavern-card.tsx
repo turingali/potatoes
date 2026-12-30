@@ -24,6 +24,7 @@ import { photoSource } from './meal-photo';
 import { PhotoPeek } from './photo-peek';
 import { Print } from './print';
 import { QualityStar } from './quality-star';
+import { ShareButton } from './share-button';
 
 type Props = {
   post: TavernPost;
@@ -113,6 +114,8 @@ export function TavernCard({ post, onShare, onRemoved }: Props) {
         />
       ) : null}
 
+      {post.mine ? <ShareButton hint={`Share ${post.name} as a picture`} onPress={onShare} /> : null}
+
       {about || nutrition ? (
         <View style={styles.details}>
           {about ? <AppText variant="body">{about}</AppText> : null}
@@ -130,7 +133,6 @@ export function TavernCard({ post, onShare, onRemoved }: Props) {
 
       {post.mine ? (
         <View style={styles.actions}>
-          <HandButton label="Share" hint={`Share ${post.name} as a picture`} onPress={onShare} />
           <RemoveButton post={post} onRemoved={onRemoved} />
         </View>
       ) : null}
@@ -203,7 +205,6 @@ const useStyles = themedStyles((colors) => ({
   actions: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: spacing.xxl,
   },
   pressed: {
     opacity: faded.pressed,

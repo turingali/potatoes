@@ -1,12 +1,12 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { describeError } from '@/api/client';
+import { ShareSheet, type ShareCard } from '@/components/share-card/share-sheet';
+import { WALL_ART, WallCard, type WallLook } from '@/components/share-card/wall-card';
 import { track } from '@/lib/analytics';
-import { drawWall, type WallFood } from '@/lib/food-wall';
+import { drawWall, useFoodWall } from '@/lib/food-wall';
 import { layOut, type WallShape } from '@/lib/wall-layout';
-
-import { ShareSheet, type ShareCard } from './share-sheet';
-import { WALL_ART, WallCard, type WallLook } from './wall-card';
 
 const LOOKS: { key: WallLook; label: string }[] = [
   { key: 'blue', label: 'Blue' },
@@ -16,10 +16,10 @@ const LOOKS: { key: WallLook; label: string }[] = [
 /** Pixels for each point of the wall's picture, as sharp as the card it goes on. */
 const SHARP = 3;
 
-type Props = { foods: WallFood[]; shape: WallShape; onClose: () => void };
-
-/** Shares the food wall, on a choice of backgrounds. */
-export function WallShareSheet({ foods, shape, onClose }: Props) {
+/** Send the food wall as a picture, on a choice of backgrounds. ?shape= */
+export default function ShareWallScreen() {
+  const { shape } = useLocalSearchParams<{ shape: WallShape }>();
+  const { foods } = useFoodWall();
   // The wall as it was when this opened.
   const [wall] = useState({ foods, shape });
   const [art, setArt] = useState<{ story: string; post: string } | null>(null);
@@ -50,12 +50,11 @@ export function WallShareSheet({ foods, shape, onClose }: Props) {
     ({ key, label }): ShareCard<WallLook> => ({
       key,
       label,
-      draw: (ref) => <WallCard ref={ref} look={key} format="story" art={art?.story} behind={behind.story} count={count} />,
-      photos: [art?.story ?? null],
-      post: {
-        draw: (ref) => <WallCard ref={ref} look={key} format="post" art={art?.post} behind={behind.post} count={count} />,
-        photos: [art?.post ?? null],
+      draw: (ref, post) => {
+        const format = post ? 'post' : 'story';
+        return <WallCard ref={ref} look={key} format={format} art={art?.[format]} behind={behind[format]} count={count} />;
       },
+      photos: (post) => [art?.[post ? 'post' : 'story'] ?? null],
     }),
   );
 
@@ -69,8 +68,7 @@ export function WallShareSheet({ foods, shape, onClose }: Props) {
         setArt(null);
         setAttempt(attempt + 1);
       }}
-      onShared={(look, to) => track('wall_shared', { to, look, shape: wall.shape })}
-      onClose={onClose}
+      onShared={(card, to) => track('wall_shared', { to, look: card.key, shape: wall.shape })}
     />
   );
 }
