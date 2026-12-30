@@ -7,6 +7,7 @@ import { useListMeals } from '@/api/generated/endpoints';
 import { monthRange, photoByDay } from '@/lib/calendar';
 import { deleteCalendarPictures, deleteFile, deleteThumbnails, saveCalendarPicture, thumbnailOf } from '@/lib/calendar-files';
 import { cutoutOf, cutOutLater, deleteCutouts, useCutoutRuns } from '@/lib/cutouts';
+import { deleteFoodWall } from '@/lib/food-wall';
 import { ThemeContext, useColors } from '@/lib/theme';
 import { useToday } from '@/lib/use-today';
 import CalendarWidget from '@/widgets/calendar-widget';
@@ -27,6 +28,7 @@ function CalendarClearer() {
   const colors = useColors();
   useEffect(() => {
     deleteCutouts();
+    deleteFoodWall();
     try {
       CalendarWidget.updateSnapshot({ picture: '', color: colors.surface, textColor: CALENDAR_INK });
       deleteCalendarPictures(widgetsDirectory!, 0);

@@ -25,6 +25,8 @@ import { useTabBarSpace } from './tab-bar';
 
 type Props<T> = {
   title: string;
+  /** Across from the title while the sheet rests. */
+  action?: ReactNode;
   /** This screen's path, to know when another one covers it. */
   path: string;
   /** What the sheet slides up over. */
@@ -52,6 +54,7 @@ const PEEK = 72;
  */
 export function LiftSheet<T>({
   title,
+  action,
   path,
   behind,
   handle,
@@ -170,6 +173,7 @@ export function LiftSheet<T>({
     opacity: interpolate(lift.get(), [0, 0.7], [1, 0], 'clamp'),
     transform: [{ translateY: -spacing.xxl * lift.get() }, { scale: fit }],
   }));
+  const actionStyle = useAnimatedStyle(() => ({ opacity: interpolate(lift.get(), [0, 0.7], [1, 0], 'clamp') }));
   const sheetStyle = useAnimatedStyle(() => {
     const corner = radius.xl * (1 - lift.get());
     return {
@@ -190,6 +194,15 @@ export function LiftSheet<T>({
             <Animated.Text accessibilityRole="header" style={[typography.title, titleStyle]}>
               {title}
             </Animated.Text>
+            {action ? (
+              <Animated.View
+                style={actionStyle}
+                pointerEvents={mostlyUp ? 'none' : 'auto'}
+                accessibilityElementsHidden={mostlyUp}
+                importantForAccessibility={mostlyUp ? 'no-hide-descendants' : 'auto'}>
+                {action}
+              </Animated.View>
+            ) : null}
           </View>
 
           <Animated.View
@@ -240,6 +253,9 @@ const useStyles = themedStyles((colors) => ({
     flex: 1,
   },
   title: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
   },

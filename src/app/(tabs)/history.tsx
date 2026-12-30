@@ -8,6 +8,7 @@ import { useListMeals, useListSupplementIntakes } from '@/api/generated/endpoint
 import type { Meal } from '@/api/generated/model';
 import { DateCard, MealPicture } from '@/components/date-card';
 import { GentleError } from '@/components/gentle-error';
+import { HandButton } from '@/components/hand-button';
 import { Icon } from '@/components/icon';
 import { LiftSheet } from '@/components/lift-sheet';
 import { PhotoCalendar } from '@/components/photo-calendar';
@@ -16,6 +17,7 @@ import { Skeleton } from '@/components/skeleton';
 import { StateMessage } from '@/components/state-message';
 import { iconSize, radius } from '@/constants/theme';
 import { monthRange } from '@/lib/calendar';
+import { canFindFood } from '@/lib/food-wall';
 import { groupByDay, mainMeal, type HistoryDay } from '@/lib/history';
 import { formatNumber, formatTime, pickedDayParam } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
@@ -125,6 +127,16 @@ export default function HistoryScreen() {
   return (
     <LiftSheet<Card>
       title="History"
+      action={
+        canFindFood ? (
+          <HandButton
+            label="Food wall"
+            hint="See all the food in your gallery"
+            color="onBackdrop"
+            onPress={() => router.push('/food-wall')}
+          />
+        ) : null
+      }
       path="/history"
       handle={{ lift: 'Show the whole list', lower: 'Show the calendar' }}
       behind={<PhotoCalendar month={month} onMonth={setMonth} onOpenDay={openDay} />}

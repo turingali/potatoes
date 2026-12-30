@@ -2,7 +2,12 @@ package expo.modules.photocutout
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.system.Os
+import android.system.OsConstants
+import androidx.exifinterface.media.ExifInterface
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
 import com.google.android.gms.tasks.Tasks
@@ -71,7 +76,7 @@ class PhotoCutoutModule : Module() {
   }
 
   private fun cutOut(from: String, to: String): Map<String, Int>? {
-    val photo = read(Uri.parse(from).path ?: from) ?: throw UnreadablePhotoException()
+    val photo = read(from) ?: throw UnreadablePhotoException()
     val result = Tasks.await(segmenter().process(InputImage.fromBitmap(photo, 0)), TIMEOUT_SECONDS, TimeUnit.SECONDS)
     val buffer = result.foregroundConfidenceMask ?: return null
     val confidence = FloatArray(photo.width * photo.height)
@@ -103,15 +108,37 @@ class PhotoCutoutModule : Module() {
     return mapOf("width" to small.width, "height" to small.height)
   }
 
-  private fun read(path: String): Bitmap? {
-    val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(path, size)
-    val options = BitmapFactory.Options().apply {
-      inPreferredConfig = Bitmap.Config.ARGB_8888
-      inSampleSize = 1
-      while (maxOf(size.outWidth, size.outHeight) / (inSampleSize * 2) >= LOOK_AT) inSampleSize *= 2
+  /** `from` is one of the app's own files, or a photo in the gallery (content://). */
+  private fun read(from: String): Bitmap? {
+    val uri = Uri.parse(from)
+    val opened = if (uri.scheme == "content") {
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      context.contentResolver.openFileDescriptor(uri, "r")
+    } else {
+      ParcelFileDescriptor.open(File(uri.path ?: from), ParcelFileDescriptor.MODE_READ_ONLY)
     }
-    return BitmapFactory.decodeFile(path, options)?.let { fit(it, LOOK_AT) }
+    return opened?.use {
+      val file = it.fileDescriptor
+      val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      BitmapFactory.decodeFileDescriptor(file, null, size)
+      // Android turns these the right way itself.
+      val turned = size.outMimeType == "image/heif" || size.outMimeType == "image/heic" || size.outMimeType == "image/avif"
+      Os.lseek(file, 0, OsConstants.SEEK_SET)
+      val degrees = if (turned) 0 else runCatching { ExifInterface(file).rotationDegrees }.getOrDefault(0)
+      Os.lseek(file, 0, OsConstants.SEEK_SET)
+      val options = BitmapFactory.Options().apply {
+        inPreferredConfig = Bitmap.Config.ARGB_8888
+        inSampleSize = 1
+        while (maxOf(size.outWidth, size.outHeight) / (inSampleSize * 2) >= LOOK_AT) inSampleSize *= 2
+      }
+      BitmapFactory.decodeFileDescriptor(file, null, options)?.let { photo -> turn(fit(photo, LOOK_AT), degrees) }
+    }
+  }
+
+  private fun turn(picture: Bitmap, degrees: Int): Bitmap {
+    if (degrees == 0) return picture
+    val matrix = Matrix().apply { postRotate(degrees.toFloat()) }
+    return Bitmap.createBitmap(picture, 0, 0, picture.width, picture.height, matrix, true)
   }
 
   /** The picture, made smaller if its longest side is over `longest`. */
