@@ -23,10 +23,10 @@ export default function TabsLayout() {
             <TabButton icon="tavern" label="Tavern" />
           </TabTrigger>
           <TabTrigger name="saved" href="/saved" asChild>
-            <TabButton icon="bookmark" label="Saved" />
+            <TabButton icon="saved" label="Saved" />
           </TabTrigger>
           <TabTrigger name="history" href="/history" asChild>
-            <TabButton icon="calendar" label="History" />
+            <TabButton icon="history" label="History" />
           </TabTrigger>
         </TabBar>
       </TabList>

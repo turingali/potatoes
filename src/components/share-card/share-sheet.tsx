@@ -125,7 +125,10 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
     onRetry?.();
   };
 
+  /** The card a tapped chip is scrolling to: the ones it passes on the way aren't picked. */
+  const goingTo = useRef<number | null>(null);
   const goTo = (to: number) => {
+    if (to !== at) goingTo.current = to;
     setFailure(null);
     onMovedOn?.();
     setIndex(to);
@@ -190,8 +193,13 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
             disableIntervalMomentum
             scrollEnabled={sharing === null}
             scrollEventThrottle={32}
+            onScrollBeginDrag={() => {
+              goingTo.current = null;
+            }}
             onScroll={(e) => {
               const to = Math.round(e.nativeEvent.contentOffset.x / step);
+              if (goingTo.current !== null && goingTo.current !== to) return;
+              goingTo.current = null;
               setIndex(Math.min(Math.max(to, 0), cards.length - 1));
             }}
             contentContainerStyle={{ gap: spacing.md, paddingHorizontal: (width - cardWidth) / 2, alignItems: 'center' }}>
