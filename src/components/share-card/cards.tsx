@@ -28,7 +28,13 @@ const MARKER = require('@/assets/marker-line.png');
 /** The marker's yellow, behind pinned paper. */
 const YELLOW = '#F6C945';
 
-type CardProps = { ref: Ref<ComponentRef<typeof View>>; dish: ShareDish; numbers: ShareNumbers | null };
+type CardProps = {
+  ref: Ref<ComponentRef<typeof View>>;
+  dish: ShareDish;
+  numbers: ShareNumbers | null;
+  /** The size of POST_CARD instead of CARD. */
+  post?: boolean;
+};
 
 /** Told whether each photo on a card was drawn, so a card is never shared with a blank in it. */
 export const PhotoResult = createContext<(uri: string, ok: boolean) => void>(() => {});
@@ -129,20 +135,20 @@ const numberText = (n: ShareNumbers) =>
 // ---- Cards ----
 
 /** The meal page's print, on blue. */
-export function PrintCard({ ref, dish, numbers }: CardProps) {
+export function PrintCard({ ref, dish, numbers, post }: CardProps) {
   const styles = useStyles();
   return (
-    <View ref={ref} collapsable={false} style={[styles.card, styles.printCard]}>
+    <View ref={ref} collapsable={false} style={[styles.card, styles.printCard, post && styles.post]}>
       <View style={styles.heading}>
-        <Name size={42} color="onPhoto" center>
+        <Name size={post ? 32 : 42} color="onPhoto" center>
           {dish.name}
         </Name>
-        <Hand size={24} color="onBackdropQuiet" center>
+        <Hand size={post ? 20 : 24} color="onBackdropQuiet" center>
           {dish.detail}
         </Hand>
       </View>
       <View style={styles.print}>
-        <View style={styles.printPhoto}>
+        <View style={[styles.printPhoto, post && styles.printPhotoPost]}>
           <PhotoOrBowl photo={dish.photo} />
         </View>
         {numbers ? (
@@ -178,10 +184,10 @@ export function PrintCard({ ref, dish, numbers }: CardProps) {
 }
 
 /** The photo fills the card. Only for a dish that has one. */
-export function PhotoCard({ ref, dish, numbers }: CardProps) {
+export function PhotoCard({ ref, dish, numbers, post }: CardProps) {
   const styles = useStyles();
   return (
-    <View ref={ref} collapsable={false} style={[styles.card, styles.photoCard]}>
+    <View ref={ref} collapsable={false} style={[styles.card, styles.photoCard, post && styles.post]}>
       {dish.photo ? <CardPhoto photo={dish.photo} /> : null}
       <Image source={SHADE} style={styles.shade} resizeMode="stretch" fadeDuration={0} />
       <Name size={62} color="onPhoto">
@@ -202,10 +208,10 @@ export function PhotoCard({ ref, dish, numbers }: CardProps) {
 }
 
 /** The dish's name and numbers on top of any photo from the phone. */
-export function StickerCard({ ref, dish, numbers, behind }: CardProps & { behind: SharePhoto | null }) {
+export function StickerCard({ ref, dish, numbers, behind, post }: CardProps & { behind: SharePhoto | null }) {
   const styles = useStyles();
   return (
-    <View ref={ref} collapsable={false} style={[styles.card, styles.stickerCard]}>
+    <View ref={ref} collapsable={false} style={[styles.card, styles.stickerCard, post && styles.post]}>
       {behind ? <CardPhoto photo={behind} /> : null}
       <Image source={SHADE} style={styles.shade} resizeMode="stretch" fadeDuration={0} />
       <Sketch name="bowl" size={88} />
@@ -235,20 +241,20 @@ export function StickerCard({ ref, dish, numbers, behind }: CardProps & { behind
 const DAY_TILTS = ['-4deg', '3deg', '2deg', '-3deg'];
 
 /** Every photo from one day. */
-export function DayCard({ ref, day, showKcal }: { ref: CardProps['ref']; day: ShareDay; showKcal: boolean }) {
+export function DayCard({ ref, day, showKcal, post }: Pick<CardProps, 'ref' | 'post'> & { day: ShareDay; showKcal: boolean }) {
   const styles = useStyles();
   return (
-    <View ref={ref} collapsable={false} style={[styles.card, styles.dayCard]}>
+    <View ref={ref} collapsable={false} style={[styles.card, styles.dayCard, post && styles.post]}>
       <View>
-        <Hand size={50}>What I ate</Hand>
-        <Hand size={25} color="textSecondary">
+        <Hand size={post ? 36 : 50}>What I ate</Hand>
+        <Hand size={post ? 20 : 25} color="textSecondary">
           {format(day.date, 'EEEE, d MMMM')}
         </Hand>
       </View>
       <View style={styles.dayPhotos}>
         {day.photos.map((p, i) => (
           <View key={p.id} style={[styles.dayPrint, { transform: [{ rotate: DAY_TILTS[i] }] }]}>
-            <View style={styles.dayPhoto}>
+            <View style={[styles.dayPhoto, post && styles.dayPhotoPost]}>
               <CardPhoto photo={p.photo} />
             </View>
             <Hand size={21} center>
@@ -269,21 +275,21 @@ export function DayCard({ ref, day, showKcal }: { ref: CardProps['ref']; day: Sh
 const ONE_LINE_NAME = 14;
 
 /** What goes in it, like a card from a recipe box. */
-export function RecipeCard({ ref, dish, numbers }: CardProps) {
+export function RecipeCard({ ref, dish, numbers, post }: CardProps) {
   const styles = useStyles();
   if (!dish.recipe) return null;
   const { shown, more } = ingredientLines(
     dish.recipe.ingredients,
-    (dish.photo ? 7 : 11) - (dish.name.length > ONE_LINE_NAME ? 2 : 0),
+    (post ? (dish.photo ? 4 : 7) : dish.photo ? 7 : 11) - (dish.name.length > ONE_LINE_NAME ? 2 : 0),
   );
   return (
-    <View ref={ref} collapsable={false} style={[styles.card, styles.recipeCard]}>
+    <View ref={ref} collapsable={false} style={[styles.card, styles.recipeCard, post && styles.post]}>
       <View style={styles.recipePaper}>
         <View style={styles.pin}>
           <Sketch name="pin" size={30} />
         </View>
         {dish.photo ? (
-          <View style={styles.recipePhoto}>
+          <View style={[styles.recipePhoto, post && styles.recipePhotoPost]}>
             <CardPhoto photo={dish.photo} />
           </View>
         ) : null}
@@ -338,10 +344,17 @@ const useStyles = themedStyles((colors) => {
       ...CARD,
       overflow: 'hidden',
     },
+    /** Nothing covers a post, so its words can go nearer the edges. */
+    post: {
+      ...POST_CARD,
+      paddingTop: spacing.xl,
+      paddingBottom: spacing.lg,
+    },
     printCard: {
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingVertical: 52,
+      paddingTop: 52,
+      paddingBottom: 52,
       paddingHorizontal: spacing.xl,
       backgroundColor: colors.accentFill,
     },
@@ -363,6 +376,9 @@ const useStyles = themedStyles((colors) => {
       overflow: 'hidden',
       borderRadius: spacing.xs,
       backgroundColor: colors.accentSoft,
+    },
+    printPhotoPost: {
+      aspectRatio: 1 / 0.58,
     },
     // The deeper bottom edge of an instant print.
     printEdge: {
@@ -444,6 +460,9 @@ const useStyles = themedStyles((colors) => {
       borderRadius: spacing.xs,
       backgroundColor: colors.surfaceMuted,
     },
+    dayPhotoPost: {
+      aspectRatio: 1 / 0.62,
+    },
     dayFooter: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -475,6 +494,9 @@ const useStyles = themedStyles((colors) => {
       overflow: 'hidden',
       borderRadius: spacing.xs,
       backgroundColor: colors.surfaceMuted,
+    },
+    recipePhotoPost: {
+      height: 88,
     },
     recipeTitle: {
       paddingVertical: spacing.xs,

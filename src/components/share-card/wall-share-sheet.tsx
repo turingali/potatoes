@@ -51,8 +51,11 @@ export function WallShareSheet({ foods, shape, onClose }: Props) {
       key,
       label,
       draw: (ref) => <WallCard ref={ref} look={key} format="story" art={art?.story} behind={behind.story} count={count} />,
-      drawPost: (ref) => <WallCard ref={ref} look={key} format="post" art={art?.post} behind={behind.post} count={count} />,
-      photos: art ? [art.story, art.post] : [null],
+      photos: [art?.story ?? null],
+      post: {
+        draw: (ref) => <WallCard ref={ref} look={key} format="post" art={art?.post} behind={behind.post} count={count} />,
+        photos: [art?.post ?? null],
+      },
     }),
   );
 

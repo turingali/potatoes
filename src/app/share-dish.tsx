@@ -1,12 +1,12 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { describeError } from '@/api/client';
 import type { TavernPost } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { CARD, DayCard, PhotoResult, PrintCard } from '@/components/share-card/cards';
+import { CARD, DayCard, PhotoResult, POST_CARD, PrintCard } from '@/components/share-card/cards';
 import { useDayToShare } from '@/components/share-card/use-day-to-share';
 import { useSendPicture, type SharedWith } from '@/components/share-card/use-send-picture';
 import { SheetFrame } from '@/components/sheet-frame';
@@ -15,16 +15,18 @@ import { border, radius, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import { usePendingPhoto } from '@/lib/photo-uploads';
 import { dishFromPost } from '@/lib/share-dish';
-import { canSaveToGallery, canShareTo, POST_PLACES, SHARE_PLACES } from '@/lib/share-to';
+import { canSaveToGallery, canShareTo, PLACES, SHARE_PLACES } from '@/lib/share-to';
 import { useBoardDish, type DishParams } from '@/lib/tavern';
 import { ThemeContext, themedStyles } from '@/lib/theme';
 
 const TITLE = 'Share it';
-/** How big a card is shown, for its real size. */
+/** The most a card is shown at, for its real size. */
 const SCALE = 0.4;
+/** What the rest of the sheet needs, and how much more when the phone's text is twice as big. */
+const REST = { height: 360, bigText: 100 };
 
 type CardKey = 'print' | 'day';
-type ShareCard = { key: CardKey; label: string; photos: string[]; draw: (ref: Ref<ComponentRef<typeof View>>) => ReactNode };
+type ShareCard = { key: CardKey; label: string; photos: string[]; draw: (ref: Ref<ComponentRef<typeof View>>, post: boolean) => ReactNode };
 
 /** Send your own Tavern dish as a picture. ?id=, and the board it's on */
 export default function ShareDishScreen() {
@@ -42,6 +44,9 @@ export default function ShareDishScreen() {
 
 function ShareDish({ post }: { post: TavernPost }) {
   const styles = useStyles();
+  const { height, fontScale } = useWindowDimensions();
+  // The sheet can't scroll, so on a small phone the cards make room for the buttons.
+  const scale = Math.min(SCALE, Math.max(0.2, (height - REST.height - (fontScale - 1) * REST.bigText) / CARD.height));
   const dish = dishFromPost(post, usePendingPhoto(post.id)?.photo);
   const day = useDayToShare(dish.day);
   const { send, sending, saved, failure, clear } = useSendPicture(dish.name);
@@ -50,14 +55,14 @@ function ShareDish({ post }: { post: TavernPost }) {
   const [photos, setPhotos] = useState<ReadonlyMap<string, boolean>>(new Map());
   /** Raised to load the photos again. */
   const [attempt, setAttempt] = useState(0);
-  const drawn = useRef<Partial<Record<CardKey, ComponentRef<typeof View> | null>>>({});
+  const drawn = useRef<Record<string, ComponentRef<typeof View> | null>>({});
 
   const cards: ShareCard[] = [
     {
       key: 'print',
       label: dish.name,
       photos: dish.photo ? [dish.photo.uri] : [],
-      draw: (ref) => <PrintCard ref={ref} dish={dish} numbers={dish.numbers} />,
+      draw: (ref, post) => <PrintCard ref={ref} dish={dish} numbers={dish.numbers} post={post} />,
     },
   ];
   if (day) {
@@ -65,30 +70,48 @@ function ShareDish({ post }: { post: TavernPost }) {
       key: 'day',
       label: 'My day',
       photos: day.photos.map((p) => p.photo.uri),
-      draw: (ref) => <DayCard ref={ref} day={day} showKcal />,
+      draw: (ref, post) => <DayCard ref={ref} day={day} showKcal post={post} />,
     });
   }
   const card = cards.find((c) => c.key === picked) ?? cards[0];
-  const results = card.photos.map((uri) => photos.get(`${card.key} ${uri}`));
+  const drawings = canShareTo ? [card.key, `${card.key} post`] : [card.key];
+  const results = drawings.flatMap((key) => card.photos.map((uri) => photos.get(`${key} ${uri}`)));
   const failed = results.includes(false);
   const ready = results.every((ok) => ok);
   const message = failure ?? (failed ? 'A photo didn’t load. Check your internet and try again.' : null);
 
   const share = async (to: SharedWith) => {
-    const view = drawn.current[card.key];
-    if (view && (await send(view, CARD, to))) {
+    const post = to === 'x';
+    const view = drawn.current[post ? `${card.key} post` : card.key];
+    if (view && (await send(view, post ? POST_CARD : CARD, to))) {
       track('card_shared', { has_photo: card.photos.length > 0, card: card.key, from: 'tavern', to });
     }
   };
 
-  const button = (to: SharedWith, label: string, look?: { icon?: 'share'; primary?: boolean }) => (
-    <View key={to} style={!look?.primary && styles.flex}>
+  /** Pictures look the same whatever theme the phone is on. */
+  const drawing = (c: ShareCard, post: boolean) => {
+    const key = post ? `${c.key} post` : c.key;
+    return (
+      <ThemeContext value="day">
+        <PhotoResult key={attempt} value={(uri, ok) => setPhotos((prev) => new Map(prev).set(`${key} ${uri}`, ok))}>
+          <Drawing
+            draw={(ref) => c.draw(ref, post)}
+            onView={(view) => {
+              drawn.current[key] = view;
+            }}
+          />
+        </PhotoResult>
+      </ThemeContext>
+    );
+  };
+
+  const button = (to: SharedWith, label: string, primary = false) => (
+    <View key={to} style={styles.flex}>
       <Button
         label={label}
-        icon={look?.icon}
-        variant={look?.primary ? 'primary' : 'secondary'}
+        variant={primary ? 'primary' : 'secondary'}
         onPress={() => void share(to)}
-        loading={sending === to || (!!look?.primary && !ready)}
+        loading={sending === to || (primary && !ready)}
         disabled={sending !== null || !ready}
       />
     </View>
@@ -109,25 +132,26 @@ function ShareDish({ post }: { post: TavernPost }) {
             accessibilityLabel={`Picture: ${c.label}`}
             accessibilityState={cards.length > 1 ? { checked: c.key === card.key } : undefined}
             style={[styles.frame, cards.length > 1 && c.key === card.key && styles.picked]}>
-            <View style={styles.preview} importantForAccessibility="no-hide-descendants">
-              <View style={styles.full}>
-                <ThemeContext value="day">
-                  <PhotoResult
-                    key={attempt}
-                    value={(uri, ok) => setPhotos((prev) => new Map(prev).set(`${c.key} ${uri}`, ok))}>
-                    <Drawing
-                      draw={c.draw}
-                      onView={(view) => {
-                        drawn.current[c.key] = view;
-                      }}
-                    />
-                  </PhotoResult>
-                </ThemeContext>
+            <View style={[styles.preview, { width: CARD.width * scale, height: CARD.height * scale }]} importantForAccessibility="no-hide-descendants">
+              <View
+                style={[
+                  styles.full,
+                  { left: (CARD.width * (scale - 1)) / 2, top: (CARD.height * (scale - 1)) / 2, transform: [{ scale }] },
+                ]}>
+                {drawing(c, false)}
               </View>
             </View>
           </Pressable>
         ))}
       </View>
+
+      {canShareTo ? (
+        <View style={styles.outOfSight} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {cards.map((c) => (
+            <View key={c.key}>{drawing(c, true)}</View>
+          ))}
+        </View>
+      ) : null}
 
       <View style={styles.actions}>
         {message ? (
@@ -147,10 +171,9 @@ function ShareDish({ post }: { post: TavernPost }) {
           />
         ) : (
           <>
-            {canShareTo
-              ? button('whatsapp', SHARE_PLACES.whatsapp.label, { icon: 'share', primary: true })
-              : button('other', 'Share', { icon: 'share', primary: true })}
-            {canShareTo ? <View style={styles.row}>{POST_PLACES.map((to) => button(to, SHARE_PLACES[to].label))}</View> : null}
+            <View style={styles.row}>
+              {canShareTo ? PLACES.map((to) => button(to, SHARE_PLACES[to].label, true)) : button('other', 'Share', true)}
+            </View>
             {canShareTo || canSaveToGallery ? (
               <View style={styles.row}>
                 {canSaveToGallery ? button('gallery', saved ? 'Saved' : 'Save to gallery') : null}
@@ -165,7 +188,7 @@ function ShareDish({ post }: { post: TavernPost }) {
 }
 
 /** A card, and the view of it that a picture is taken of. */
-function Drawing({ draw, onView }: { draw: ShareCard['draw']; onView: (view: ComponentRef<typeof View> | null) => void }) {
+function Drawing({ draw, onView }: { draw: (ref: Ref<ComponentRef<typeof View>>) => ReactNode; onView: (view: ComponentRef<typeof View> | null) => void }) {
   return draw(onView);
 }
 
@@ -188,17 +211,17 @@ const useStyles = themedStyles((colors) => ({
     borderColor: colors.accent,
   },
   preview: {
-    width: CARD.width * SCALE,
-    height: CARD.height * SCALE,
     overflow: 'hidden',
     borderRadius: radius.lg,
   },
   full: {
     ...CARD,
     position: 'absolute',
-    left: (CARD.width * (SCALE - 1)) / 2,
-    top: (CARD.height * (SCALE - 1)) / 2,
-    transform: [{ scale: SCALE }],
+  },
+  outOfSight: {
+    position: 'absolute',
+    top: 0,
+    left: -CARD.width * 4,
   },
   actions: {
     gap: spacing.sm,

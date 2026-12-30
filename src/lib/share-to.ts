@@ -10,15 +10,13 @@ const ShareTo = requireOptionalNativeModule<{
 
 /** Where a picture can go in one tap. `screen` is part of the name of the app's own screen for it. */
 export const SHARE_PLACES = {
-  whatsapp: { label: 'Send on WhatsApp', app: 'WhatsApp', id: 'com.whatsapp', screen: 'ContactPicker' },
   story: { label: 'Instagram story', app: 'Instagram', id: 'com.instagram.android', screen: 'Story' },
   x: { label: 'X post', app: 'X', id: 'com.twitter.android', screen: 'Composer' },
 } as const;
 
 export type SharePlace = keyof typeof SHARE_PLACES;
 
-/** The ones that put it where everyone can see. */
-export const POST_PLACES = ['story', 'x'] as const satisfies SharePlace[];
+export const PLACES = Object.keys(SHARE_PLACES) as SharePlace[];
 
 /** 0.1.40 had an older way, which this doesn't use. */
 export const canShareTo = !!ShareTo?.sendTo;

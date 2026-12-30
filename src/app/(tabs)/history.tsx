@@ -170,7 +170,6 @@ export default function HistoryScreen() {
         ) : (
           <GentleError
             plain
-            sketch="banana"
             title={`${EMPTY[tab]} in ${format(month, 'MMMM')}`}
             body="What you log this month shows up here, day by day."
           />

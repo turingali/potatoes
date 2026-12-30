@@ -62,7 +62,6 @@ export function SegmentBar({ value, max, segments = 20, color, height = 8 }: Seg
 const SKETCHES = {
   avocado: require('@/assets/pixel-icons/avocado.png'),
   banana: require('@/assets/pixel-icons/banana.png'),
-  bananaSad: require('@/assets/pixel-icons/banana-sad.png'),
   bolt: require('@/assets/pixel-icons/bolt.png'),
   boss: require('@/assets/pixel-icons/boss.png'),
   bowl: require('@/assets/pixel-icons/bowl.png'),

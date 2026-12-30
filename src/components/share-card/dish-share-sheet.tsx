@@ -69,6 +69,7 @@ function Dish({ dish, onClose }: Omit<Props, 'visible'>) {
       label: 'Print',
       draw: (ref) => <PrintCard ref={ref} {...props} />,
       photos: dishPhoto,
+      post: { draw: (ref) => <PrintCard ref={ref} {...props} post />, photos: dishPhoto },
       setting: setting(!!numbers),
     },
     {
@@ -76,6 +77,7 @@ function Dish({ dish, onClose }: Omit<Props, 'visible'>) {
       label: 'Sticker',
       draw: (ref) => <StickerCard ref={ref} {...props} behind={behind} />,
       photos: behind ? [behind.uri] : [],
+      post: { draw: (ref) => <StickerCard ref={ref} {...props} behind={behind} post />, photos: behind ? [behind.uri] : [] },
       setting: setting(hasMain),
       ...(behind
         ? { other: { label: 'Other photo', onPress: choosePhoto } }
@@ -88,6 +90,7 @@ function Dish({ dish, onClose }: Omit<Props, 'visible'>) {
       label: 'Photo',
       draw: (ref) => <PhotoCard ref={ref} {...props} />,
       photos: dishPhoto,
+      post: { draw: (ref) => <PhotoCard ref={ref} {...props} post />, photos: dishPhoto },
       setting: setting(hasMain),
     });
   }
@@ -97,6 +100,7 @@ function Dish({ dish, onClose }: Omit<Props, 'visible'>) {
       label: 'Recipe card',
       draw: (ref) => <RecipeCard ref={ref} {...props} />,
       photos: dishPhoto,
+      post: { draw: (ref) => <RecipeCard ref={ref} {...props} post />, photos: dishPhoto },
       setting: setting(!!numbers && numbers.kcal > 0),
     });
   }
@@ -107,6 +111,7 @@ function Dish({ dish, onClose }: Omit<Props, 'visible'>) {
       label: 'My day',
       draw: (ref) => <DayCard ref={ref} day={day} showKcal={showNumbers} />,
       photos: day.photos.map((p) => p.photo.uri),
+      post: { draw: (ref) => <DayCard ref={ref} day={day} showKcal={showNumbers} post />, photos: day.photos.map((p) => p.photo.uri) },
       setting: setting(day.kcal > 0),
     });
   }

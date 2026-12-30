@@ -9,7 +9,7 @@ import { HandText } from '@/components/hand-drawn';
 import type { IconName } from '@/components/icon';
 import { RoundButton } from '@/components/round-button';
 import { BAR_TITLE, card as cardSurface, faded, radius, size, spacing } from '@/constants/theme';
-import { canSaveToGallery, canShareTo, POST_PLACES, SHARE_PLACES } from '@/lib/share-to';
+import { canSaveToGallery, canShareTo, PLACES, SHARE_PLACES } from '@/lib/share-to';
 import { ThemeContext, themedStyles } from '@/lib/theme';
 
 import { CARD, PhotoResult, POST_CARD } from './cards';
@@ -26,10 +26,10 @@ export type ShareCard<K extends string = string> = {
   label: string;
   /** Draws it the size of CARD, which fills a story. Its outer view takes the ref. */
   draw: (ref: CardRef) => ReactNode;
-  /** Draws it the size of POST_CARD, for a post on X. Without this, the story one is posted. */
-  drawPost?: (ref: CardRef) => ReactNode;
   /** Every photo on it, which has to load before it's shared. Null for one still being made. */
   photos: (string | null)[];
+  /** The same for a post on X, the size of POST_CARD. */
+  post: { draw: (ref: CardRef) => ReactNode; photos: (string | null)[] };
   /** A choice about the card, above the buttons. */
   setting?: ReactNode;
   /** What to do before it can be shared, in place of the share buttons. */
@@ -90,7 +90,11 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
   const cardWidth = CARD.width * scale;
   const step = cardWidth + spacing.md;
 
-  const results = card.photos.map((uri) => (uri ? photos.get(`${card.key} ${uri}`) : undefined));
+  const drawnPhotos = (key: string, uris: (string | null)[]) => uris.map((uri) => (uri ? photos.get(`${key} ${uri}`) : undefined));
+  const results = [
+    ...drawnPhotos(card.key, card.photos),
+    ...(canShareTo ? drawnPhotos(`${card.key} post`, card.post.photos) : []),
+  ];
   const ready = results.every((ok) => ok);
   const failed = results.includes(false);
   const message = failure ?? outside ?? (failed ? 'A photo didn’t load. Check your internet and try again.' : null);
@@ -130,7 +134,7 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
   };
 
   const share = async (to: SharedWith) => {
-    const post = to === 'x' && !!card.drawPost;
+    const post = to === 'x';
     const view = drawn.current[post ? `${card.key} post` : card.key];
     if (!view) return;
     onMovedOn?.();
@@ -212,21 +216,19 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
 
       {canShareTo ? (
         <View style={styles.outOfSight} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {cards.map(({ key, drawPost }) =>
-            drawPost ? (
-              <View key={key}>
-                {onCard(
-                  key,
-                  <Drawing
-                    draw={drawPost}
-                    onView={(view) => {
-                      drawn.current[`${key} post`] = view;
-                    }}
-                  />,
-                )}
-              </View>
-            ) : null,
-          )}
+          {cards.map(({ key, post }) => (
+            <View key={key}>
+              {onCard(
+                `${key} post`,
+                <Drawing
+                  draw={post.draw}
+                  onView={(view) => {
+                    drawn.current[`${key} post`] = view;
+                  }}
+                />,
+              )}
+            </View>
+          ))}
         </View>
       ) : null}
 
@@ -270,7 +272,7 @@ function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy
         ) : (
           <>
             <View style={styles.buttons}>
-              {(canShareTo ? POST_PLACES : []).map((to) => (
+              {(canShareTo ? PLACES : []).map((to) => (
                 <View key={to} style={styles.flex}>
                   <Button
                     label={SHARE_PLACES[to].label}
