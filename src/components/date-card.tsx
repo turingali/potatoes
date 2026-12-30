@@ -1,11 +1,9 @@
 import { format } from 'date-fns';
-import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { Meal } from '@/api/generated/model';
 import { border, card, radius, spacing } from '@/constants/theme';
-import { photoShape } from '@/lib/photo-shape';
 import { usePendingPhoto } from '@/lib/photo-uploads';
 import { themedStyles } from '@/lib/theme';
 
@@ -62,15 +60,11 @@ export function DateCard({ picture, title, amount, detail, day, onPress, accessi
 
 /** A meal's photo, even while it's still uploading, or its pixel picture. */
 export function MealPicture({ meal }: { meal: Meal }) {
-  const styles = useStyles();
   const pending = usePendingPhoto(meal.id);
-  if (pending) {
-    return <Image source={{ uri: pending.photo.uri }} style={[styles.photo, photoShape(pending.photo)]} contentFit="cover" accessible={false} />;
-  }
-  return meal.photo ? <FoodPicture photo={meal.photo} /> : <MealIcon meal={meal} size={48} />;
+  return pending || meal.photo ? <FoodPicture photo={meal.photo} uploading={pending?.photo} /> : <MealIcon meal={meal} size={48} />;
 }
 
-const PICTURE = 64;
+const PICTURE = 60;
 const DATE_HEIGHT = 56;
 
 const useStyles = themedStyles((colors) => ({
@@ -89,9 +83,6 @@ const useStyles = themedStyles((colors) => ({
     height: PICTURE,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  photo: {
-    borderRadius: radius.sm,
   },
   text: {
     flex: 1,

@@ -48,8 +48,9 @@ fun cleanMask(confidence: FloatArray, width: Int, height: Int): CutoutMask? {
       val i = y * width + x
       val soft = ((confidence[i] - 0.3f) / 0.4f).coerceIn(0f, 1f)
       alpha[i] = when {
-        solid[i] -> if (confidence[i] >= 0.5f) (soft * 255).toInt() else 255
-        soft > 0f && nearSolid(solid, x, y, width, height) -> (soft * 255).toInt()
+        // Only the outline is soft. Further in, the food is never see-through.
+        solid[i] -> if (soft < 1f && near(solid, false, x, y, width, height)) maxOf(127, (soft * 255).toInt()) else 255
+        soft > 0f && near(solid, true, x, y, width, height) -> (soft * 255).toInt()
         else -> 0
       }
       if (alpha[i] > 0) {
@@ -63,10 +64,11 @@ fun cleanMask(confidence: FloatArray, width: Int, height: Int): CutoutMask? {
   return CutoutMask(alpha, left, top, right - left + 1, bottom - top + 1)
 }
 
-private fun nearSolid(solid: BooleanArray, x: Int, y: Int, width: Int, height: Int): Boolean {
+/** Whether a pixel within EDGE of this one has `value`. */
+private fun near(solid: BooleanArray, value: Boolean, x: Int, y: Int, width: Int, height: Int): Boolean {
   for (ny in maxOf(0, y - EDGE)..minOf(height - 1, y + EDGE)) {
     for (nx in maxOf(0, x - EDGE)..minOf(width - 1, x + EDGE)) {
-      if (solid[ny * width + nx]) return true
+      if (solid[ny * width + nx] == value) return true
     }
   }
   return false

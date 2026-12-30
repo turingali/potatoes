@@ -21,7 +21,6 @@ import {
   signOut as endServerSession,
 } from '@/api/generated/endpoints';
 import type { User } from '@/api/generated/model';
-import { deleteCutouts } from '@/lib/cutouts';
 import { forgetJustLogged } from '@/lib/log-again';
 import { runBrowserAuth, type BrowserProvider } from '@/lib/oauth';
 import { queryClient } from '@/lib/query-client';
@@ -199,7 +198,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         // Not signed in with Google on this device.
       }
     }
-    deleteCutouts();
     deleteSavedMealPhotos();
     forgetRemovedMeals();
     await clearLocal();
