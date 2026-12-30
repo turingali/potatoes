@@ -103,7 +103,7 @@ const useStyles = themedStyles((colors) => ({
     right: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: spacing.xl,
+    paddingLeft: spacing.lg + spacing.xs,
     paddingRight: spacing.sm,
     borderRadius: radius.pill,
     borderWidth: border.hold,
