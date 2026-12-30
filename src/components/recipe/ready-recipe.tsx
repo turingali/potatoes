@@ -15,7 +15,7 @@ import { ListGroup } from '@/components/list-group';
 import { photoSource } from '@/components/meal-photo';
 import { Print } from '@/components/print';
 import { SegmentedControl } from '@/components/segmented-control';
-import { ShareSheet } from '@/components/share-card/share-sheet';
+import { DishShareSheet } from '@/components/share-card/dish-share-sheet';
 import { border, faded, iconSize, radius, size, spacing } from '@/constants/theme';
 import { formatAmount, formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
@@ -189,7 +189,7 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
         <IconButton icon="trash" label="Delete recipe" onPress={remove.confirm} disabled={remove.pending} />
       </View>
       {recipe.written ? null : (
-        <ShareSheet dish={dishFromRecipe(recipe)} visible={sharing} onClose={() => setSharing(false)} />
+        <DishShareSheet dish={dishFromRecipe(recipe)} visible={sharing} onClose={() => setSharing(false)} />
       )}
       {celebrating ? <DoneTick label="Saved" onGone={() => setCelebrating(false)} /> : null}
     </View>

@@ -1,125 +1,113 @@
-import { startOfDay } from 'date-fns';
 import * as Sharing from 'expo-sharing';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Modal, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 
 import { describeError } from '@/api/client';
-import { useListMeals, useListSupplementIntakes } from '@/api/generated/endpoints';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { HandText } from '@/components/hand-drawn';
+import type { IconName } from '@/components/icon';
 import { RoundButton } from '@/components/round-button';
-import { SwitchRow } from '@/components/switch-row';
-import { BAR_TITLE, card, faded, radius, size, spacing } from '@/constants/theme';
-import { track } from '@/lib/analytics';
-import { dayRange } from '@/lib/meals';
-import { pickPhoto, type PickedPhoto } from '@/lib/photos';
-import { mainNumbers } from '@/lib/share-cards';
-import { dayToShare, type ShareDish } from '@/lib/share-dish';
+import { BAR_TITLE, card as cardSurface, faded, radius, size, spacing } from '@/constants/theme';
+import { canShareTo, shareTo, SHARE_PLACES, type SharePlace } from '@/lib/share-to';
 import { ThemeContext, themedStyles } from '@/lib/theme';
 
-import { CARD, DayCard, PhotoCard, PhotoResult, PrintCard, RecipeCard, StickerCard } from './cards';
+import { CARD, PhotoResult, POST_CARD } from './cards';
 
-const EXPORT = { width: 1080, height: 1920 };
+/** A card's pixels for each of its points: a story comes out at 1080 × 1920. */
+const SHARP = 3;
 /** How much of the page's width a card may take, so the next one shows at the edge. */
 const PAGE_SHARE = 0.72;
 
-export type CardStyle = 'recipe' | 'print' | 'photo' | 'sticker' | 'day';
+export type SharedWith = SharePlace | 'other';
+type CardRef = Ref<ComponentRef<typeof View>>;
 
-const LABELS: Record<CardStyle, string> = {
-  recipe: 'Recipe card',
-  print: 'Print',
-  photo: 'Photo',
-  sticker: 'Sticker',
-  day: 'My day',
+/** One picture to share. */
+export type ShareCard<K extends string = string> = {
+  key: K;
+  label: string;
+  /** Draws it the size of CARD, which fills a story. Its outer view takes the ref. */
+  draw: (ref: CardRef) => ReactNode;
+  /** Draws it the size of POST_CARD, for a post on X. Without this, the story one is posted. */
+  drawPost?: (ref: CardRef) => ReactNode;
+  /** Every photo on it, which has to load before it's shared. Null for one still being made. */
+  photos: (string | null)[];
+  /** A choice about the card, above the buttons. */
+  setting?: ReactNode;
+  /** What to do before it can be shared, in place of the share buttons. */
+  first?: { label: string; icon: IconName; onPress: () => void };
+  /** Another thing to do with it, below the share buttons. */
+  other?: { label: string; onPress: () => void };
 };
 
-type Props = {
-  dish: ShareDish;
-  visible: boolean;
+type Props<K extends string> = {
+  /** What's shared, in words. */
+  name: string;
+  cards: ShareCard<K>[];
+  /** Also offers the phone's own list of apps. */
+  moreApps?: boolean;
+  /** Something outside the sheet went wrong, or is going on. */
+  problem?: string | null;
+  busy?: boolean;
+  /** The person moved on from the problem, so it can go. Without this, it stays. */
+  onMovedOn?: () => void;
+  /** Before photos that didn't load are tried again. */
+  onRetry?: () => void;
+  onShared?: (card: K, to: SharedWith) => void;
   onClose: () => void;
 };
 
-/** Swipe to a card, then share it as a picture through the phone's own share sheet. */
-export function ShareSheet({ visible, onClose, ...props }: Props) {
+/**
+ * The one page for sharing anything as a picture: swipe to a card, then post it. To share something
+ * new, give this its cards.
+ */
+export function ShareSheet<K extends string>(props: Props<K>) {
   return (
-    <Modal visible={visible} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      {visible ? <Cards {...props} onClose={onClose} /> : null}
+    <Modal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={props.onClose}>
+      <Cards {...props} />
     </Modal>
   );
 }
 
-function Cards({ dish, onClose }: Omit<Props, 'visible'>) {
+function Cards<K extends string>({ name, cards, moreApps, problem: outside, busy: outsideBusy, onMovedOn, onRetry, onShared, onClose }: Props<K>) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [room, setRoom] = useState(0);
   const [index, setIndex] = useState(0);
-  const [showNumbers, setShowNumbers] = useState(true);
-  const [behind, setBehind] = useState<PickedPhoto | null>(null);
-  const [picking, setPicking] = useState(false);
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState<SharedWith | null>(null);
   /** Whether each photo was drawn, by "card photo". */
   const [photos, setPhotos] = useState<ReadonlyMap<string, boolean>>(new Map());
   /** Raised to load the photos again. */
   const [attempt, setAttempt] = useState(0);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const pages = useRef<ScrollViewInstance>(null);
   const chips = useRef<ScrollViewInstance>(null);
-  const chipLefts = useRef<Partial<Record<CardStyle, number>>>({});
-  const cards = useRef<Partial<Record<CardStyle, ComponentRef<typeof View> | null>>>({});
+  const chipLefts = useRef<Record<string, number>>({});
+  const drawn = useRef<Record<string, ComponentRef<typeof View> | null>>({});
 
-  const range = dayRange(startOfDay(dish.day ?? new Date()));
-  const dayMeals = useListMeals(range, { query: { enabled: !!dish.day } });
-  const dayIntakes = useListSupplementIntakes(range, { query: { enabled: !!dish.day } });
-  const day =
-    dish.day && dayMeals.data && dayIntakes.data
-      ? dayToShare(dish.day, dayMeals.data.meals, dayIntakes.data.intakes)
-      : null;
-
-  const kinds: CardStyle[] = [
-    ...(dish.recipe ? (['recipe'] as const) : []),
-    'print',
-    ...(dish.photo ? (['photo'] as const) : []),
-    'sticker',
-    // Last, because it arrives once the day has loaded.
-    ...(day ? (['day'] as const) : []),
-  ];
-  const kind = kinds[Math.min(index, kinds.length - 1)];
+  const at = Math.min(index, cards.length - 1);
+  const card = cards[at];
 
   const scale = Math.min(room / CARD.height, (width * PAGE_SHARE) / CARD.width);
   const cardWidth = CARD.width * scale;
   const step = cardWidth + spacing.md;
 
-  const photosOn: Record<CardStyle, string[]> = {
-    recipe: dish.photo ? [dish.photo.uri] : [],
-    print: dish.photo ? [dish.photo.uri] : [],
-    photo: dish.photo ? [dish.photo.uri] : [],
-    sticker: behind ? [behind.uri] : [],
-    day: day?.photos.map((p) => p.photo.uri) ?? [],
-  };
-  const results = photosOn[kind].map((uri) => photos.get(`${kind} ${uri}`));
+  const results = card.photos.map((uri) => (uri ? photos.get(`${card.key} ${uri}`) : undefined));
   const ready = results.every((ok) => ok);
   const failed = results.includes(false);
-  const message = problem ?? (failed ? 'A photo didn’t load. Check your internet and try again.' : null);
-  const { numbers } = dish;
-  const hasNumbers = {
-    recipe: !!numbers && numbers.kcal > 0,
-    print: !!numbers,
-    photo: !!numbers && mainNumbers(numbers).length > 0,
-    sticker: !!numbers && mainNumbers(numbers).length > 0,
-    day: !!day && day.kcal > 0,
-  }[kind];
-  const needsPhoto = kind === 'sticker' && !behind;
-  const busy = sharing || picking;
+  const message = failure ?? outside ?? (failed ? 'A photo didn’t load. Check your internet and try again.' : null);
+  /** Every card keeps room for it, because the cards change size with what's below them. */
+  const secondRow = (moreApps && canShareTo) || cards.some((c) => c.other);
+  const busy = sharing !== null || !!outsideBusy;
 
   // On a narrow phone the chips scroll too, so the picked one is kept in view.
   useEffect(() => {
-    chips.current?.scrollTo({ x: Math.max(0, (chipLefts.current[kind] ?? 0) - spacing.xxl * 2), animated: true });
-  }, [kind]);
+    chips.current?.scrollTo({ x: Math.max(0, (chipLefts.current[card.key] ?? 0) - spacing.xxl * 2), animated: true });
+  }, [card.key]);
 
   // The cards change size with the room they get, so the picked one is put back in the middle.
   const picked = useRef(index);
@@ -131,61 +119,56 @@ function Cards({ dish, onClose }: Omit<Props, 'visible'>) {
   }, [step]);
 
   const loadAgain = () => {
-    setProblem(null);
+    setFailure(null);
     setPhotos(new Map());
     setAttempt(attempt + 1);
+    onRetry?.();
   };
 
   const goTo = (to: number) => {
-    setProblem(null);
+    setFailure(null);
+    onMovedOn?.();
     setIndex(to);
     pages.current?.scrollTo({ x: to * step, animated: true });
   };
 
-  const choosePhoto = async () => {
-    setProblem(null);
-    setPicking(true);
-    try {
-      const chosen = await pickPhoto('library');
-      if (chosen) setBehind(chosen);
-    } catch (e) {
-      setProblem(`Couldn’t open that photo. ${describeError(e)}`);
-    } finally {
-      setPicking(false);
-    }
-  };
-
-  const share = async () => {
-    const view = cards.current[kind];
+  const share = async (to: SharedWith) => {
+    const post = to === 'x' && !!card.drawPost;
+    const view = drawn.current[post ? `${card.key} post` : card.key];
     if (!view) return;
-    setProblem(null);
-    setSharing(true);
+    setFailure(null);
+    onMovedOn?.();
+    setSharing(to);
     try {
-      if (!(await Sharing.isAvailableAsync())) {
-        setProblem('This phone can’t share pictures.');
+      const { width: w, height: h } = post ? POST_CARD : CARD;
+      const uri = await captureRef(view, { format: 'jpg', quality: 0.95, result: 'tmpfile', width: w * SHARP, height: h * SHARP });
+      if (to !== 'other') {
+        if (!(await shareTo(to, uri))) {
+          setFailure(`${SHARE_PLACES[to].app} isn’t on this phone.`);
+          return;
+        }
+      } else if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: `Share ${name}` });
+      } else {
+        setFailure('This phone can’t share pictures.');
         return;
       }
-      const uri = await captureRef(view, { format: 'jpg', quality: 0.95, result: 'tmpfile', ...EXPORT });
-      await Sharing.shareAsync(uri, { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: `Share ${dish.name}` });
-      track('card_shared', { has_photo: photosOn[kind].length > 0, card: kind, from: dish.from });
+      onShared?.(card.key, to);
     } catch (e) {
-      setProblem(`Couldn’t make the picture. ${describeError(e)}`);
+      setFailure(`Couldn’t share the picture. ${describeError(e)}`);
     } finally {
-      setSharing(false);
+      setSharing(null);
     }
   };
 
-  const draw = (k: CardStyle) => {
-    const ref = (view: ComponentRef<typeof View> | null) => {
-      cards.current[k] = view;
-    };
-    const props = { ref, dish, numbers: showNumbers ? dish.numbers : null };
-    if (k === 'recipe') return <RecipeCard {...props} />;
-    if (k === 'print') return <PrintCard {...props} />;
-    if (k === 'photo') return <PhotoCard {...props} />;
-    if (k === 'sticker') return <StickerCard {...props} behind={behind} />;
-    return day ? <DayCard ref={ref} day={day} showKcal={showNumbers} /> : null;
-  };
+  /** Shared pictures look the same whatever theme the phone is on. */
+  const onCard = (key: string, content: ReactNode) => (
+    <ThemeContext value="day">
+      <PhotoResult key={attempt} value={(uri, ok) => setPhotos((prev) => new Map(prev).set(`${key} ${uri}`, ok))}>
+        {content}
+      </PhotoResult>
+    </ThemeContext>
+  );
 
   return (
     <View style={[styles.page, { paddingTop: insets.top + spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
@@ -205,21 +188,21 @@ function Cards({ dish, onClose }: Omit<Props, 'visible'>) {
             snapToInterval={step}
             decelerationRate="fast"
             disableIntervalMomentum
-            scrollEnabled={!sharing}
+            scrollEnabled={sharing === null}
             scrollEventThrottle={32}
             onScroll={(e) => {
-              const at = Math.round(e.nativeEvent.contentOffset.x / step);
-              setIndex(Math.min(Math.max(at, 0), kinds.length - 1));
+              const to = Math.round(e.nativeEvent.contentOffset.x / step);
+              setIndex(Math.min(Math.max(to, 0), cards.length - 1));
             }}
             contentContainerStyle={{ gap: spacing.md, paddingHorizontal: (width - cardWidth) / 2, alignItems: 'center' }}>
-            {kinds.map((k) => (
+            {cards.map((c, i) => (
               <View
-                key={k}
+                key={c.key}
                 accessible
-                accessibilityLabel={`${LABELS[k]} of ${dish.name}`}
-                accessibilityElementsHidden={k !== kind}
-                importantForAccessibility={k === kind ? 'yes' : 'no-hide-descendants'}
-                style={[styles.preview, { width: cardWidth, height: CARD.height * scale }, k !== kind && styles.aside]}>
+                accessibilityLabel={`${c.label}: ${name}`}
+                accessibilityElementsHidden={i !== at}
+                importantForAccessibility={i === at ? 'yes' : 'no-hide-descendants'}
+                style={[styles.preview, { width: cardWidth, height: CARD.height * scale }, i !== at && styles.aside]}>
                 <View
                   style={[
                     CARD,
@@ -230,12 +213,15 @@ function Cards({ dish, onClose }: Omit<Props, 'visible'>) {
                       transform: [{ scale }],
                     },
                   ]}>
-                  {/* Shared pictures look the same whatever theme the phone is on. */}
-                  <ThemeContext value="day">
-                    <PhotoResult key={attempt} value={(uri, ok) => setPhotos((prev) => new Map(prev).set(`${k} ${uri}`, ok))}>
-                      {draw(k)}
-                    </PhotoResult>
-                  </ThemeContext>
+                  {onCard(
+                    c.key,
+                    <Drawing
+                      draw={c.draw}
+                      onView={(view) => {
+                        drawn.current[c.key] = view;
+                      }}
+                    />,
+                  )}
                 </View>
               </View>
             ))}
@@ -243,62 +229,114 @@ function Cards({ dish, onClose }: Omit<Props, 'visible'>) {
         ) : null}
       </View>
 
+      {canShareTo ? (
+        <View style={styles.outOfSight} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {cards.map(({ key, drawPost }) =>
+            drawPost ? (
+              <View key={key}>
+                {onCard(
+                  key,
+                  <Drawing
+                    draw={drawPost}
+                    onView={(view) => {
+                      drawn.current[`${key} post`] = view;
+                    }}
+                  />,
+                )}
+              </View>
+            ) : null,
+          )}
+        </View>
+      ) : null}
+
       <ScrollView
         ref={chips}
         horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.chipBar}
         contentContainerStyle={styles.chips}>
-        {kinds.map((k, i) => (
+        {cards.map((c, i) => (
           <View
-            key={k}
+            key={c.key}
             onLayout={(e) => {
-              chipLefts.current[k] = e.nativeEvent.layout.x;
+              chipLefts.current[c.key] = e.nativeEvent.layout.x;
             }}>
-            <Chip label={LABELS[k]} selected={k === kind} onPress={() => !sharing && goTo(i)} />
+            <Chip label={c.label} selected={i === at} onPress={() => sharing === null && goTo(i)} />
           </View>
         ))}
       </ScrollView>
 
       <View style={styles.controls}>
-        {/* A message takes the switch's place, so the cards above never change size. */}
+        {/* A message takes the setting's place, so the cards above never change size. */}
         {message ? (
-          <View style={styles.setting}>
-            <View style={styles.message}>
-              <AppText variant="caption" color="danger" numberOfLines={2} accessibilityLiveRegion="polite">
-                {message}
-              </AppText>
+          <View style={[styles.setting, styles.message]}>
+            <AppText variant="caption" color="danger" numberOfLines={2} accessibilityLiveRegion="polite">
+              {message}
+            </AppText>
+          </View>
+        ) : card.setting ? (
+          <View style={styles.setting}>{card.setting}</View>
+        ) : null}
+        {card.first || failed || (outside && onRetry) ? (
+          <>
+            {card.first ? (
+              <Button {...card.first} loading={outsideBusy} />
+            ) : (
+              <Button label="Try again" icon="refresh" onPress={loadAgain} />
+            )}
+            {secondRow ? <View style={styles.second} /> : null}
+          </>
+        ) : (
+          <>
+            <View style={styles.buttons}>
+              {(canShareTo ? (Object.keys(SHARE_PLACES) as SharePlace[]) : []).map((to) => (
+                <View key={to} style={styles.flex}>
+                  <Button
+                    label={SHARE_PLACES[to].label}
+                    onPress={() => void share(to)}
+                    loading={sharing === to || !ready}
+                    disabled={busy}
+                  />
+                </View>
+              ))}
+              {canShareTo ? null : (
+                <View style={styles.flex}>
+                  <Button label="Share" icon="share" onPress={() => void share('other')} loading={sharing === 'other' || !ready} disabled={busy} />
+                </View>
+              )}
             </View>
-          </View>
-        ) : (
-          <View style={[styles.setting, !hasNumbers && styles.off]} pointerEvents={hasNumbers ? 'auto' : 'none'}>
-            <SwitchRow
-              label="Show the numbers"
-              description={hasNumbers ? 'Calories and nutrients.' : 'This one has no numbers.'}
-              value={showNumbers && hasNumbers}
-              onChange={setShowNumbers}
-            />
-          </View>
-        )}
-        {needsPhoto ? (
-          <Button label="Choose a photo to put it on" icon="photo" onPress={choosePhoto} loading={picking} />
-        ) : failed ? (
-          <Button label="Try again" icon="refresh" onPress={loadAgain} />
-        ) : (
-          <View style={styles.buttons}>
-            {kind === 'sticker' ? (
-              <View style={styles.flex}>
-                <Button label="Other photo" variant="secondary" onPress={choosePhoto} disabled={busy} />
+            {secondRow ? (
+              <View style={[styles.buttons, styles.second]}>
+                {card.other ? (
+                  <View style={styles.flex}>
+                    <Button compact variant="secondary" {...card.other} disabled={busy} />
+                  </View>
+                ) : null}
+                {moreApps && canShareTo ? (
+                  <View style={styles.flex}>
+                    <Button
+                      compact
+                      variant="secondary"
+                      label="More apps"
+                      icon="share"
+                      onPress={() => void share('other')}
+                      loading={sharing === 'other'}
+                      disabled={busy || !ready}
+                    />
+                  </View>
+                ) : null}
               </View>
             ) : null}
-            <View style={styles.flex}>
-              <Button label="Share" icon="share" onPress={share} loading={sharing || !ready} disabled={busy} />
-            </View>
-          </View>
+          </>
         )}
       </View>
     </View>
   );
+}
+
+/** A card, and the view of it that a picture is taken of. */
+function Drawing({ draw, onView }: { draw: ShareCard['draw']; onView: (view: ComponentRef<typeof View> | null) => void }) {
+  return draw(onView);
 }
 
 const useStyles = themedStyles((colors) => ({
@@ -323,6 +361,11 @@ const useStyles = themedStyles((colors) => ({
   aside: {
     opacity: faded.pressed,
   },
+  outOfSight: {
+    position: 'absolute',
+    top: 0,
+    left: -CARD.width * 4,
+  },
   chipBar: {
     flexGrow: 0,
   },
@@ -340,18 +383,18 @@ const useStyles = themedStyles((colors) => ({
     flexDirection: 'row',
     gap: spacing.sm,
   },
+  second: {
+    minHeight: size.compact,
+  },
   setting: {
-    ...card(colors),
+    ...cardSurface(colors),
     marginBottom: spacing.xs,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
-  // As tall as the switch it stands in for.
+  // As tall as a switch, which it often stands in for.
   message: {
     justifyContent: 'center',
-    minHeight: size.control,
-  },
-  off: {
-    opacity: faded.off,
+    minHeight: size.control + 2 * spacing.sm,
   },
 }));

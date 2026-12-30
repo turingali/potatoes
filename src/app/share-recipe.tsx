@@ -9,7 +9,7 @@ import type { Recipe } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { showAlert } from '@/components/dialog';
-import { ShareSheet } from '@/components/share-card/share-sheet';
+import { DishShareSheet } from '@/components/share-card/dish-share-sheet';
 import { SheetFrame } from '@/components/sheet-frame';
 import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
 import { SwitchRow } from '@/components/switch-row';
@@ -93,7 +93,7 @@ function ShareRecipe({ recipe }: { recipe: Recipe }) {
           </AppText>
         )}
       </View>
-      <ShareSheet dish={dishFromRecipe(recipe, cookName)} visible={picture} onClose={() => setPicture(false)} />
+      <DishShareSheet dish={dishFromRecipe(recipe, cookName)} visible={picture} onClose={() => setPicture(false)} />
     </SheetFrame>
   );
 }

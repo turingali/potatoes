@@ -131,13 +131,20 @@ async function work() {
   }
 }
 
-async function modelReady() {
-  for (let i = 0; i < MODEL_CHECKS; i++) {
-    if (await PhotoCutout!.prepare()) return true;
+/** Waits for the cutting tool, up to five minutes. False if this phone can't have it, not yet, or `stop` says to give up. */
+export async function modelReady(stop = () => false): Promise<boolean> {
+  if (!PhotoCutout) return false;
+  for (let i = 0; i < MODEL_CHECKS && !stop(); i++) {
+    if (await PhotoCutout.prepare()) return true;
     step = 'Waiting for Google Play to download the cutting tool';
     await new Promise((done) => setTimeout(done, MODEL_CHECK_MS));
   }
   return false;
+}
+
+/** Cuts a photo in the gallery (content://) out into a file. Null when there's nothing good to cut out. */
+export async function cutOutTo(from: string, to: string): Promise<{ width: number; height: number } | null> {
+  return PhotoCutout ? PhotoCutout.cutOut(from, to) : null;
 }
 
 /** Whether there's a new cut-out to show. */

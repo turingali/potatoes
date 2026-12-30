@@ -25,7 +25,7 @@ import { photoSource } from './meal-photo';
 import { PhotoPeek } from './photo-peek';
 import { Print } from './print';
 import { QualityStar } from './quality-star';
-import { ShareSheet } from './share-card/share-sheet';
+import { DishShareSheet } from './share-card/dish-share-sheet';
 
 type Props = {
   post: TavernPost;
@@ -137,7 +137,7 @@ export function TavernCard({ post, onRemoved }: Props) {
         </View>
       ) : null}
       {post.mine ? (
-        <ShareSheet dish={dishFromPost(post, pending)} visible={sharing} onClose={() => setSharing(false)} />
+        <DishShareSheet dish={dishFromPost(post, pending)} visible={sharing} onClose={() => setSharing(false)} />
       ) : null}
     </View>
   );
