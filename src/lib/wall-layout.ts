@@ -74,8 +74,9 @@ const SHAPES = {
   ],
 } as const;
 
-/** With fewer foods than this, a shape can't be made out, so its outline is drawn behind them. */
-const ENOUGH_FOR_SHAPES = 40;
+export function wallShape(value: unknown): WallShape {
+  return value === 'banana' || value === 'heart' || value === 'mug' ? value : 'pile';
+}
 
 const BIGGEST = 110;
 /** Foods are turned a little and some are bigger, so each needs this many times its size. */
@@ -88,12 +89,7 @@ export type Layout = {
   spots: { x: number; y: number }[];
   /** Longest side of a food. */
   size: number;
-  /** The shape to draw behind the foods, when there are too few to see it. */
-  behind: Bar[];
 };
-
-/** A block of a shape's picture, from the wall's middle. */
-export type Bar = { x: number; y: number; width: number; height: number };
 
 /** Where someone put a food on the pile, from the middle: -0.5 is the left or top edge, 0.5 the right or bottom. */
 export type Place = { x: number; y: number; movedAt: number };
@@ -110,7 +106,7 @@ export const tossed = (id: number) => ({ bigger: 0.85 + chance(id, 1) * 0.35, tu
 
 /** Where `count` foods go, to fill `width` by `height`. The first is in the middle of a pile, or the top of a shape. */
 export function layOut(count: number, shape: WallShape, width: number, height: number): Layout {
-  if (count === 0 || width <= 0 || height <= 0) return { spots: [], size: 0, behind: [] };
+  if (count === 0 || width <= 0 || height <= 0) return { spots: [], size: 0 };
   return shape === 'pile' ? pile(count, width, height) : fill(SHAPES[shape], count, width, height);
 }
 
@@ -147,7 +143,7 @@ function pile(count: number, width: number, height: number): Layout {
       y: (Math.sin(i * TURN) * out * (height - ROOM * size)) / 2,
     };
   });
-  return { spots, size, behind: [] };
+  return { spots, size };
 }
 
 function fill(rows: readonly string[], count: number, width: number, height: number): Layout {
@@ -165,19 +161,7 @@ function fill(rows: readonly string[], count: number, width: number, height: num
     const [x, y] = places[Math.floor((i * places.length) / count)];
     return { x: (x - across / 2) * scale, y: (y - down / 2) * scale };
   });
-  return { spots, size: Math.min(BIGGEST, gap * scale * 1.12), behind: count < ENOUGH_FOR_SHAPES ? barsOf(rows, scale) : [] };
-}
-
-/** The shape's picture, one bar for each stretch of a row. */
-function barsOf(rows: readonly string[], scale: number): Bar[] {
-  return rows.flatMap((row, y) =>
-    [...row.matchAll(/#+/g)].map(({ index, 0: run }) => ({
-      x: (index - row.length / 2) * scale,
-      y: (y - rows.length / 2) * scale,
-      width: run.length * scale,
-      height: scale,
-    })),
-  );
+  return { spots, size: Math.min(BIGGEST, gap * scale * 1.12) };
 }
 
 /** Every place `gap` apart that's inside the shape, row by row, each row shifted by half. */

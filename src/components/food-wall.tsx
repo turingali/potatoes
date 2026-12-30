@@ -6,9 +6,8 @@ import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGesture
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { useColors } from '@/lib/theme';
 import type { WallFood } from '@/lib/food-wall';
-import { arrange, furthest, onTop, tossed, type Bar, type WallShape } from '@/lib/wall-layout';
+import { arrange, furthest, onTop, tossed, type WallShape } from '@/lib/wall-layout';
 
 type Props = {
   foods: WallFood[];
@@ -34,7 +33,7 @@ const FINGER = 18;
 export function FoodWall({ foods, shape, growing, onOpen, onMove }: Props) {
   const [area, setArea] = useState({ width: 0, height: 0 });
   const { width, height } = area;
-  const { spots, size, behind } = useMemo(() => arrange(foods, shape, width, height), [foods, shape, width, height]);
+  const { spots, size } = useMemo(() => arrange(foods, shape, width, height), [foods, shape, width, height]);
   // Android only takes small whole numbers here, so not the times themselves.
   const ranks = useMemo(() => new Map(foods.filter((f) => f.place).sort(onTop).map((f, i) => [f.id, i + 1])), [foods]);
   const movable = shape === 'pile' && !growing;
@@ -158,7 +157,6 @@ export function FoodWall({ foods, shape, growing, onOpen, onMove }: Props) {
         style={styles.wall}
         onLayout={(e) => setArea({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
         <Animated.View style={[styles.middle, camera]}>
-          <ShapeBehind bars={behind} />
           {foods.map((food, i) =>
             spots[i] ? (
               <Piece
@@ -193,15 +191,6 @@ export function FoodWall({ foods, shape, growing, onOpen, onMove }: Props) {
       </View>
     </GestureDetector>
   );
-}
-
-/** What a small wall is meant to look like. `color` is for a page that isn't the usual one. */
-export function ShapeBehind({ bars, color }: { bars: Bar[]; color?: string }) {
-  const colors = useColors();
-  return bars.map(({ x, y, width, height }) => (
-    // A hair taller, so no line shows between two rows.
-    <View key={`${x} ${y}`} style={[styles.bar, { left: x, top: y, width, height: height + 0.5, backgroundColor: color ?? colors.accentSoft }]} />
-  ));
 }
 
 function Held({ x, y, rank, children }: { x: SharedValue<number>; y: SharedValue<number>; rank: number; children: ReactNode }) {
@@ -279,9 +268,6 @@ const styles = StyleSheet.create({
     top: '50%',
     width: 0,
     height: 0,
-  },
-  bar: {
-    position: 'absolute',
   },
   held: {
     position: 'absolute',

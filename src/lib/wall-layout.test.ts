@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { arrange, layOut, onTop, type WallShape } from './wall-layout.ts';
+import { arrange, layOut, onTop, wallShape, type WallShape } from './wall-layout.ts';
 
 const SHAPES: WallShape[] = ['pile', 'banana', 'heart', 'mug'];
 
@@ -24,16 +24,23 @@ test('more food makes each one smaller', () => {
 });
 
 test('an empty wall has no places', () => {
-  assert.deepEqual(layOut(0, 'heart', 340, 480), { spots: [], size: 0, behind: [] });
-  assert.deepEqual(layOut(5, 'pile', 0, 0), { spots: [], size: 0, behind: [] });
+  assert.deepEqual(layOut(0, 'heart', 340, 480), { spots: [], size: 0 });
+  assert.deepEqual(layOut(5, 'pile', 0, 0), { spots: [], size: 0 });
 });
 
-test('a small wall has its shape behind it, a big one does not need it', () => {
-  const { behind } = layOut(8, 'heart', 340, 480);
-  assert.ok(behind.length > 20);
-  for (const { x, y, width, height } of behind) assert.ok(x >= -170 && x + width <= 170 && y >= -240 && y + height <= 240);
-  assert.deepEqual(layOut(164, 'heart', 340, 480).behind, []);
-  assert.deepEqual(layOut(8, 'pile', 340, 480).behind, []);
+test('small and large walls use only food positions and size', () => {
+  for (const shape of SHAPES) {
+    for (const count of [8, 164]) {
+      const layout = layOut(count, shape, 340, 480);
+      assert.deepEqual(Object.keys(layout).sort(), ['size', 'spots']);
+      assert.equal(layout.spots.length, count);
+    }
+  }
+});
+
+test('share links default to pile unless they name a valid shape', () => {
+  for (const shape of SHAPES) assert.equal(wallShape(shape), shape);
+  for (const value of [undefined, 'unknown', 'constructor', ['heart']]) assert.equal(wallShape(value), 'pile');
 });
 
 test('a moved food stays put on the pile, on top, and only there', () => {

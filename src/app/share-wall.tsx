@@ -6,7 +6,7 @@ import { ShareSheet, type ShareCard } from '@/components/share-card/share-sheet'
 import { WALL_ART, WallCard, type WallLook } from '@/components/share-card/wall-card';
 import { track } from '@/lib/analytics';
 import { drawWall, useFoodWall } from '@/lib/food-wall';
-import { layOut, type WallShape } from '@/lib/wall-layout';
+import { wallShape } from '@/lib/wall-layout';
 
 const LOOKS: { key: WallLook; label: string }[] = [
   { key: 'blue', label: 'Blue' },
@@ -18,10 +18,10 @@ const SHARP = 3;
 
 /** Send the food wall as a picture, on a choice of backgrounds. ?shape= */
 export default function ShareWallScreen() {
-  const { shape } = useLocalSearchParams<{ shape: WallShape }>();
+  const { shape } = useLocalSearchParams<{ shape?: string }>();
   const { foods } = useFoodWall();
   // The wall as it was when this opened.
-  const [wall] = useState({ foods, shape });
+  const [wall] = useState(() => ({ foods, shape: wallShape(shape) }));
   const [art, setArt] = useState<{ story: string; post: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -44,15 +44,13 @@ export default function ShareWallScreen() {
   }, [wall, attempt]);
 
   const count = wall.foods.length;
-  const outline = ({ width, height }: { width: number; height: number }) => layOut(count, wall.shape, width, height).behind;
-  const behind = { story: outline(WALL_ART.story), post: outline(WALL_ART.post) };
   const cards = LOOKS.map(
     ({ key, label }): ShareCard<WallLook> => ({
       key,
       label,
       draw: (ref, post) => {
         const format = post ? 'post' : 'story';
-        return <WallCard ref={ref} look={key} format={format} art={art?.[format]} behind={behind[format]} count={count} />;
+        return <WallCard ref={ref} look={key} format={format} art={art?.[format]} count={count} />;
       },
       photos: (post) => [art?.[post ? 'post' : 'story'] ?? null],
     }),
