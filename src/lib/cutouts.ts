@@ -97,12 +97,16 @@ async function work() {
   let made = false;
   try {
     step = 'Getting ready';
-    if (!(await modelReady())) return;
+    if (!(await modelReady())) {
+      step = 'Stopped: Google Play hasn’t downloaded the cutting tool yet';
+      return;
+    }
     step = 'Cutting';
     for (const photo of waiting.values()) {
       tries.set(photo.id, (tries.get(photo.id) ?? 0) + 1);
       try {
         if (await make(photo)) made = true;
+        problem = null;
       } catch (e) {
         // It's tried again the next time the photo is shown.
         problem = String(e);
@@ -111,6 +115,7 @@ async function work() {
       waiting.delete(photo.id);
     }
   } catch (e) {
+    step = 'Stopped: the cutting tool couldn’t start';
     problem = String(e);
     console.warn('Could not get ready to cut out photos', e);
   } finally {
