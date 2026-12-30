@@ -7,6 +7,8 @@ import type { Photo } from '@/api/generated/model';
 
 /** Missing on iPhone, on the web, and in installs from before cut-outs. Photos stay whole there. */
 const PhotoCutout = requireOptionalNativeModule<{
+  /** Longest side of a cut-out. Not in 0.1.36 and 0.1.37, which made them 384. */
+  longest?: number;
   prepare(): Promise<boolean>;
   cutOut(from: string, to: string): Promise<{ width: number; height: number } | null>;
 }>('PhotoCutout');
@@ -14,8 +16,8 @@ const PhotoCutout = requireOptionalNativeModule<{
 /** The food cut out of a photo, with nothing around it. */
 export type Cutout = { uri: string; width: number; height: number };
 
-/** Raise the number to cut every photo again, after changing how it's done. */
-const folder = () => new Directory(Paths.cache, 'cutouts-1');
+/** Raise the first number to cut every photo again, after changing how it's done. */
+const folder = () => new Directory(Paths.cache, `cutouts-1${PhotoCutout?.longest ? `-${PhotoCutout.longest}` : ''}`);
 
 /** "<photo>_<width>x<height>.webp", or "<photo>_none" for a photo with nothing good to cut out. */
 const NAME = /^(.+)_(?:(\d+)x(\d+)\.webp|none)$/;

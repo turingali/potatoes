@@ -22,8 +22,8 @@ import kotlinx.coroutines.withContext
 
 /** Longest side of the photo the model looks at. It works best above 512. */
 private const val LOOK_AT = 1024
-/** Longest side of a finished cut-out, which is only ever shown small. */
-private const val CUTOUT = 384
+/** Longest side of a finished cut-out: sharp as the big dish on Saved. */
+private const val CUTOUT = 640
 private const val TIMEOUT_SECONDS = 30L
 
 /** Cuts what's in front out of a photo, on the phone. The model comes from Google Play services. */
@@ -43,6 +43,9 @@ class PhotoCutoutModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("PhotoCutout")
+
+    /** Lets the app cut photos again once it's an install that makes them bigger. */
+    Constant("longest") { CUTOUT }
 
     /** Whether the model is on this phone. If not, asks Google Play services to fetch it. */
     AsyncFunction("prepare") Coroutine { ->

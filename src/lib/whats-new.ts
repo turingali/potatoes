@@ -8,19 +8,12 @@ import type { Story } from '@/components/stories';
  * `id`: everyone who hasn't opened that id sees "What's new" in place of "Today".
  */
 export const NEWS: { id: string; stories: Story[] } = {
-  id: '2026-12-share-cards',
+  id: '2026-12-one-big',
   stories: [
     {
-      lines: ['Ate something', 'good?'],
-      hand: 'share!',
-      body: 'Open a meal, a recipe or one of your Tavern dishes and tap Share to turn it into a picture.',
-      art: require('@/assets/pixel-icons/spark.png'),
-      inset: true,
-    },
-    {
-      lines: ['Swipe to', 'pick'],
-      hand: 'your card',
-      body: 'A print, a full photo, a sticker on any photo you like, or your whole day.',
+      lines: ['Saved has a', 'new look'],
+      hand: 'one big dish!',
+      body: 'Tap a small one to bring it up. Tap the big one to open it.',
       art: require('@/assets/pixel-icons/bowl.png'),
       inset: true,
     },

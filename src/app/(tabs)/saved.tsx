@@ -1,16 +1,10 @@
 import { useLocalSearchParams, useNavigation } from 'expo-router';
-import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
 
 import { useListRecipes } from '@/api/generated/endpoints';
 import { RecipeList } from '@/components/recipe-list';
 import { SwipeTabs } from '@/components/swipe-tabs';
-import { useTabBarSpace } from '@/components/tab-bar';
 import { UsualMealList } from '@/components/usual-meal-list';
-import { spacing } from '@/constants/theme';
-import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { useRouter } from '@/lib/navigation';
-import { useColors } from '@/lib/theme';
 import { useUsualMeals } from '@/lib/use-usual-meals';
 
 type SavedTab = 'meals' | 'recipes';
@@ -44,9 +38,13 @@ export default function SavedScreen() {
           label: 'Meals',
           count: usual.pending ? undefined : usual.meals.length,
           page: (
-            <Page refreshing={usual.refreshing} onRefresh={usual.refresh}>
-              <UsualMealList meals={usual.meals} pending={usual.pending} failed={usual.failed} retry={usual.refresh} />
-            </Page>
+            <UsualMealList
+              meals={usual.meals}
+              pending={usual.pending}
+              failed={usual.failed}
+              refreshing={usual.refreshing}
+              refresh={usual.refresh}
+            />
           ),
         },
         {
@@ -55,46 +53,17 @@ export default function SavedScreen() {
           count: recipes.data?.recipes.length,
           action: { label: 'Add', hint: 'New recipe', onPress: () => router.push('/write-recipe') },
           page: (
-            <Page refreshing={recipes.isRefetching} onRefresh={() => void recipes.refetch()}>
-              <RecipeList
-                recipes={recipes.data?.recipes}
-                pending={recipes.isPending}
-                error={recipes.error}
-                retry={() => void recipes.refetch()}
-                onAdd={() => router.push('/write-recipe')}
-              />
-            </Page>
+            <RecipeList
+              recipes={recipes.data?.recipes}
+              pending={recipes.isPending}
+              error={recipes.error}
+              refreshing={recipes.isRefetching}
+              refresh={() => void recipes.refetch()}
+              onAdd={() => router.push('/write-recipe')}
+            />
           ),
         },
       ]}
     />
   );
 }
-
-/** One tab's scrolling list, with pull to refresh. */
-function Page({ children, refreshing, onRefresh }: { children: ReactNode; refreshing: boolean; onRefresh: () => void }) {
-  const colors = useColors();
-  const tabBarSpace = useTabBarSpace();
-  const hideTabBar = useHideTabBarOnScroll();
-  return (
-    <ScrollView
-      {...hideTabBar}
-      style={styles.page}
-      contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textSecondary} />
-      }>
-      {children}
-    </ScrollView>
-  );
-}
-
-const styles = StyleSheet.create({
-  page: {
-    flex: 1,
-  },
-  content: {
-    paddingTop: spacing.lg,
-    paddingHorizontal: spacing.lg,
-  },
-});

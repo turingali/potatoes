@@ -30,14 +30,12 @@ type RowProps = {
   /** Small value on the right, e.g. "520 kcal". */
   value?: string;
   onPress: () => void;
-  /** What holding the row does; `label` says it to a screen reader. */
-  hold?: { label: string; onHold: () => void };
   accessibilityLabel: string;
   accessibilityHint?: string;
 };
 
-/** A list row: tap it for the main action, and hold it for a second one if there is one. */
-export function ListRow({ title, subtitle, leading, value, onPress, hold, accessibilityLabel, accessibilityHint }: RowProps) {
+/** A list row you tap. */
+export function ListRow({ title, subtitle, leading, value, onPress, accessibilityLabel, accessibilityHint }: RowProps) {
   const styles = useStyles();
   return (
     <Pressable
@@ -45,9 +43,6 @@ export function ListRow({ title, subtitle, leading, value, onPress, hold, access
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      onLongPress={hold?.onHold}
-      accessibilityActions={hold && [{ name: 'longpress', label: hold.label }]}
-      onAccessibilityAction={hold && ((e) => e.nativeEvent.actionName === 'longpress' && hold.onHold())}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       {leading}
       <View style={styles.text}>
