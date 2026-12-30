@@ -40,7 +40,8 @@ test('a moved food stays put on the pile, on top, and only there', () => {
   const moved = { place: { x: 0.25, y: -0.5, movedAt: 2 } };
   const before = { place: { x: 0, y: 0, movedAt: 1 } };
   const foods = [moved, {}, before];
-  assert.deepEqual(arrange(foods, 'pile', 400, 600).spots[0], { x: 100, y: -300 });
+  const { spots, size } = arrange(foods, 'pile', 400, 600);
+  assert.deepEqual(spots[0], { x: 100, y: -300 + size * 0.6 }, 'whole at the edge');
   assert.deepEqual(arrange(foods, 'pile', 400, 600).spots[1], layOut(3, 'pile', 400, 600).spots[1]);
   assert.deepEqual(arrange(foods, 'heart', 400, 600), layOut(3, 'heart', 400, 600));
   assert.deepEqual([...foods].sort(onTop), [{}, before, moved]);

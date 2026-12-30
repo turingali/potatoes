@@ -305,7 +305,10 @@ function place(foods: Food[], to: Place | undefined) {
     if (food.cut) shown.delete(food.cut);
   }
   keep();
-  show();
+  // Only their places changed, and working out the whole wall again is slow when it's big.
+  const moved = new Map(foods.flatMap(onWall).map((f) => [f.id, f]));
+  wall &&= { ...wall, foods: wall.foods.map((f) => moved.get(f.id) ?? f) };
+  listeners.forEach((l) => l());
 }
 
 /** The person said yes to sending cut-outs to be checked. */

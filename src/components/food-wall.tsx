@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { Image } from 'expo-image';
-import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -8,7 +8,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { useColors } from '@/lib/theme';
 import type { WallFood } from '@/lib/food-wall';
-import { arrange, onTop, tossed, type Bar, type WallShape } from '@/lib/wall-layout';
+import { arrange, furthest, onTop, tossed, type Bar, type WallShape } from '@/lib/wall-layout';
 
 type Props = {
   foods: WallFood[];
@@ -48,7 +48,10 @@ export function FoodWall({ foods, shape, growing, onOpen, onMove }: Props) {
 
   /** The food under the finger. It's drawn again on top, and hidden in the pile once that's there. */
   const [held, setHeld] = useState<{ food: WallFood; covered: boolean } | null>(null);
-  const holding = useSharedValue(-1);
+  const inHand = useRef<WallFood>(undefined);
+  const holding = useSharedValue(false);
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
   const heldX = useSharedValue(0);
   const heldY = useSharedValue(0);
 
@@ -85,15 +88,19 @@ export function FoodWall({ foods, shape, growing, onOpen, onMove }: Props) {
     if (food) onOpen(food);
   };
 
-  const pickUp = (i: number) => setHeld(foods[i] ? { food: foods[i], covered: false } : null);
-  const drop = (i: number, toX: number, toY: number) => {
+  const pickUp = (i: number) => {
+    inHand.current = foods[i];
+    if (foods[i]) setHeld({ food: foods[i], covered: false });
+  };
+  const drop = (toX: number, toY: number) => {
     setHeld(null);
-    if (foods[i]) onMove(foods[i], toX / width, toY / height);
+    if (inHand.current) onMove(inHand.current, toX / width, toY / height);
+    inHand.current = undefined;
   };
 
   const pinch = usePinchGesture({
     onUpdate: (e) => {
-      if (holding.get() >= 0) return;
+      if (holding.get()) return;
       const to = Math.min(MOST_ZOOM, Math.max(1, zoom.get() * e.scaleChange));
       const grown = to / zoom.get();
       // What's between the fingers stays between them.
@@ -109,28 +116,28 @@ export function FoodWall({ foods, shape, growing, onOpen, onMove }: Props) {
       if (!movable || zoom.get() > 1 || e.numberOfPointers > 1) return;
       const i = nearestTo(e.x - e.translationX - width / 2, e.y - e.translationY - height / 2, 1);
       if (i < 0) return;
+      startX.set(spots[i].x);
+      startY.set(spots[i].y);
       heldX.set(spots[i].x);
       heldY.set(spots[i].y);
-      holding.set(i);
+      holding.set(true);
       scheduleOnRN(pickUp, i);
     },
     onUpdate: (e) => {
-      const spot = spots[holding.get()];
-      if (!spot) {
+      if (!holding.get()) {
         moveTo(x.get() + e.changeX, y.get() + e.changeY, zoom.get());
         return;
       }
       // It stays whole, however far the finger goes.
-      const farX = Math.max(0, width / 2 - size * 0.6);
-      const farY = Math.max(0, height / 2 - size * 0.6);
-      heldX.set(Math.min(farX, Math.max(-farX, spot.x + e.translationX)));
-      heldY.set(Math.min(farY, Math.max(-farY, spot.y + e.translationY)));
+      const farX = furthest(width, size);
+      const farY = furthest(height, size);
+      heldX.set(Math.min(farX, Math.max(-farX, startX.get() + e.translationX)));
+      heldY.set(Math.min(farY, Math.max(-farY, startY.get() + e.translationY)));
     },
     onFinalize: () => {
-      const i = holding.get();
-      if (i < 0) return;
-      holding.set(-1);
-      scheduleOnRN(drop, i, heldX.get(), heldY.get());
+      if (!holding.get()) return;
+      holding.set(false);
+      scheduleOnRN(drop, heldX.get(), heldY.get());
     },
   });
   const tap = useTapGesture({
@@ -163,7 +170,7 @@ export function FoodWall({ foods, shape, growing, onOpen, onMove }: Props) {
                 box={box}
                 slides={slides && !(shape === 'pile' && food.place)}
                 rank={shape === 'pile' ? (ranks.get(food.id) ?? 0) : 0}
-                hidden={held?.food === food && held.covered}
+                hidden={held?.food.id === food.id && held.covered}
                 onOpen={onOpen}
               />
             ) : null,

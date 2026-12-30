@@ -114,13 +114,23 @@ export function layOut(count: number, shape: WallShape, width: number, height: n
   return shape === 'pile' ? pile(count, width, height) : fill(SHAPES[shape], count, width, height);
 }
 
+/** How far from the middle of a side this `long` a food can be and still stay whole. */
+export function furthest(long: number, size: number) {
+  'worklet';
+  return Math.max(0, long / 2 - size * 0.6);
+}
+
 /** The same for these foods, with the ones someone moved where they put them. Only a pile can be moved around. */
 export function arrange(foods: readonly Placed[], shape: WallShape, width: number, height: number): Layout {
   const layout = layOut(foods.length, shape, width, height);
   if (shape !== 'pile') return layout;
+  const inside = (at: number, long: number) => {
+    const most = furthest(long, layout.size);
+    return Math.min(most, Math.max(-most, at * long));
+  };
   return { ...layout, spots: layout.spots.map((spot, i) => {
     const { place } = foods[i];
-    return place ? { x: place.x * width, y: place.y * height } : spot;
+    return place ? { x: inside(place.x, width), y: inside(place.y, height) } : spot;
   }) };
 }
 
