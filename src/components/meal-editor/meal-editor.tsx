@@ -13,7 +13,7 @@ import { HandButton } from '@/components/hand-button';
 import { HandText } from '@/components/hand-drawn';
 import { macroA11y, MacroNotes } from '@/components/macro-line';
 import { usePhotoPicker } from '@/components/meal-photo';
-import { ShareSheet } from '@/components/share-card/share-sheet';
+import { DishShareSheet } from '@/components/share-card/dish-share-sheet';
 import { SheetFrame } from '@/components/sheet-frame';
 import { fonts, size, spacing } from '@/constants/theme';
 import {
@@ -415,7 +415,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
       </SheetFrame>
       {step === 'numbers' ? numberSheet : null}
       {meal ? (
-        <ShareSheet
+        <DishShareSheet
           dish={{
             from: 'meal',
             name: values.name.trim() || autoName || meal.name,

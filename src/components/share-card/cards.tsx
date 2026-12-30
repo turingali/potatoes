@@ -16,14 +16,17 @@ import { themedStyles } from '@/lib/theme';
  */
 export const CARD = { width: 360, height: 640 } as const;
 
+/** 4:5, about as tall as X shows a picture without cutting it off. */
+export const POST_CARD = { width: 360, height: 450 } as const;
+
 /** Darkens the bottom of a photo, so white words can be read on any. */
 const SHADE = require('@/assets/photo-shade.png');
 /** The narrowest place a name is written: the recipe card's paper. */
 const NAME_WIDTH = CARD.width - 2 * spacing.xl - 2 * spacing.md;
 
 const MARKER = require('@/assets/marker-line.png');
-/** The marker's yellow, for the recipe card. */
-const YELLOW = '#F6C945';
+/** The marker's yellow, behind pinned paper. */
+export const YELLOW = '#F6C945';
 
 type CardProps = { ref: Ref<ComponentRef<typeof View>>; dish: ShareDish; numbers: ShareNumbers | null };
 
@@ -33,7 +36,7 @@ export const PhotoResult = createContext<(uri: string, ok: boolean) => void>(() 
 // ---- Pieces ----
 
 /** Card words never grow with the phone's text size: the picture is the same for everyone. */
-function Hand({ size, color, lines = 1, center, children }: { size: number; color?: ColorName; lines?: number; center?: boolean; children: ReactNode }) {
+export function Hand({ size, color, lines = 1, center, children }: { size: number; color?: ColorName; lines?: number; center?: boolean; children: ReactNode }) {
   return (
     <HandText
       size={size}
@@ -52,7 +55,7 @@ function Hand({ size, color, lines = 1, center, children }: { size: number; colo
  * Uses React Native's own Image, which Android can draw into a picture. It can't read expo-image's
  * cache by key, so this asks for the file, and falls back to downloading.
  */
-function CardPhoto({ photo }: { photo: SharePhoto }) {
+export function CardPhoto({ photo }: { photo: SharePhoto }) {
   const report = use(PhotoResult);
   const { uri: url, cacheKey } = photo;
   const [found, setFound] = useState<{ url: string; uri: string } | null>(null);

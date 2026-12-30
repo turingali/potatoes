@@ -193,7 +193,7 @@ class FoodFinderModule : Module() {
     // Only old ones go: another may have just been drawn.
     val old = System.currentTimeMillis() - 60_000
     pictures(context.cacheDir).filter { it.lastModified() < old }.forEach { it.delete() }
-    val file = File(context.cacheDir, "wall-${System.currentTimeMillis()}.png")
+    val file = File.createTempFile("wall-", ".png", context.cacheDir)
     file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     picture.recycle()
     return Uri.fromFile(file).toString()
