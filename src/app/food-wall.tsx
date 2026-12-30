@@ -3,7 +3,6 @@ import { AppState, Linking, Pressable, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { describeError } from '@/api/client';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
@@ -15,7 +14,7 @@ import { RoundButton } from '@/components/round-button';
 import { WallShareSheet } from '@/components/share-card/wall-share-sheet';
 import { WallFoodSheet } from '@/components/wall-food-sheet';
 import { BAR_TITLE, faded, size, spacing } from '@/constants/theme';
-import { canDrawWall, canFindFood, canPickChecker, lookForFood, setChecker, setNotFood, useFoodWall, type Checker, type Timings, type Wall, type WallFood } from '@/lib/food-wall';
+import { canDrawWall, canFindFood, lookForFood, setNotFood, useFoodWall, type Timings, type Wall, type WallFood } from '@/lib/food-wall';
 import { askForGallery, galleryAccess, type GalleryAccess } from '@/lib/gallery-access';
 import { formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
@@ -28,11 +27,6 @@ const SHAPES: { key: WallShape; label: string }[] = [
   { key: 'banana', label: 'Banana' },
   { key: 'heart', label: 'Heart' },
   { key: 'mug', label: 'Mug' },
-];
-
-const CHECKERS: { key: Checker; label: string }[] = [
-  { key: 'phone', label: 'On phone' },
-  { key: 'ai', label: 'AI (Opus)' },
 ];
 
 const things = (n: number, one: string) => `${formatNumber(n)} ${one}${n === 1 ? '' : 's'}`;
@@ -83,26 +77,6 @@ export default function FoodWallScreen() {
         { text: 'Open settings', onPress: () => void Linking.openSettings() },
       ]);
     }
-  };
-
-  const change = async (checker: Checker) => {
-    try {
-      await setChecker(checker);
-    } catch (e) {
-      showAlert('AI couldn’t check your food', describeError(e));
-    }
-  };
-
-  const pickChecker = (checker: Checker) => {
-    if (checker === wall.checker) return;
-    if (checker === 'phone' || wall.aiFoods !== undefined) {
-      void change(checker);
-      return;
-    }
-    showAlert('Send your cut-outs to AI?', `Small copies of ${things(wall.cuts, 'cut-out')} go to Claude through the Potatoes server. Some may show people or things that aren’t food. Your whole photos stay on your phone, and Potatoes doesn’t keep the copies. New food is sent too, until you switch back.`, [
-      { text: 'Not now', style: 'cancel' },
-      { text: 'Send', onPress: () => void change('ai') },
-    ]);
   };
 
   const openFood = useCallback((food: WallFood) => setOpen(food), []);
@@ -157,13 +131,6 @@ export default function FoodWallScreen() {
               ))}
             </View>
           ) : null}
-          {canPickChecker && resting && wall.cuts > 0 ? (
-            <View style={styles.shapes}>
-              {CHECKERS.map(({ key, label }) => (
-                <Chip key={key} label={label} selected={key === wall.checker} onPress={() => pickChecker(key)} />
-              ))}
-            </View>
-          ) : null}
           {resting && access === 'some' ? <Button compact variant="ghost" label="Choose more photos" onPress={() => void ask()} /> : null}
         </View>
       ) : null}
@@ -212,8 +179,6 @@ function Status({ wall, limited, onRetry }: { wall: Wall; limited: boolean; onRe
         ? total === 0 ? 'Looking…' : `Looking… ${formatNumber(done)} of ${formatNumber(total)}`
         : step === 'cutting'
           ? `Cutting out… ${formatNumber(done)} of ${formatNumber(total)}`
-          : step === 'asking'
-            ? `Asking AI… ${formatNumber(done)} of ${formatNumber(total)}`
           : 'Google Play is fetching the cutting tool…';
     return (
       <AppText variant="body" color="textSecondary" style={styles.words} accessibilityLiveRegion="none">
@@ -225,7 +190,7 @@ function Status({ wall, limited, onRetry }: { wall: Wall; limited: boolean; onRe
     return (
       <>
         <AppText variant="body" color="textSecondary" style={styles.words}>
-          {problem === 'finding' ? 'Couldn’t look through all your photos.' : problem === 'asking' ? 'AI couldn’t check all your food.' : 'Couldn’t cut your food out. Google Play may still be fetching the cutting tool.'}
+          {problem === 'finding' ? 'Couldn’t look through all your photos.' : 'Couldn’t cut your food out. Google Play may still be fetching the cutting tool.'}
         </AppText>
         <Button compact variant="ghost" label="Try again" onPress={onRetry} />
       </>
@@ -252,7 +217,7 @@ function Status({ wall, limited, onRetry }: { wall: Wall; limited: boolean; onRe
   );
 }
 
-function scanDetails({ gallery, photos, timings, left, cuts, phoneFoods, unscored, aiFoods, asked }: Wall, limited: boolean) {
+function scanDetails({ gallery, photos, timings, left, notFood, unscored }: Wall, limited: boolean) {
   const lines: string[] = [];
   if (gallery) {
     const { screenshots, gifs, unchecked } = gallery;
@@ -263,10 +228,8 @@ function scanDetails({ gallery, photos, timings, left, cuts, phoneFoods, unscore
     if (unchecked) lines.push(`Not checked yet: ${things(unchecked, 'photo')}. We’ll try again next time.`);
   }
   if (left) lines.push(`Couldn’t cut out ${things(left, 'food photo')}.`);
-  if (canPickChecker && cuts) {
-    lines.push(`On phone: ${formatNumber(phoneFoods)} of ${things(cuts, 'cut-out')} are food.${unscored ? ` It couldn’t check ${formatNumber(unscored)}.` : ''}`);
-    if (aiFoods !== undefined) lines.push(`AI: ${formatNumber(aiFoods)} of ${formatNumber(cuts)} are food.${asked ? ` It took ${duration(asked.ms)} for ${formatNumber(asked.cuts)}.` : ''}`);
-  }
+  if (notFood) lines.push(`Left out: ${things(notFood, 'cut-out')} that didn’t look like food.`);
+  if (unscored) lines.push(`Couldn’t double-check ${things(unscored, 'cut-out')}.`);
   if (timings) lines.push(timingsInWords(timings));
   return lines.join('\n\n');
 }

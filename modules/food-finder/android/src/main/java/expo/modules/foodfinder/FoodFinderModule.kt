@@ -5,9 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -15,7 +13,6 @@ import android.provider.MediaStore
 import android.system.Os
 import android.system.OsConstants
 import android.util.AtomicFile
-import android.util.Base64
 import android.util.Log
 import android.util.Size
 import android.view.WindowManager
@@ -25,7 +22,6 @@ import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileDescriptor
 import java.io.IOException
@@ -43,8 +39,6 @@ private const val LOOK_AT = 160
 private const val MIN_CAMERA_COPY = 200
 private const val THINNEST = 32
 private const val AT_ONCE = 4
-/** Longest side of a cut-out sent to the server. */
-private const val COPY = 384
 
 /** Finds the food photos in the gallery, on the phone. The app asks for permission first. */
 class FoodFinderModule : Module() {
@@ -143,30 +137,6 @@ class FoodFinderModule : Module() {
     /** Frees the memory scoreSticker needs, until it's called again. */
     AsyncFunction("doneScoring") Coroutine { ->
       withContext(checkers) { closeScorer() }
-    }
-
-    /** A cut-out as a small JPEG on white, in base64, to send to the server. */
-    AsyncFunction("smallCopy") Coroutine { name: String ->
-      withContext(Dispatchers.IO) {
-        val cut = readCut(name)
-        val scale = minOf(1f, COPY.toFloat() / maxOf(cut.width, cut.height))
-        val copy = Bitmap.createBitmap(
-          maxOf(1, (cut.width * scale).toInt()),
-          maxOf(1, (cut.height * scale).toInt()),
-          Bitmap.Config.ARGB_8888
-        )
-        try {
-          val canvas = Canvas(copy)
-          canvas.drawColor(Color.WHITE)
-          canvas.drawBitmap(cut, null, Rect(0, 0, copy.width, copy.height), Paint(Paint.FILTER_BITMAP_FLAG))
-          val jpeg = ByteArrayOutputStream()
-          copy.compress(Bitmap.CompressFormat.JPEG, 85, jpeg)
-          Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
-        } finally {
-          cut.recycle()
-          copy.recycle()
-        }
-      }
     }
 
     /** Draws cut-outs onto one see-through picture and gives its address. A place is [x, y, longest side, degrees]. */

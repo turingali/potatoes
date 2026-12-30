@@ -7,8 +7,6 @@
  */
 
 export * from './catalogOutputBody';
-export * from './checkFoodInputBody';
-export * from './checkFoodOutputBody';
 export * from './connectedIdentity';
 export * from './connectedIdentityProvider';
 export * from './cook';
