@@ -40,7 +40,7 @@ type Events = {
   wall_shared: { to: 'story' | 'x' | 'gallery' | 'other'; look: string; shape: string };
   card_shared: {
     has_photo: boolean;
-    card: 'recipe' | 'print' | 'photo' | 'sticker' | 'day';
+    card: 'print' | 'day';
     from: 'meal' | 'tavern' | 'recipe';
     to: 'story' | 'x' | 'gallery' | 'other';
   };

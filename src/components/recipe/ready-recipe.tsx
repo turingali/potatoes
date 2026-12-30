@@ -15,11 +15,10 @@ import { ListGroup } from '@/components/list-group';
 import { photoSource } from '@/components/meal-photo';
 import { Print } from '@/components/print';
 import { SegmentedControl } from '@/components/segmented-control';
-import { DishShareSheet } from '@/components/share-card/dish-share-sheet';
 import { border, faded, iconSize, radius, size, spacing } from '@/constants/theme';
 import { formatAmount, formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
-import { dishFromRecipe } from '@/lib/share-dish';
+import { dishFromRecipe, handOver } from '@/lib/share-dish';
 import { themedStyles } from '@/lib/theme';
 
 import { NutritionCard } from './nutrition-card';
@@ -40,7 +39,6 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
   const [servings, setServings] = useState(recipe.servings);
   const [celebrating, setCelebrating] = useState(justSaved);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
-  const [sharing, setSharing] = useState(false);
   const factor = servings / recipe.servings;
 
   const cover = recipe.cover ?? recipe.images[0];
@@ -179,7 +177,14 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
           />
         ) : null}
         {recipe.written ? null : (
-          <IconButton icon="share" label="Share as a picture" onPress={() => setSharing(true)} />
+          <IconButton
+            icon="share"
+            label="Share as a picture"
+            onPress={() => {
+              handOver(dishFromRecipe(recipe));
+              router.push('/share-dish');
+            }}
+          />
         )}
         <IconButton
           icon="edit"
@@ -188,9 +193,6 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
         />
         <IconButton icon="trash" label="Delete recipe" onPress={remove.confirm} disabled={remove.pending} />
       </View>
-      {recipe.written ? null : (
-        <DishShareSheet dish={dishFromRecipe(recipe)} visible={sharing} onClose={() => setSharing(false)} />
-      )}
       {celebrating ? <DoneTick label="Saved" onGone={() => setCelebrating(false)} /> : null}
     </View>
   );

@@ -13,7 +13,6 @@ import { HandButton } from '@/components/hand-button';
 import { HandText } from '@/components/hand-drawn';
 import { macroA11y, MacroNotes } from '@/components/macro-line';
 import { usePhotoPicker } from '@/components/meal-photo';
-import { DishShareSheet } from '@/components/share-card/dish-share-sheet';
 import { SheetFrame } from '@/components/sheet-frame';
 import { fonts, size, spacing } from '@/constants/theme';
 import {
@@ -33,7 +32,7 @@ import { useRouter } from '@/lib/navigation';
 import { formTotals } from '@/lib/nutrition';
 import { usualMealPhoto, type PhotoDraft } from '@/lib/photos';
 import { knownNumbers } from '@/lib/share-cards';
-import { whenEaten } from '@/lib/share-dish';
+import { handOver, whenEaten } from '@/lib/share-dish';
 import { themedStyles, useColors } from '@/lib/theme';
 import { useConfirmDiscard } from '@/lib/unsaved-changes';
 import type { UsualMeal } from '@/lib/usual-meals';
@@ -76,7 +75,6 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
   const [photo, setPhoto] = useState(initialPhoto);
   const [openedPhoto] = useState(initialPhoto);
   const photoPicker = usePhotoPicker(setPhoto);
-  const [sharing, setSharing] = useState(false);
   const [photoTurned, setPhotoTurned] = useState(false);
   /** Foods added since the page opened, newest last. */
   const [added, setAdded] = useState<string[]>([]);
@@ -236,6 +234,25 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
     ]);
   };
 
+  const share = () => {
+    if (!meal) return;
+    Keyboard.dismiss();
+    handOver({
+      from: 'meal',
+      name: values.name.trim() || autoName || meal.name,
+      detail: whenEaten(new Date(meal.eatenAt), values.mealType),
+      photo: !photo
+        ? null
+        : photo.kind === 'saved'
+          ? { uri: photo.photo.url, cacheKey: photo.photo.id }
+          : { uri: photo.picked.uri },
+      numbers: knownNumbers({ ...totals, partial: totals.missingKcal > 0 }),
+      // The day's meals come as they were saved, so it waits until this one is.
+      day: canSave ? undefined : new Date(meal.eatenAt),
+    });
+    router.push('/share-dish');
+  };
+
   // ---- Render ----
 
   const numberSheet = (
@@ -285,19 +302,6 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
         <AppText variant="caption" color="textSecondary">
           {whenText(day, meal, values.mealType)}
         </AppText>
-        {meal ? (
-          <View style={styles.share}>
-            <HandButton
-              label="Share"
-              hint="Share this meal as a picture"
-              onPress={() => {
-                Keyboard.dismiss();
-                setSharing(true);
-              }}
-              disabled={busy}
-            />
-          </View>
-        ) : null}
       </View>
     </View>
   );
@@ -367,6 +371,11 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
             </PhotoFrame>
           </View>
         </View>
+        {meal ? (
+          <View style={styles.centered}>
+            <HandButton label="Share" hint="Share this meal as a picture" onPress={share} disabled={busy} />
+          </View>
+        ) : null}
         {photoPicker.error ? (
           <AppText variant="caption" color="danger" accessibilityLiveRegion="polite">
             {photoPicker.error}
@@ -402,7 +411,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
         </View>
 
         {meal ? (
-          <View style={styles.deleteRow}>
+          <View style={styles.centered}>
             <HandButton
               label={deleting ? 'Deleting…' : 'Delete'}
               hint="Delete meal"
@@ -414,25 +423,6 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
         ) : null}
       </SheetFrame>
       {step === 'numbers' ? numberSheet : null}
-      {meal ? (
-        <DishShareSheet
-          dish={{
-            from: 'meal',
-            name: values.name.trim() || autoName || meal.name,
-            detail: whenEaten(new Date(meal.eatenAt), values.mealType),
-            photo: !photo
-              ? null
-              : photo.kind === 'saved'
-                ? { uri: photo.photo.url, cacheKey: photo.photo.id }
-                : { uri: photo.picked.uri },
-            numbers: knownNumbers({ ...totals, partial: totals.missingKcal > 0 }),
-            // The day's meals come as they were saved, so it waits until this one is.
-            day: canSave ? undefined : new Date(meal.eatenAt),
-          }}
-          visible={sharing}
-          onClose={() => setSharing(false)}
-        />
-      ) : null}
     </View>
   );
 }
@@ -466,12 +456,6 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  share: {
-    flex: 1,
-    alignItems: 'flex-end',
-    // Reaches past the header to line up with the close button above and Add below.
-    marginRight: -(size.compact + spacing.md),
-  },
   section: {
     gap: spacing.sm,
   },
@@ -496,7 +480,7 @@ const useStyles = themedStyles((colors) => ({
   error: {
     alignSelf: 'stretch',
   },
-  deleteRow: {
+  centered: {
     alignItems: 'center',
   },
 }));

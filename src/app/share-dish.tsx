@@ -14,7 +14,7 @@ import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
 import { border, radius, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import { usePendingPhoto } from '@/lib/photo-uploads';
-import { dishFromPost } from '@/lib/share-dish';
+import { dishFromPost, dishHandedOver, type ShareDish as Dish } from '@/lib/share-dish';
 import { canSaveToGallery, canShareTo, PLACES, SHARE_PLACES } from '@/lib/share-to';
 import { useBoardDish, type DishParams } from '@/lib/tavern';
 import { ThemeContext, themedStyles } from '@/lib/theme';
@@ -23,15 +23,22 @@ const TITLE = 'Share it';
 /** The most a card is shown at, for its real size. */
 const SCALE = 0.4;
 /** What the rest of the sheet needs, and how much more when the phone's text is twice as big. */
-const REST = { height: 360, bigText: 100 };
+const REST = { height: 360, bigText: 180 };
 
 type CardKey = 'print' | 'day';
 type ShareCard = { key: CardKey; label: string; photos: string[]; draw: (ref: Ref<ComponentRef<typeof View>>, post: boolean) => ReactNode };
 
-/** Send your own Tavern dish as a picture. ?id=, and the board it's on */
+/** Send a dish as a picture. ?id= and its board for one on the Tavern; anything else is handed over. */
 export default function ShareDishScreen() {
-  const { feed, post, looking } = useBoardDish(useLocalSearchParams<DishParams>());
-  if (post) return <ShareDish post={post} />;
+  const params = useLocalSearchParams<Partial<DishParams>>();
+  const [handed] = useState(dishHandedOver);
+  if (params.id) return <BoardDish {...params} id={params.id} />;
+  return handed ? <ShareDish dish={handed} /> : <ErrorSheet title={TITLE} message="Go back and tap Share again." />;
+}
+
+function BoardDish(params: DishParams) {
+  const { feed, post, looking } = useBoardDish(params);
+  if (post) return <PostedDish post={post} />;
   if (feed.isPending || looking) return <LoadingSheet title={TITLE} />;
   return (
     <ErrorSheet
@@ -42,12 +49,15 @@ export default function ShareDishScreen() {
   );
 }
 
-function ShareDish({ post }: { post: TavernPost }) {
+function PostedDish({ post }: { post: TavernPost }) {
+  return <ShareDish dish={dishFromPost(post, usePendingPhoto(post.id)?.photo)} />;
+}
+
+function ShareDish({ dish }: { dish: Dish }) {
   const styles = useStyles();
   const { height, fontScale } = useWindowDimensions();
   // The sheet can't scroll, so on a small phone the cards make room for the buttons.
   const scale = Math.min(SCALE, Math.max(0.2, (height - REST.height - (fontScale - 1) * REST.bigText) / CARD.height));
-  const dish = dishFromPost(post, usePendingPhoto(post.id)?.photo);
   const day = useDayToShare(dish.day);
   const { send, sending, saved, failure, clear } = useSendPicture(dish.name);
   const [picked, setPicked] = useState<CardKey>('print');
@@ -84,7 +94,7 @@ function ShareDish({ post }: { post: TavernPost }) {
     const post = to === 'x';
     const view = drawn.current[post ? `${card.key} post` : card.key];
     if (view && (await send(view, post ? POST_CARD : CARD, to))) {
-      track('card_shared', { has_photo: card.photos.length > 0, card: card.key, from: 'tavern', to });
+      track('card_shared', { has_photo: card.photos.length > 0, card: card.key, from: dish.from, to });
     }
   };
 
