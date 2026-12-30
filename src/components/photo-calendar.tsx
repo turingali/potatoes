@@ -1,12 +1,13 @@
 import { addMonths, format, isSameMonth, setDate, startOfToday, subMonths } from 'date-fns';
 import { Image } from 'expo-image';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useListMeals } from '@/api/generated/endpoints';
 import type { Photo } from '@/api/generated/model';
 import { border, faded, iconSize, radius, spacing } from '@/constants/theme';
 import { monthRange, monthWeeks, photoByDay } from '@/lib/calendar';
+import { photoShape } from '@/lib/photo-shape';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
@@ -90,12 +91,6 @@ export function PhotoCalendar({ month, onMonth, onOpenDay }: Props) {
       ) : null}
     </View>
   );
-}
-
-/** As big as fits its day in its own shape. Only a very long or tall one is trimmed, so it can still be made out. */
-function photoShape({ width, height }: Photo): ViewStyle {
-  const aspectRatio = width && height ? Math.min(Math.max(width / height, 0.5), 2) : 1;
-  return aspectRatio >= 1 ? { width: '100%', aspectRatio } : { height: '100%', aspectRatio };
 }
 
 type DayProps = { day: Date; photo?: Photo; isToday: boolean; isLater: boolean; onPress: () => void };

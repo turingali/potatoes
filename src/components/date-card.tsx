@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 
 import type { Meal } from '@/api/generated/model';
 import { border, card, radius, spacing } from '@/constants/theme';
+import { photoShape } from '@/lib/photo-shape';
 import { usePendingPhoto } from '@/lib/photo-uploads';
 import { themedStyles } from '@/lib/theme';
 
@@ -13,7 +14,7 @@ import { MealIcon } from './meal-icon';
 import { photoSource } from './meal-photo';
 
 type Props = {
-  /** Fills the square on the left. */
+  /** On the left, in its own shape. */
   picture: ReactNode;
   title: string;
   /** The number that matters, like the calories. */
@@ -63,12 +64,14 @@ export function DateCard({ picture, title, amount, detail, day, onPress, accessi
 export function MealPicture({ meal }: { meal: Meal }) {
   const styles = useStyles();
   const pending = usePendingPhoto(meal.id);
-  const source = pending ? { uri: pending.photo.uri } : meal.photo ? photoSource(meal.photo) : null;
-  if (!source) return <MealIcon meal={meal} size={42} />;
-  return <Image source={source} style={styles.photo} contentFit="cover" transition={150} accessible={false} />;
+  const photo = pending?.photo ?? meal.photo;
+  if (!photo) return <MealIcon meal={meal} size={48} />;
+  const source = pending ? { uri: pending.photo.uri } : photoSource(meal.photo!);
+  return <Image source={source} style={[styles.photo, photoShape(photo)]} contentFit="cover" transition={150} accessible={false} />;
 }
 
-const PICTURE = 56;
+const PICTURE = 64;
+const DATE_HEIGHT = 56;
 
 const useStyles = themedStyles((colors) => ({
   card: {
@@ -84,15 +87,12 @@ const useStyles = themedStyles((colors) => ({
   picture: {
     width: PICTURE,
     height: PICTURE,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
   },
   photo: {
-    width: '100%',
-    height: '100%',
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceMuted,
   },
   text: {
     flex: 1,
@@ -100,7 +100,7 @@ const useStyles = themedStyles((colors) => ({
   },
   date: {
     width: 48,
-    height: PICTURE,
+    height: DATE_HEIGHT,
     alignItems: 'center',
     borderRadius: radius.md,
     borderWidth: border.hold,
