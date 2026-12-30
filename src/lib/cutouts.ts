@@ -31,6 +31,9 @@ const listeners = new Set<() => void>();
 const waiting = new Map<string, Photo>();
 const tries = new Map<string, number>();
 let working = false;
+/** What the phone is doing about cut-outs, for when they don't show up. */
+let step = 'Nothing asked for yet';
+let problem: string | null = null;
 /** Raised each time a run of cutting ends with something new. */
 let runs = 0;
 /** Raised on signing out, so a cut-out being made for the last person isn't kept. */
@@ -93,22 +96,27 @@ async function work() {
   working = true;
   let made = false;
   try {
+    step = 'Getting ready';
     if (!(await modelReady())) return;
+    step = 'Cutting';
     for (const photo of waiting.values()) {
       tries.set(photo.id, (tries.get(photo.id) ?? 0) + 1);
       try {
         if (await make(photo)) made = true;
       } catch (e) {
         // It's tried again the next time the photo is shown.
+        problem = String(e);
         console.warn('Could not cut out a photo', e);
       }
       waiting.delete(photo.id);
     }
   } catch (e) {
+    problem = String(e);
     console.warn('Could not get ready to cut out photos', e);
   } finally {
     waiting.clear();
     working = false;
+    if (step === 'Cutting') step = 'Done';
     if (made) {
       runs += 1;
       listeners.forEach((l) => l());
@@ -119,6 +127,7 @@ async function work() {
 async function modelReady() {
   for (let i = 0; i < MODEL_CHECKS; i++) {
     if (await PhotoCutout!.prepare()) return true;
+    step = 'Waiting for Google Play to download the cutting tool';
     await new Promise((done) => setTimeout(done, MODEL_CHECK_MS));
   }
   return false;
@@ -151,6 +160,16 @@ async function make(photo: Photo): Promise<boolean> {
     if (downloaded?.exists) downloaded.delete();
     if (drawn().exists) drawn().delete();
   }
+}
+
+/** In words, how cutting is going on this phone. */
+export function cutoutReport(): string {
+  if (!PhotoCutout) return 'This install can’t cut out photos.';
+  const all = [...cutouts().values()];
+  const cut = all.filter(Boolean).length;
+  return [`${step}.`, `Cut out: ${cut}. Left whole: ${all.length - cut}. Waiting: ${waiting.size}.`, problem && `Last problem: ${problem}`]
+    .filter(Boolean)
+    .join('\n\n');
 }
 
 /** On signing out, so the next person doesn't find them here. */
