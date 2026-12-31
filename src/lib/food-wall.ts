@@ -5,7 +5,7 @@ import { ApiError } from '@/api/client';
 import { checkFood } from '@/api/generated/endpoints';
 
 import { canCutPieces, cutOutTo, cutPiecesTo, modelReady } from './cutouts';
-import { repeats, sittings, type Print } from './same-food';
+import { isSame, repeats, sittings, type Print } from './same-food';
 import { canLook, isOpen, nextLook, type Look } from './monthly-look';
 import { arrange, onTop, tossed, type Place, type WallShape } from './wall-layout';
 
@@ -31,6 +31,7 @@ const FoodFinder = requireOptionalNativeModule<{
 
 /** Whether this install can look through the gallery. */
 export const canFindFood = FoodFinder !== null;
+export const canAddSticker = !!FoodFinder?.print;
 
 /** Whether the server checks what this install cuts out. */
 const asksServer = !!FoodFinder?.smallCopy;
@@ -87,6 +88,8 @@ export type Timings = {
 };
 
 type Kept = {
+  manual?: Food[];
+  draft?: string;
   /** The person knows cut-outs are sent to be checked, and said go ahead. */
   agreed?: boolean;
   foodModel?: number;
@@ -103,7 +106,7 @@ type Kept = {
 };
 
 /** A food on the wall. */
-export type WallFood = { id: number; taken: number; uri: string; width: number; height: number; place?: Place };
+export type WallFood = { id: number; taken: number; uri: string; width: number; height: number; place?: Place; manual?: boolean };
 
 type Progress = Pick<Wall, 'step' | 'done' | 'total' | 'problem'>;
 
@@ -187,6 +190,14 @@ function readKept(): Kept {
   try {
     const found = FoodFinder!.readWall();
     if (found) kept = JSON.parse(found) as Kept;
+    if (kept.draft) {
+      deleteFile(kept.draft);
+      delete kept.draft;
+    }
+    kept.manual = kept.manual?.filter(f => {
+      if (f.notFood && f.cut) deleteFile(f.cut.file);
+      return !f.notFood;
+    });
   } catch (e) {
     console.warn('Could not read the food wall', e);
   }
@@ -197,8 +208,10 @@ function keep() {
   keptAt = Date.now();
   try {
     FoodFinder!.keepWall(JSON.stringify(readKept()));
+    return true;
   } catch (e) {
     console.warn('Could not keep the food wall', e);
+    return false;
   }
 }
 
@@ -212,7 +225,7 @@ function onWall(food: Food): WallFood[] {
   if (!cut || notFood || missing || !looksLikeFood(food)) return [];
   let onIt = shown.get(cut);
   if (!onIt) {
-    onIt = { id, taken, uri: pathOf(cut.file), width: cut.width, height: cut.height, place: food.place };
+    onIt = { id, taken, uri: pathOf(cut.file), width: cut.width, height: cut.height, place: food.place, manual: id < 0 };
     shown.set(cut, onIt);
   }
   return [onIt];
@@ -224,7 +237,8 @@ function draw(): Wall {
   const mine = readKept();
   const mustAgree = asksServer && !mine.agreed;
   if (mustAgree || needsRescan(mine)) return { ...EMPTY, ...progress, mustAgree };
-  const { foods, photos = 0, timings } = mine;
+  const { photos = 0, timings } = mine;
+  const foods = [...(mine.manual ?? []).filter(f => !f.notFood), ...mine.foods];
   const cuts = foods.filter((f) => f.cut && !f.notFood);
   // One marked Not food counts too, or its twin would take its place.
   const again = repeats(foods.filter((f) => f.cut && !f.missing && looksLikeFood(f)));
@@ -287,23 +301,86 @@ export async function drawWall(foods: WallFood[], shape: WallShape, width: numbe
 
 /** Takes a food off the wall for good, or puts it back. */
 export function setNotFood(food: WallFood, notFood: boolean) {
-  const { foods } = readKept();
-  const found = foods.find((f) => f.id === food.id && f.taken === food.taken);
+  const found = findFood(food);
   if (!found) return;
   found.notFood = notFood;
   keep();
   show();
 }
 
+function findFood(food: WallFood) {
+  const mine = readKept();
+  return (food.manual ? mine.manual : mine.foods)?.find(f => f.id === food.id && f.taken === food.taken);
+}
+
+export function finishRemoval(food: WallFood) {
+  if (!food.manual) return;
+  const found = findFood(food);
+  if (!found?.notFood) return;
+  const mine = readKept();
+  mine.manual = mine.manual?.filter(f => f !== found);
+  if (found.cut) deleteFile(found.cut.file);
+  keep();
+}
+
+export async function makeSticker(uri: string, cancelled: () => boolean) {
+  const owner = person;
+  const stopped = () => cancelled() || owner !== person;
+  const taken = Date.now();
+  const file = `manual-${taken}-${owner}.webp`;
+  if (!await modelReady(stopped) || stopped()) throw new Error('The cutting tool isn’t ready yet. Try again in a moment.');
+  const mine = readKept();
+  mine.draft = file;
+  if (!keep()) throw new Error('Unable to save sticker');
+  const discard = () => {
+    deleteFile(file);
+    if (mine.draft === file) {
+      delete mine.draft;
+      if (owner === person) keep();
+    }
+  };
+  try {
+    const size = await cutOutTo(uri, pathOf(file));
+    if (!size) throw new Error('Try cropping closer to the food.');
+    const print = await printOf(file);
+    if (!print || stopped()) throw new Error('Couldn’t check this sticker for duplicates.');
+    const food: Food = { id: -taken, taken, cut: { file, ...size }, print, isFood: true };
+    let saved = false;
+    return {
+      uri: pathOf(file),
+      discard: () => { if (!saved) discard(); },
+      add: () => {
+        if (stopped() || saved || mine !== readKept()) return 'failed';
+        const visible = new Set(draw().foods.map(f => f.id));
+        if ([...mine.foods, ...(mine.manual ?? [])].some(f => visible.has(f.id) && isSame(f, food))) return 'duplicate';
+        (mine.manual ??= []).unshift(food);
+        delete mine.draft;
+        if (!keep()) {
+          mine.manual.shift();
+          mine.draft = file;
+          return 'failed';
+        }
+        saved = true;
+        show();
+        return 'added';
+      },
+    };
+  } catch (e) {
+    discard();
+    throw e;
+  }
+}
+
 /** Leaves a food where the person dropped it on the pile. */
 export function moveFood(food: WallFood, x: number, y: number) {
-  const found = readKept().foods.find((f) => f.id === food.id && f.taken === food.taken);
+  const found = findFood(food);
   if (found) place([found], { x, y, movedAt: Date.now() });
 }
 
 /** Puts every food that was moved back on the pile. */
 export function tidyPile() {
-  place(readKept().foods.filter((f) => f.place), undefined);
+  const mine = readKept();
+  place([...mine.foods, ...(mine.manual ?? [])].filter((f) => f.place), undefined);
 }
 
 function place(foods: Food[], to: Place | undefined) {
@@ -358,7 +435,7 @@ export async function lookForFood(more = false, selected: Preview[] = []) {
       for (const food of mine.foods) {
         if (!food.notFood && food.cut) deleteFile(food.cut.file);
       }
-      mine = { agreed: mine.agreed, foodModel: FoodFinder.foodModel, look: mine.look, checked: [], foods: removed };
+      mine = { agreed: mine.agreed, foodModel: FoodFinder.foodModel, look: mine.look, checked: [], foods: removed, manual: mine.manual };
       kept = mine;
     }
     const there = new Set(gallery.ids.map((id, i) => keyOf(id, gallery.taken[i])));

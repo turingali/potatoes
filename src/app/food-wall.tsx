@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,10 +12,10 @@ import { FoodWall } from '@/components/food-wall';
 import { GentleError } from '@/components/gentle-error';
 import { HandText } from '@/components/hand-drawn';
 import { RoundButton } from '@/components/round-button';
-import { WallFoodSheet } from '@/components/wall-food-sheet';
+import { AddWallFood, WallFoodSheet } from '@/components/wall-food-sheet';
 import { MissedFoodSheet } from '@/components/missed-food-sheet';
 import { BAR_TITLE, faded, size, spacing } from '@/constants/theme';
-import { agreeToChecks, canDrawWall, canFindFood, lookForFood, moveFood, setNotFood, tidyPile, useFoodWall, type Timings, type Wall, type WallFood } from '@/lib/food-wall';
+import { agreeToChecks, canAddSticker, canDrawWall, canFindFood, finishRemoval, lookForFood, moveFood, setNotFood, tidyPile, useFoodWall, type Timings, type Wall, type WallFood } from '@/lib/food-wall';
 import { askForGallery, galleryAccess, type GalleryAccess } from '@/lib/gallery-access';
 import { formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
@@ -50,6 +50,15 @@ export default function FoodWallScreen() {
   const [open, setOpen] = useState<WallFood | null>(null);
   const [removed, setRemoved] = useState<WallFood | null>(null);
   const [review, setReview] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const picking = useRef(false);
+  const closeAdd = useCallback(() => {
+    picking.current = false;
+    setAdding(false);
+  }, []);
+  useEffect(() => () => {
+    if (removed) finishRemoval(removed);
+  }, [removed]);
 
   const allowed = (access === 'all' || access === 'some') && !wall.mustAgree;
   // Also after coming back, from the phone's settings or from taking a photo.
@@ -58,6 +67,7 @@ export default function FoodWallScreen() {
     const look = async () => {
       const now = await galleryAccess();
       setAccess(now);
+      if (picking.current) return;
       if (now === 'all' || now === 'some') void lookForFood();
       else setReview(false);
     };
@@ -118,9 +128,17 @@ export default function FoodWallScreen() {
       {allowed ? (
         <View style={styles.footer}>
           <Status wall={wall} limited={access === 'some'} onRetry={() => void lookForFood()} />
-          {resting && wall.canAddPhotos && wall.unsure.length > 0 ? (
-            <Button compact variant="ghost" label={`Review ${things(wall.unsure.length, 'possible food photo')}`} onPress={() => setReview(true)} />
-          ) : null}
+          <View style={styles.shapes}>
+            {canAddSticker ? (
+              <Button compact variant="secondary" icon="add" label="Add missed food" onPress={() => {
+                picking.current = true;
+                setAdding(true);
+              }} />
+            ) : null}
+            {resting && wall.canAddPhotos && wall.unsure.length > 0 ? (
+              <Button compact variant="ghost" label={`Review ${wall.unsure.length}`} onPress={() => setReview(true)} />
+            ) : null}
+          </View>
           {removed ? (
             <Button
               compact
@@ -143,6 +161,7 @@ export default function FoodWallScreen() {
         </View>
       ) : null}
 
+      {adding ? <AddWallFood onClose={closeAdd} /> : null}
       {review && allowed && resting && wall.canAddPhotos && wall.unsure.length > 0 ? (
         <MissedFoodSheet photos={wall.unsure} onClose={() => setReview(false)} />
       ) : null}

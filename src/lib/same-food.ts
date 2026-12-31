@@ -15,7 +15,7 @@ const COPY = 70;
 /** The same food is only photographed again this soon. Later it's another helping. */
 export const SITTING_MS = 3 * 60 * 60_000;
 
-function isSame(a: Pictured, b: Pictured) {
+export function isSame(a: Pictured, b: Pictured) {
   if (a.same && a.same === b.same) return true;
   if (!a.print || !b.print) return false;
   let differences = 0;
