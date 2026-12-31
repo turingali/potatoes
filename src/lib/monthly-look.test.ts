@@ -6,6 +6,12 @@ import { canLook, nextLook } from './monthly-look.ts';
 const DAY = 24 * 60 * 60_000;
 const start = Date.UTC(2026, 11, 10);
 
+test('a server refusal blocks extra photo checks until next month', () => {
+  const refused = { started: start, done: true, refused: true };
+  assert.equal(canLook(refused, start, true), false);
+  assert.equal(canLook(refused, Date.UTC(2027, 0, 1), true), true);
+});
+
 test('one look a month', () => {
   assert.equal(canLook(undefined, start), true);
   assert.equal(canLook({ started: start, done: true }, start + DAY), false);

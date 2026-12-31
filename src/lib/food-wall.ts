@@ -22,7 +22,8 @@ const FoodFinder = requireOptionalNativeModule<{
   deleteCut(name: string): void;
   deleteAll(): void;
   photos(): Promise<{ ids: number[]; taken: number[]; screenshots: number; others?: number }>;
-  check(ids: number[]): Promise<{ food: number[]; unreadable: number[]; openMs: number; lookMs: number }>;
+  check(ids: number[]): Promise<{ food: number[]; unsure?: number[]; unreadable: number[]; openMs: number; lookMs: number }>;
+  photoCopy?(id: number): Promise<string | null>;
   keepAwake(on: boolean): void;
   /** Each place is [x, y, longest side, degrees], from the top left, in pixels. Not in 0.1.39. */
   draw?(cuts: string[], places: number[][], width: number, height: number): Promise<string>;
@@ -35,6 +36,9 @@ export const canFindFood = FoodFinder !== null;
 const asksServer = !!FoodFinder?.smallCopy;
 
 type Cut = { file: string; width: number; height: number };
+
+export type Candidate = { id: number; taken: number };
+export type Preview = Candidate & { jpeg: string };
 
 type Food = {
   id: number;
@@ -91,6 +95,7 @@ type Kept = {
   gallery?: GalleryCounts;
   /** Photos that aren't food, by id and time. */
   checked: string[];
+  unsure?: Candidate[];
   foods: Food[];
   /** How many the gallery had. */
   photos?: number;
@@ -106,6 +111,7 @@ type Progress = Pick<Wall, 'step' | 'done' | 'total' | 'problem'>;
 type GalleryCounts = { screenshots: number; others?: number; unchecked: number };
 
 export type Wall = {
+  unsure: Candidate[];
   /** Whether the person still has to say cut-outs may be sent to be checked. */
   mustAgree: boolean;
   /** Cut-outs that turned out not to be food. */
@@ -124,7 +130,7 @@ export type Wall = {
   step: 'resting' | 'finding' | 'waiting' | 'cutting' | 'asking';
   done: number;
   total: number;
-  problem: 'finding' | 'cutting' | 'asking' | 'limit' | null;
+  problem: 'finding' | 'cutting' | 'asking' | 'limit' | 'review' | 'reviewLimit' | null;
   timings?: Timings;
   /** When it can look for food again, if this month's look is over. */
   nextLook?: number;
@@ -158,7 +164,7 @@ const QUESTIONS = 2;
 const MOST_PIECES = 4;
 
 const RESTING: Progress = { step: 'resting', done: 0, total: 0, problem: null };
-const EMPTY: Wall = { ...RESTING, foods: [], mustAgree: asksServer, notFood: 0, again: 0, unasked: 0, left: 0, photos: 0, canAddPhotos: true };
+const EMPTY: Wall = { ...RESTING, foods: [], unsure: [], mustAgree: asksServer, notFood: 0, again: 0, unasked: 0, left: 0, photos: 0, canAddPhotos: true };
 const keyOf = (id: number, taken: number) => `${id}:${taken}`;
 
 let kept: Kept | undefined;
@@ -169,6 +175,7 @@ const listeners = new Set<() => void>();
 let looking: number | null = null;
 /** Photos were picked during a look, so another one comes after it. */
 let pickedMore = false;
+let pendingReview: Preview[] = [];
 let shownAt = 0;
 let keptAt = 0;
 /** Raised on signing out, so a look started by the last person stops and keeps nothing. */
@@ -224,6 +231,7 @@ function draw(): Wall {
   return {
     ...progress,
     mustAgree,
+    unsure: mine.unsure ?? [],
     gallery: mine.gallery,
     photos,
     foods: foods.filter((f) => !again.has(f)).flatMap(onWall),
@@ -323,8 +331,14 @@ export function agreeToChecks() {
  * It carries on if the page is closed, and picks up where it stopped if the app is. Someone gets one
  * look a month. `more` adds photos they just picked to it.
  */
-export async function lookForFood(more = false) {
-  if (looking === person && more) pickedMore = true;
+export async function lookForFood(more = false, selected: Preview[] = []) {
+  if (looking === person && more) {
+    pickedMore = true;
+    if (selected.length) {
+      const queue = [...pendingReview, ...selected];
+      pendingReview = [...new Map(queue.map(p => [keyOf(p.id, p.taken), p])).values()];
+    }
+  }
   if (!FoodFinder || looking === person || (asksServer && !readKept().agreed)) return;
   const madeFor = person;
   looking = madeFor;
@@ -334,7 +348,7 @@ export async function lookForFood(more = false) {
   try {
     FoodFinder.keepAwake(true);
     // A wall that's already there stays as it is unless there's something new for it.
-    if (draw().foods.length === 0) show({ step: 'finding', done: 0, total: 0, problem: null });
+    if (selected.length || draw().foods.length === 0) show({ step: 'finding', done: 0, total: 0, problem: null });
     const gallery = await FoodFinder.photos();
     if (gone()) return;
     let mine = readKept();
@@ -349,12 +363,27 @@ export async function lookForFood(more = false) {
     }
     const there = new Set(gallery.ids.map((id, i) => keyOf(id, gallery.taken[i])));
     for (const food of mine.foods) food.missing = !there.has(keyOf(food.id, food.taken));
+    const upgrade = !!FoodFinder.photoCopy && !mine.unsure;
+    if (mine.unsure) mine.unsure = mine.unsure.filter(f => there.has(keyOf(f.id, f.taken)));
     // A new version of the app looks at everything again, whatever the month. Otherwise missing photos
     // are only hidden, because one that comes back couldn't be checked.
-    if (asksServer && !again && !canLook(mine.look, Date.now(), more)) return;
+    if (asksServer && !again && !canLook(mine.look, Date.now(), more || upgrade)) return;
+    if (upgrade) {
+      mine.checked = [];
+      mine.unsure = [];
+    }
     dropMissing(mine, there);
+    progress = { ...progress, problem: null };
+    if (selected.length && mine.unsure) {
+      const eligible = new Set(mine.unsure.map(f => keyOf(f.id, f.taken)));
+      const approved = selected.filter(f => eligible.has(keyOf(f.id, f.taken)));
+      if (!approved.length) return;
+      await checkMissed(approved, gone);
+      if (gone() || mine.look?.refused || (progress.problem && !mine.foods.some(f => f.cut === undefined && !f.notFood))) return;
+    }
     if (mine.look) mine.look.done = false;
     const known = new Set([...mine.checked, ...mine.foods.map((f) => keyOf(f.id, f.taken))]);
+    for (const f of mine.unsure ?? []) known.add(keyOf(f.id, f.taken));
     const taken = new Map(gallery.ids.map((id, i) => [id, gallery.taken[i]]));
     const fresh = gallery.ids.filter((id) => !known.has(keyOf(id, taken.get(id)!)));
     const uncut = mine.foods.filter((f) => f.cut === undefined && !f.notFood);
@@ -362,7 +391,6 @@ export async function lookForFood(more = false) {
     if (gone()) return;
     mine.photos = gallery.ids.length;
     mine.gallery = { screenshots: gallery.screenshots, others: gallery.others, unchecked: fresh.length };
-    progress = { ...progress, problem: null };
     if (fresh.length === 0 && uncut.length === 0) {
       await askServer(gone);
       return;
@@ -377,13 +405,14 @@ export async function lookForFood(more = false) {
     try {
       for (let i = 0; i < fresh.length; i += BATCH) {
         const batch = fresh.slice(i, i + BATCH);
-        const { food, unreadable, openMs, lookMs } = await FoodFinder.check(batch);
+        const { food, unsure, unreadable, openMs, lookMs } = await FoodFinder.check(batch);
         if (gone()) return;
+        if (unsure) mine.unsure?.push(...unsure.map(id => ({ id, taken: taken.get(id)! })));
         spent.openMs += openMs;
         spent.lookMs += lookMs;
         const isFood = new Set(food);
         // One that can't be opened now is tried again next time.
-        const skip = new Set(unreadable);
+        const skip = new Set([...unreadable, ...(unsure ?? [])]);
         unread += unreadable.length;
         mine.gallery.unchecked -= batch.length - unreadable.length;
         const found = batch.filter((id) => isFood.has(id)).map((id): Food => ({ id, taken: taken.get(id)! }));
@@ -426,13 +455,49 @@ export async function lookForFood(more = false) {
       show({ step: 'resting' });
       if (pickedMore) {
         pickedMore = false;
-        void lookForFood(true);
+        const next = pendingReview;
+        pendingReview = [];
+        void lookForFood(true, next);
       }
     }
   }
 }
 
 const notAsked = (mine: Kept) => mine.foods.filter((f) => f.cut && !f.notFood && (f.isFood === undefined || f.questions !== QUESTIONS));
+
+export async function previewCandidate(photo: Candidate): Promise<Preview | null> {
+  const jpeg = await FoodFinder?.photoCopy?.(photo.id).catch(() => null);
+  return jpeg ? { ...photo, jpeg } : null;
+}
+
+async function checkMissed(photos: Preview[], gone: () => boolean) {
+  const mine = readKept();
+  let done = 0;
+  show({ step: 'asking', done, total: photos.length, problem: null });
+  for (const batch of inBatches(photos)) {
+    if (gone()) return;
+    try {
+      const said = await askLuna(batch.map(p => p.jpeg), true, gone);
+      if (!said) return;
+      const reviewed = new Set(batch.map(f => keyOf(f.id, f.taken)));
+      mine.unsure = mine.unsure?.filter(f => !reviewed.has(keyOf(f.id, f.taken)));
+      batch.forEach(({ id, taken }, i) => {
+        if (said.food[i] || said.withPerson[i]) mine.foods.push({ id, taken });
+        else mine.checked.push(keyOf(id, taken));
+      });
+      mine.foods.sort((a, b) => b.taken - a.taken);
+      done += batch.length;
+      keep();
+      show({ done });
+    } catch (e) {
+      if (gone()) return;
+      const status = e instanceof ApiError ? e.status : 0;
+      if (status === 403) mine.look = { started: Date.now(), done: true, refused: true };
+      else progress = { ...progress, problem: status === 429 ? 'reviewLimit' : 'review' };
+      return;
+    }
+  }
+}
 
 function answer(food: Food, isFood: boolean) {
   food.isFood = isFood;
@@ -461,14 +526,20 @@ async function check(foods: Food[], gone: () => boolean) {
   const copies = await Promise.all(foods.map(smallCopy));
   const sent = foods.filter((_, i) => copies[i] !== null);
   if (gone() || sent.length === 0) return null;
+  const said = await askLuna(copies.filter(c => c !== null), false, gone);
+  return said && { sent, ...said };
+}
+
+async function askLuna(cutouts: string[], wholePhoto: boolean, gone: () => boolean) {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), ASK_TIMEOUT_MS);
   try {
-    const said = await checkFood({ cutouts: copies.filter((c) => c !== null) }, { signal: stop.signal });
+    const said = await checkFood({ cutouts, ...(wholePhoto && { wholePhoto }) }, { signal: stop.signal });
     if (gone()) return null;
     const mine = readKept();
-    if (!mine.look || !isOpen(mine.look, Date.now())) mine.look = { started: Date.now() };
-    return { sent, ...said };
+    if (!mine.look || mine.look.refused || !isOpen(mine.look, Date.now())) mine.look = { started: Date.now() };
+    if (wholePhoto) mine.look.done = false;
+    return said;
   } finally {
     clearTimeout(timer);
   }
@@ -507,7 +578,7 @@ async function ask(foods: Food[], gone: () => boolean, tell?: (done: number) => 
         const status = e instanceof ApiError ? e.status : 0;
         if (status === 403) {
           // Looked already this month, on another phone or before signing out.
-          readKept().look = { started: Date.now(), done: true };
+          readKept().look = { started: Date.now(), done: true, refused: true };
           return;
         }
         failedInARow += 1;
@@ -779,6 +850,7 @@ export function deleteFoodWall() {
   if (!FoodFinder) return;
   person += 1;
   pickedMore = false;
+  pendingReview = [];
   kept = undefined;
   progress = RESTING;
   try {

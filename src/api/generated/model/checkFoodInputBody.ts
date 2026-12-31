@@ -10,9 +10,11 @@ export interface CheckFoodInputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   /**
-     * Small JPEGs of what was cut out of gallery photos. They're checked and not kept.
+     * JPEGs up to 512 pixels per side and 200 KiB each. They're checked and not kept.
      * @minItems 1
      * @maxItems 12
      */
   cutouts: string[];
+  /** Set to true when all the JPEGs are uncropped photos rather than foreground cut-outs. */
+  wholePhoto?: boolean;
 }

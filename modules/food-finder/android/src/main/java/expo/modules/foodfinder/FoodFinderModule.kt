@@ -114,11 +114,37 @@ class FoodFinderModule : Module() {
           async(openers) { inFlight.withPermit { look(id) } }
         }.awaitAll()
         mapOf(
-          "food" to looks.filter { it.food }.map { it.id },
+          "food" to looks.filter { it.margin > 0f }.map { it.id },
+          "unsure" to looks.filter { it.margin in -1f..0f }.map { it.id },
           "unreadable" to looks.filter { it.unreadable }.map { it.id },
           "openMs" to looks.sumOf { it.openMs },
           "lookMs" to looks.sumOf { it.lookMs }
         )
+      }
+    }
+
+    AsyncFunction("photoCopy") Coroutine { id: Double ->
+      withContext(openers) {
+        val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id.toLong())
+        val photo = open(uri, COPY) ?: return@withContext null
+        val original = photo.bitmap
+        try {
+          val scale = minOf(1f, COPY.toFloat() / maxOf(original.width, original.height))
+          val matrix = android.graphics.Matrix().apply {
+            setScale(scale, scale)
+            postRotate(photo.rotation.toFloat())
+          }
+          val copy = Bitmap.createBitmap(original, 0, 0, original.width, original.height, matrix, true)
+          try {
+            val jpeg = ByteArrayOutputStream()
+            check(copy.compress(Bitmap.CompressFormat.JPEG, 85, jpeg))
+            Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
+          } finally {
+            if (copy !== original) copy.recycle()
+          }
+        } finally {
+          original.recycle()
+        }
       }
     }
 
@@ -254,7 +280,7 @@ class FoodFinderModule : Module() {
 
   private class Look(
     val id: Double,
-    val food: Boolean,
+    val margin: Float,
     val unreadable: Boolean,
     val openMs: Double,
     val lookMs: Double
@@ -269,10 +295,10 @@ class FoodFinderModule : Module() {
     }
     val opened = SystemClock.elapsedRealtimeNanos()
     val openMs = (opened - start) / 1e6
-    if (image == null) return Look(id, food = false, unreadable = true, openMs, 0.0)
+    if (image == null) return Look(id, Float.NEGATIVE_INFINITY, true, openMs, 0.0)
     if (minOf(image.bitmap.width, image.bitmap.height) < THINNEST) {
       image.bitmap.recycle()
-      return Look(id, food = false, unreadable = false, openMs, 0.0)
+      return Look(id, Float.NEGATIVE_INFINITY, false, openMs, 0.0)
     }
 
     return withContext(checkers) { checkImage(id, image, openMs) }
@@ -296,17 +322,17 @@ class FoodFinderModule : Module() {
   private fun checkImage(id: Double, image: Picture, openMs: Double): Look {
     val start = SystemClock.elapsedRealtimeNanos()
     try {
-      val food = classify(image) { accepts(it.bitmap, it.rotation) }
-      return Look(id, food, unreadable = false, openMs, (SystemClock.elapsedRealtimeNanos() - start) / 1e6)
+      val margin = classify(image) { margin(it.bitmap, it.rotation) }
+      return Look(id, margin, false, openMs, (SystemClock.elapsedRealtimeNanos() - start) / 1e6)
     } catch (e: Exception) {
       // One odd photo doesn't stop the rest.
       Log.w("FoodFinder", "Could not check a photo", e)
-      return Look(id, food = false, unreadable = true, openMs, (SystemClock.elapsedRealtimeNanos() - start) / 1e6)
+      return Look(id, Float.NEGATIVE_INFINITY, true, openMs, (SystemClock.elapsedRealtimeNanos() - start) / 1e6)
     }
   }
 
   /** A small copy of a photo, without opening all of it when there's a faster way. */
-  private fun open(photo: Uri): Picture? {
+  private fun open(photo: Uri, side: Int = LOOK_AT): Picture? {
     context.contentResolver.openFileDescriptor(photo, "r")?.use { opened ->
       val file = opened.fileDescriptor
       val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -316,17 +342,17 @@ class FoodFinderModule : Module() {
       // Opening these takes the whole photo, but Android can make a small copy. It comes turned the right way.
       val whole = size.outMimeType == "image/heif" || size.outMimeType == "image/heic" || size.outMimeType == "image/avif"
       if (whole && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        val copy = context.contentResolver.loadThumbnail(photo, Size(LOOK_AT, LOOK_AT), null)
+        val copy = context.contentResolver.loadThumbnail(photo, Size(side, side), null)
         return Picture(copy, 0)
       }
 
       rewind(file)
       val exif = runCatching { ExifInterface(file) }.getOrNull()
-      val copy = exif?.let { cameraCopy(it, size.outWidth, size.outHeight) } ?: run {
+      val copy = exif?.takeIf { side == LOOK_AT }?.let { cameraCopy(it, size.outWidth, size.outHeight) } ?: run {
         rewind(file)
         val options = BitmapFactory.Options().apply {
           inSampleSize = 1
-          while (maxOf(size.outWidth, size.outHeight) / (inSampleSize * 2) >= LOOK_AT) inSampleSize *= 2
+          while (maxOf(size.outWidth, size.outHeight) / (inSampleSize * 2) >= side) inSampleSize *= 2
         }
         BitmapFactory.decodeFileDescriptor(file, null, options)
       } ?: return null

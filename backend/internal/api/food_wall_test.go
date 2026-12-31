@@ -13,9 +13,13 @@ import (
 	"potatoes/backend/internal/foodcheck"
 )
 
-type fakeChecker struct{ err error }
+type fakeChecker struct {
+	err        error
+	wholePhoto bool
+}
 
-func (f *fakeChecker) CheckFood(_ context.Context, jpegs [][]byte) ([]foodcheck.Answer, error) {
+func (f *fakeChecker) CheckFood(_ context.Context, jpegs [][]byte, wholePhoto bool) ([]foodcheck.Answer, error) {
+	f.wholePhoto = wholePhoto
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -31,8 +35,9 @@ func TestFoodWallOnceAMonth(t *testing.T) {
 	if err := jpeg.Encode(&picture, image.NewGray(image.Rect(0, 0, 8, 8)), nil); err != nil {
 		t.Fatal(err)
 	}
+	request := map[string]any{"cutouts": [][]byte{picture.Bytes(), picture.Bytes(), picture.Bytes()}}
 	check := func(c *client) (int, map[string]any) {
-		return c.do("POST", "/food-check", map[string]any{"cutouts": [][]byte{picture.Bytes(), picture.Bytes(), picture.Bytes()}})
+		return c.do("POST", "/food-check", request)
 	}
 	if s, _ := check(c); s != 503 {
 		t.Errorf("while the AI is down: %d, want 503", s)
@@ -47,9 +52,14 @@ func TestFoodWallOnceAMonth(t *testing.T) {
 	if food[0] != true || food[1] != false || withPerson[1] != true || withPerson[2] != false || sameAs[2] != 2.0 {
 		t.Errorf("answers: %v", out)
 	}
-	if s, _ := check(c); s != 200 {
-		t.Errorf("carrying on with a look: %d, want 200", s)
+	if checker.wholePhoto {
+		t.Error("omitting wholePhoto should check cut-outs")
 	}
+	request["wholePhoto"] = true
+	if s, out := check(c); s != 200 || !checker.wholePhoto || out["withPerson"].([]any)[1] != true {
+		t.Errorf("carrying on with whole photos: %d, %v", s, out)
+	}
+	delete(request, "wholePhoto")
 
 	// In the first days of a month, four days ago was the month before.
 	testDB(t, "UPDATE food_wall_looks SET started_at = now() - interval '4 days'")

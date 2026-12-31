@@ -17,7 +17,7 @@ import (
 
 // FoodChecker says what each of these JPEGs shows, in the same order.
 type FoodChecker interface {
-	CheckFood(ctx context.Context, jpegs [][]byte) ([]foodcheck.Answer, error)
+	CheckFood(ctx context.Context, jpegs [][]byte, wholePhoto bool) ([]foodcheck.Answer, error)
 }
 
 const (
@@ -31,16 +31,17 @@ const (
 
 type CheckFoodInput struct {
 	Body struct {
-		Cutouts [][]byte `json:"cutouts" minItems:"1" maxItems:"12" doc:"Small JPEGs of what was cut out of gallery photos. They're checked and not kept."`
+		Cutouts    [][]byte `json:"cutouts" minItems:"1" maxItems:"12" doc:"JPEGs up to 512 pixels per side and 200 KiB each. They're checked and not kept."`
+		WholePhoto bool     `json:"wholePhoto,omitempty" doc:"Set to true when all the JPEGs are uncropped photos rather than foreground cut-outs."`
 	}
 }
 
 type CheckFoodOutput struct {
 	Body struct {
 		// Installs before 0.1.49 only know this one, so a person never counts as food in it.
-		Food       []bool `json:"food" doc:"Whether each cut-out shows food and nobody in it, in the order sent."`
-		WithPerson []bool `json:"withPerson" doc:"Whether each cut-out shows food together with a person."`
-		SameAs     []int  `json:"sameAs" doc:"The place, from 0, of the first cut-out that shows the same food. Its own when there's none before it."`
+		Food       []bool `json:"food" doc:"Whether each picture shows food and nobody in it, in the order sent."`
+		WithPerson []bool `json:"withPerson" doc:"Whether each picture shows food together with a person."`
+		SameAs     []int  `json:"sameAs" doc:"The place, from 0, of the first picture that shows the same food. Its own when there's none before it."`
 	}
 }
 
@@ -49,7 +50,7 @@ func (s *Server) registerFoodCheck(api huma.API) {
 		OperationID:  "check-food",
 		Method:       http.MethodPost,
 		Path:         "/food-check",
-		Summary:      "Ask AI which cut-outs show food",
+		Summary:      "Ask AI which cut-outs or whole photos show food",
 		Tags:         []string{"Food wall"},
 		MaxBodyBytes: maxCutoutsPerCheck*maxCutoutBytes*4/3 + 64<<10,
 	}, s.checkFood)
@@ -73,7 +74,7 @@ func (s *Server) checkFood(ctx context.Context, in *CheckFoodInput) (*CheckFoodO
 	}
 	ctx, cancel := context.WithTimeout(ctx, 50*time.Second)
 	defer cancel()
-	answers, err := s.foodChecker.CheckFood(ctx, in.Body.Cutouts)
+	answers, err := s.foodChecker.CheckFood(ctx, in.Body.Cutouts, in.Body.WholePhoto)
 	if err != nil {
 		slog.Error("food check", "cutouts", len(in.Body.Cutouts), "err", err)
 		return nil, huma.Error503ServiceUnavailable("The AI couldn't check your food right now. Try again in a moment.")

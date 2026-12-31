@@ -4,6 +4,7 @@ export type Look = {
   started: number;
   /** Everything found was checked. */
   done?: boolean;
+  refused?: boolean;
 };
 
 /** A look can be finished, or get more photos, this long. The server allows the same. */
@@ -17,7 +18,7 @@ export const isOpen = (look: Look | undefined, now: number) => !!look && now - l
 /** Whether the person can look for food now: once a month, or to finish a look. `more` adds photos to one that's done. */
 export function canLook(look: Look | undefined, now: number, more = false): boolean {
   if (!look || monthOf(look.started) !== monthOf(now)) return true;
-  return isOpen(look, now) && (!look.done || more);
+  return !look.refused && isOpen(look, now) && (!look.done || more);
 }
 
 /** When the next month starts. */

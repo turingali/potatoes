@@ -848,7 +848,7 @@ export const getCheckFoodUrl = () => {
 }
 
 /**
- * @summary Ask AI which cut-outs show food
+ * @summary Ask AI which cut-outs or whole photos show food
  */
 export const checkFood = async (checkFoodInputBody: NonReadonly<CheckFoodInputBody>, options?: Parameters<typeof customFetch>[1]): Promise<CheckFoodOutputBody> => {
 
@@ -899,7 +899,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CheckFoodMutationError = ErrorModel
     export type CheckFoodMutationVariables = {data: NonReadonly<CheckFoodInputBody>}
 
-    /** @summary Ask AI which cut-outs show food */
+    /** @summary Ask AI which cut-outs or whole photos show food */
 export const useCheckFood = <TError = ErrorModel,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFood>>, TError,CheckFoodMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<

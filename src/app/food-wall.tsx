@@ -13,6 +13,7 @@ import { GentleError } from '@/components/gentle-error';
 import { HandText } from '@/components/hand-drawn';
 import { RoundButton } from '@/components/round-button';
 import { WallFoodSheet } from '@/components/wall-food-sheet';
+import { MissedFoodSheet } from '@/components/missed-food-sheet';
 import { BAR_TITLE, faded, size, spacing } from '@/constants/theme';
 import { agreeToChecks, canDrawWall, canFindFood, lookForFood, moveFood, setNotFood, tidyPile, useFoodWall, type Timings, type Wall, type WallFood } from '@/lib/food-wall';
 import { askForGallery, galleryAccess, type GalleryAccess } from '@/lib/gallery-access';
@@ -48,6 +49,7 @@ export default function FoodWallScreen() {
   const [shape, setShape] = useState<WallShape>('pile');
   const [open, setOpen] = useState<WallFood | null>(null);
   const [removed, setRemoved] = useState<WallFood | null>(null);
+  const [review, setReview] = useState(false);
 
   const allowed = (access === 'all' || access === 'some') && !wall.mustAgree;
   // Also after coming back, from the phone's settings or from taking a photo.
@@ -56,7 +58,8 @@ export default function FoodWallScreen() {
     const look = async () => {
       const now = await galleryAccess();
       setAccess(now);
-      if (now !== 'none') void lookForFood();
+      if (now === 'all' || now === 'some') void lookForFood();
+      else setReview(false);
     };
     void look();
     const subscription = AppState.addEventListener('change', (state) => {
@@ -115,6 +118,9 @@ export default function FoodWallScreen() {
       {allowed ? (
         <View style={styles.footer}>
           <Status wall={wall} limited={access === 'some'} onRetry={() => void lookForFood()} />
+          {resting && wall.canAddPhotos && wall.unsure.length > 0 ? (
+            <Button compact variant="ghost" label={`Review ${things(wall.unsure.length, 'possible food photo')}`} onPress={() => setReview(true)} />
+          ) : null}
           {removed ? (
             <Button
               compact
@@ -137,6 +143,9 @@ export default function FoodWallScreen() {
         </View>
       ) : null}
 
+      {review && allowed && resting && wall.canAddPhotos && wall.unsure.length > 0 ? (
+        <MissedFoodSheet photos={wall.unsure} onClose={() => setReview(false)} />
+      ) : null}
       {open ? (
         <WallFoodSheet
           food={open}
@@ -161,7 +170,7 @@ function Ask({ onAsk }: { onAsk: () => void }) {
       </HandText>
       <AppText variant="body" color="textSecondary" style={styles.words}>
         {canFindFood
-          ? 'Potatoes looks through your camera photos for food and cuts it out. Small copies of the cut-outs go through our server to OpenAI, to check they’re food. We don’t keep them, but OpenAI may for up to 30 days. Your whole photos stay on your phone. You can do this once a month.'
+          ? 'Potatoes looks through your camera photos for food and cuts it out. Small copies of the cut-outs go through our server to OpenAI to check they’re food. We don’t keep them, but OpenAI may for up to 30 days. Whole photos stay on your phone unless you separately choose to send a small copy for review. You can do this once a month.'
           : 'This needs the newest Potatoes app for Android.'}
       </AppText>
       {canFindFood ? <Button floating label="Find my food" onPress={onAsk} /> : null}
@@ -189,12 +198,20 @@ function Status({ wall, limited, onRetry }: { wall: Wall; limited: boolean; onRe
     );
   }
   if (problem) {
+    const messages = {
+      review: 'Couldn’t finish the extra check. Review the remaining photos to send them again.',
+      reviewLimit: 'That’s all the food checks for today. Come back tomorrow to review the remaining photos.',
+      finding: 'Couldn’t look through all your photos.',
+      limit: 'That’s all the food checks for today. Try again tomorrow.',
+      asking: `Couldn’t check ${things(wall.unasked, 'new cut-out')}. Try again in a moment.`,
+      cutting: 'Couldn’t cut your food out. Google Play may still be fetching the cutting tool.',
+    };
     return (
       <>
         <AppText variant="body" color="textSecondary" style={styles.words}>
-          {problem === 'finding' ? 'Couldn’t look through all your photos.' : problem === 'limit' ? 'That’s all the food checks for today. The rest are checked tomorrow.' : problem === 'asking' ? `Couldn’t check ${things(wall.unasked, 'new cut-out')}. Try again in a moment.` : 'Couldn’t cut your food out. Google Play may still be fetching the cutting tool.'}
+          {messages[problem]}
         </AppText>
-        <Button compact variant="ghost" label="Try again" onPress={onRetry} />
+        {problem !== 'review' && problem !== 'reviewLimit' ? <Button compact variant="ghost" label="Try again" onPress={onRetry} /> : null}
       </>
     );
   }

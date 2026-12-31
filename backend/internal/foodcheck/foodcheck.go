@@ -1,4 +1,4 @@
-// Package foodcheck asks OpenAI which cut-outs from someone's gallery show food, and which show the same one.
+// Package foodcheck asks OpenAI which pictures show food, and which show the same one.
 package foodcheck
 
 import (
@@ -38,7 +38,17 @@ food is true when the picture is mainly of something to eat or drink: a meal, a 
 
 food is false for everything else: people without clear food, animals, objects, packaging or gift boxes with no food to be seen, balls, tissue or cloth, empty dishes, documents and screens. Look at what the thing really is; something round and pale in a box isn't food just because it looks like a bun or an egg.
 
-person is true when any part of a person or their clothes shows, other than just a hand or forearm holding or reaching for the food.
+` + pictureRules
+
+const wholePhotoPrompt = `Each picture is an uncropped camera photo. Inspect the whole frame, including the edges and background. Food need not be the main subject.
+
+food is true if you can clearly see real food or drink anywhere in the photo, even beside a person or occupying only a small area. Look for meals, snacks, raw ingredients, even a single small slice of bread, and whole or sliced fruit such as guava.
+
+Ignore ambiguous items. Don't infer food from a shape, an empty dish, packaging, writing, or an image on a screen. If nothing is clearly identifiable as food or drink, food is false.
+
+` + pictureRules
+
+const pictureRules = `person is true when any part of a person or their clothes shows, other than just a hand or forearm holding or reaching for the food.
 
 same_as is the number of the first picture that shows this very same food: the same cake, plate or glass, photographed again, maybe from another side, closer, partly eaten, or with a person beside it. Two servings that only look alike, or different dishes of one meal, aren't the same. Give the picture's own number when it's the first, or not food.
 
@@ -84,7 +94,11 @@ type response struct {
 	} `json:"output"`
 }
 
-func (c *Checker) CheckFood(ctx context.Context, jpegs [][]byte) ([]Answer, error) {
+func (c *Checker) CheckFood(ctx context.Context, jpegs [][]byte, wholePhoto bool) ([]Answer, error) {
+	prompt := systemPrompt
+	if wholePhoto {
+		prompt = wholePhotoPrompt
+	}
 	parts := make([]part, 0, 2*len(jpegs)+1)
 	for i, jpeg := range jpegs {
 		parts = append(parts,
@@ -95,7 +109,7 @@ func (c *Checker) CheckFood(ctx context.Context, jpegs [][]byte) ([]Answer, erro
 	body, err := json.Marshal(map[string]any{
 		"model":             model,
 		"store":             false,
-		"instructions":      systemPrompt,
+		"instructions":      prompt,
 		"input":             []any{map[string]any{"role": "user", "content": parts}},
 		"reasoning":         map[string]any{"effort": "low"},
 		"max_output_tokens": 8000,

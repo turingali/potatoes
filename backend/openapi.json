@@ -38,7 +38,7 @@
             "type": "string"
           },
           "cutouts": {
-            "description": "Small JPEGs of what was cut out of gallery photos. They're checked and not kept.",
+            "description": "JPEGs up to 512 pixels per side and 200 KiB each. They're checked and not kept.",
             "items": {
               "contentEncoding": "base64",
               "type": "string"
@@ -46,6 +46,10 @@
             "maxItems": 12,
             "minItems": 1,
             "type": "array"
+          },
+          "wholePhoto": {
+            "description": "Set to true when all the JPEGs are uncropped photos rather than foreground cut-outs.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -66,14 +70,14 @@
             "type": "string"
           },
           "food": {
-            "description": "Whether each cut-out shows food and nobody in it, in the order sent.",
+            "description": "Whether each picture shows food and nobody in it, in the order sent.",
             "items": {
               "type": "boolean"
             },
             "type": "array"
           },
           "sameAs": {
-            "description": "The place, from 0, of the first cut-out that shows the same food. Its own when there's none before it.",
+            "description": "The place, from 0, of the first picture that shows the same food. Its own when there's none before it.",
             "items": {
               "format": "int64",
               "type": "integer"
@@ -81,7 +85,7 @@
             "type": "array"
           },
           "withPerson": {
-            "description": "Whether each cut-out shows food together with a person.",
+            "description": "Whether each picture shows food together with a person.",
             "items": {
               "type": "boolean"
             },
@@ -2811,7 +2815,7 @@
             "description": "Error"
           }
         },
-        "summary": "Ask AI which cut-outs show food",
+        "summary": "Ask AI which cut-outs or whole photos show food",
         "tags": [
           "Food wall"
         ]

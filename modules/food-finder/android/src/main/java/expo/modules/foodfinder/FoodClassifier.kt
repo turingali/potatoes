@@ -54,17 +54,19 @@ internal class FoodClassifier(private val model: FoodModel) : AutoCloseable {
   private val filter = Paint(Paint.FILTER_BITMAP_FLAG)
 
   /** Lets a few photos too many through, because the server looks again at what was cut out of them. */
-  fun accepts(bitmap: Bitmap, degrees: Int): Boolean {
+  fun margin(bitmap: Bitmap, degrees: Int): Float {
     look(bitmap, degrees)
     var squared = 0
     for (value in output[0]) {
       val x = value.toInt() + 128
       squared += x * x
     }
-    if (squared == 0) return false
+    if (squared == 0) return Float.NEGATIVE_INFINITY
     val length = sqrt(squared.toFloat())
-    return score(model.meal, 0, length) > 0f ||
-      (model.individual.indices step (FEATURES + 1)).any { score(model.individual, it, length) > 0.5f }
+    val meal = score(model.meal, 0, length)
+    if (meal > 0f) return meal
+    val item = (model.individual.indices step (FEATURES + 1)).maxOf { score(model.individual, it, length) }
+    return maxOf(meal, item - 0.5f)
   }
 
   /** 512 yes-or-no answers about a picture. Two pictures of the same thing differ in few of them. */
