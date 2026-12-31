@@ -104,7 +104,7 @@ export default function TodayScreen() {
             styles.sky,
             {
               backgroundColor: sky.top,
-              backgroundImage: `linear-gradient(to bottom, ${sky.top} 25%, ${sky.glow} 65%, ${query.isSuccess ? sky.horizon : sky.glow} 85%)`,
+              backgroundImage: `linear-gradient(to bottom, ${sky.top} 25%, ${sky.glow} 100%)`,
             },
           ]}>
           <View style={styles.header}>
@@ -147,7 +147,8 @@ export default function TodayScreen() {
                   kcal {left < 0 ? 'over goal' : isToday(day) ? 'left' : 'under goal'}
                 </AppText>
               </View>
-              <BananaMeter progress={totals.kcal / goals.kcal} meals={meals} />
+              <CalorieCard totals={totals} isToday={isToday(day)} />
+              <BananaMeter progress={totals.kcal / goals.kcal} meals={meals} horizon={sky.horizon} />
             </>
           ) : null}
         </View>
@@ -162,7 +163,6 @@ export default function TodayScreen() {
           />
         ) : (
           <>
-            <CalorieCard totals={totals} isToday={isToday(day)} />
             {game ? <Hotbar entries={game.hotbar} day={day} dayMeals={meals} /> : null}
             {meals.length === 0 ? (
               <StateMessage

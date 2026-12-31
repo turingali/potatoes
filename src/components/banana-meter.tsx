@@ -3,8 +3,9 @@ import { Image, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 
 import type { Meal } from '@/api/generated/model';
-import { spacing } from '@/constants/theme';
+import { size, spacing } from '@/constants/theme';
 import { usePendingPhoto } from '@/lib/photo-uploads';
+import { useColors } from '@/lib/theme';
 
 import { FoodPicture } from './food-picture';
 import { Sketch } from './hand-drawn';
@@ -13,7 +14,8 @@ import { MealIcon } from './meal-icon';
 const HEIGHT = 166;
 const FOOD = { width: 84, height: 68 };
 
-export function BananaMeter({ progress, meals }: { progress: number; meals: Meal[] }) {
+export function BananaMeter({ progress, meals, horizon }: { progress: number; meals: Meal[]; horizon: string }) {
+  const colors = useColors();
   const [width, setWidth] = useState(0);
   const shown = useSharedValue(0);
   useEffect(() => {
@@ -34,7 +36,9 @@ export function BananaMeter({ progress, meals }: { progress: number; meals: Meal
   const latest = [...meals].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).slice(-4);
   return (
     <View style={styles.field} onLayout={e => setWidth(e.nativeEvent.layout.width)} pointerEvents="none" importantForAccessibility="no-hide-descendants">
+      <View style={[styles.art, { backgroundImage: `linear-gradient(to bottom, ${horizon}00, ${horizon} 65%)` }]} />
       <Image source={require('@/assets/orchard/field.png')} resizeMode="stretch" style={styles.art} fadeDuration={0} />
+      <View style={[styles.fade, { backgroundImage: `linear-gradient(to bottom, ${colors.background}00, ${colors.background} 98%)` }]} />
       {width > 0 ? (
         <>
           <Animated.View style={[styles.clip, reveal]}>
@@ -74,6 +78,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
   },
   art: { position: 'absolute', top: 0, left: 0, width: '100%', height: HEIGHT },
+  fade: { position: 'absolute', bottom: 0, left: 0, right: 0, height: size.line },
   clip: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' },
   banana: { position: 'absolute', left: -26, top: -19.5, width: 52, height: 39 },
   plant: {
