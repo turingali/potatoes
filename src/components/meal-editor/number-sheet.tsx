@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View, type TextInputInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
@@ -9,7 +8,8 @@ import { Button } from '@/components/button';
 import { Dropdown } from '@/components/dropdown';
 import { FoodIcon } from '@/components/food-icon';
 import { HandText } from '@/components/hand-drawn';
-import { photoSource, PickButton, type usePhotoPicker } from '@/components/meal-photo';
+import type { usePhotoPicker } from '@/components/meal-photo';
+import { PhotoPlate, PLATE } from '@/components/plate';
 import { TextField } from '@/components/text-field';
 import { RoundButton } from '@/components/round-button';
 import { BAR_TITLE, radius, size, spacing } from '@/constants/theme';
@@ -53,6 +53,8 @@ type Props = {
   onBack: () => void;
   title: string;
   picker?: ReturnType<typeof usePhotoPicker>;
+  photoOptions: boolean;
+  setPhotoOptions: (open: boolean) => void;
   photo: PhotoDraft;
   onPickMeal?: (meal: UsualMeal) => void;
   onDone: () => void;
@@ -60,7 +62,7 @@ type Props = {
   onRemove?: () => void;
 };
 
-export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, picker, photo, onPickMeal }: Props) {
+export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, picker, photo, onPickMeal, photoOptions, setPhotoOptions }: Props) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const input = useRef<TextInputInstance>(null);
@@ -74,12 +76,13 @@ export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, p
   const error = field !== 'amount' || tried ? errors[itemErrorKey(0, field)] : undefined;
 
   const numbers = () => {
+    setPhotoOptions(false);
     Keyboard.dismiss();
     setTyping(false);
   };
 
   const pick = (source: 'camera' | 'library') => {
-    Keyboard.dismiss();
+    setPhotoOptions(false);
     void picker?.pick(source);
   };
 
@@ -114,15 +117,32 @@ export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, p
       <Animated.View
         entering={SlideInDown.duration(260)}
         exiting={SlideOutDown.duration(200)}
-        style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}
+        style={styles.sheet}
       >
-        <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>
-          <View style={styles.header}>
-            <HandText size={BAR_TITLE} accessibilityRole="header">
+        <ScrollView keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, spacing.lg) }}>
+          <View style={[styles.surface, picker && styles.raisedSurface]} />
+          {picker ? (
+            <View style={styles.plate}>
+              <PhotoPlate
+                photo={photo}
+                disabled={picker.busy}
+                expanded={photoOptions}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setPhotoOptions(!photoOptions);
+                }}
+              />
+              <View style={styles.close}>
+                <RoundButton icon="close" label="Close" onPress={onBack} />
+              </View>
+            </View>
+          ) : null}
+          <View style={[styles.header, picker && styles.centerHeader]}>
+            <HandText size={BAR_TITLE} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
               {title}
             </HandText>
             {onRemove ? <RoundButton icon="trash" label={`Remove ${item.name}`} onPress={onRemove} /> : null}
-            <RoundButton icon="close" label="Close" onPress={onBack} />
+            {!picker ? <RoundButton icon="close" label="Close" onPress={onBack} /> : null}
           </View>
           <View style={styles.row}>
             <TextField
@@ -131,32 +151,20 @@ export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, p
               label="Food name"
               hideLabel
               placeholder="Food name"
-              leading={
-                picker && photo ? (
-                  <Image
-                    source={photo.kind === 'saved' ? photoSource(photo.photo) : { uri: photo.picked.uri }}
-                    style={styles.thumb}
-                    accessibilityLabel="Meal photo"
-                  />
-                ) : (
-                  <FoodIcon name={item.name} />
-                )
-              }
+              centeredLine={!!picker}
+              leading={picker ? undefined : <FoodIcon name={item.name} />}
               value={item.name}
               onChangeText={(name) => onChange({ ...item, name })}
               autoFocus={!onRemove}
-              onFocus={() => setTyping(true)}
+              onFocus={() => {
+                setPhotoOptions(false);
+                setTyping(true);
+              }}
               maxLength={200}
               autoCapitalize="sentences"
               returnKeyType="next"
               onSubmitEditing={numbers}
             />
-            {picker ? (
-              <>
-                <PickButton compact label="Camera" icon="camera" onPress={() => pick('camera')} disabled={picker.busy} />
-                <PickButton compact label="Gallery" icon="photo" onPress={() => pick('library')} disabled={picker.busy} />
-              </>
-            ) : null}
           </View>
           {picker?.error ? (
             <AppText variant="caption" color="danger" style={styles.centered}>
@@ -187,7 +195,7 @@ export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, p
             )}
           </View>
 
-          {typing && !onRemove && !item.amount && !hasNutrition(item) && !picker?.busy ? (
+          {typing && !photoOptions && !onRemove && !item.amount && !hasNutrition(item) && !picker?.busy ? (
             <FoodFinder
               name={item.name}
               onPickFood={(food) => {
@@ -203,8 +211,20 @@ export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, p
               }
             />
           ) : null}
-          <View style={styles.bottom}>
-            {typing ? (
+          <View key={photoOptions ? 'photos' : typing ? 'name' : 'numbers'} style={styles.bottom}>
+            {photoOptions && picker ? (
+              <>
+                <Button label="Take photo" icon="camera" onPress={() => pick('camera')} />
+                <Button label="Choose from gallery" icon="photo" variant="secondary" onPress={() => pick('library')} />
+                {photo ? (
+                  <Button label="Remove photo" icon="trash" variant="ghost" onPress={() => {
+                    picker.remove();
+                    setPhotoOptions(false);
+                  }} />
+                ) : null}
+                <Button label="Cancel" variant="ghost" onPress={() => setPhotoOptions(false)} />
+              </>
+            ) : typing ? (
               <Button label="Next" onPress={numbers} disabled={picker?.busy} />
             ) : (
               <>
@@ -249,17 +269,28 @@ const useStyles = themedStyles((colors) => ({
   },
   sheet: {
     flexShrink: 1,
-    overflow: 'hidden',
-    paddingTop: spacing.lg,
+  },
+  surface: {
+    ...StyleSheet.absoluteFill,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     backgroundColor: colors.surface,
   },
+  raisedSurface: { top: PLATE / 2 },
+  plate: { alignItems: 'center' },
+  centerHeader: {
+    justifyContent: 'center',
+    paddingTop: spacing.xs,
+    paddingBottom: 0,
+  },
+  title: { flexShrink: 1 },
+  close: { position: 'absolute', right: spacing.lg, bottom: 0 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
+    paddingTop: spacing.lg,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.lg,
   },
@@ -268,11 +299,6 @@ const useStyles = themedStyles((colors) => ({
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
-  },
-  thumb: {
-    width: size.compact,
-    height: size.compact,
-    borderRadius: radius.sm,
   },
   under: {
     minHeight: size.control,

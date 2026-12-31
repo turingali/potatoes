@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -7,6 +8,7 @@ import type { Meal } from '@/api/generated/model';
 import { border, iconSize, palettes, spacing } from '@/constants/theme';
 import { dayRange } from '@/lib/meals';
 import { usePendingPhoto } from '@/lib/photo-uploads';
+import type { PhotoDraft } from '@/lib/photos';
 import { themedStyles } from '@/lib/theme';
 import { useToday } from '@/lib/use-today';
 
@@ -14,6 +16,7 @@ import { FoodPicture } from './food-picture';
 import { HandText } from './hand-drawn';
 import { Icon } from './icon';
 import { MealIcon } from './meal-icon';
+import { photoSource } from './meal-photo';
 
 export const PLATE = 92;
 const RIM = 9;
@@ -21,6 +24,40 @@ const RIM = 9;
 const FOOD = { width: 72, height: 64 };
 const ROUND = PLATE - RIM * 2 - border.picked * 2;
 const BADGE = 26;
+
+export function PhotoPlate({ photo, onPress, disabled, expanded }: {
+  photo: PhotoDraft;
+  onPress: () => void;
+  disabled: boolean;
+  expanded: boolean;
+}) {
+  const styles = useStyles();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={photo ? 'Change meal photo' : 'Add meal photo'}
+      accessibilityState={{ expanded, busy: disabled }}
+      style={({ pressed }) => [styles.plate, pressed && styles.pressed]}>
+      <View style={styles.rim} />
+      {photo ? (
+        <Image
+          source={photo.kind === 'saved' ? photoSource(photo.photo) : { uri: photo.picked.uri }}
+          style={styles.photo}
+          contentFit="cover"
+        />
+      ) : (
+        <Icon name="camera" size={iconSize.lg} color="backdrop" />
+      )}
+      <View style={[styles.badge, styles.photoBadge]}>
+        <View style={styles.badgeFill}>
+          <Icon name={photo ? 'edit' : 'add'} size={iconSize.sm} color="onAccent" />
+        </View>
+      </View>
+    </Pressable>
+  );
+}
 
 /** The ＋: a plate holding the meal logged last today. Empty each morning. New food drops onto it. */
 export function Plate({ onPress }: { onPress: () => void }) {
@@ -145,5 +182,15 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.accentFill,
+  },
+  photo: {
+    width: ROUND,
+    height: ROUND,
+    borderRadius: ROUND / 2,
+  },
+  photoBadge: {
+    top: 'auto',
+    bottom: -spacing.xs / 2,
+    backgroundColor: colors.surface,
   },
 }));

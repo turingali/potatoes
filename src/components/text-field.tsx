@@ -10,6 +10,7 @@ type Props = Omit<TextInputProps, 'style'> & {
   label: string;
   leading?: ReactNode;
   hideLabel?: boolean;
+  centeredLine?: boolean;
   /** Shown inside the field on the right, e.g. "kcal" or "g". */
   suffix?: string;
   error?: string;
@@ -24,7 +25,7 @@ type Props = Omit<TextInputProps, 'style'> & {
   ref?: Ref<TextInputInstance>;
 };
 
-export function TextField({ label, leading, hideLabel, suffix, error, compact, dotColor, tall, grow, ref, ...inputProps }: Props) {
+export function TextField({ label, leading, hideLabel, centeredLine, suffix, error, compact, dotColor, tall, grow, ref, ...inputProps }: Props) {
   const colors = useColors();
   const styles = useStyles();
   const id = useId();
@@ -39,7 +40,7 @@ export function TextField({ label, leading, hideLabel, suffix, error, compact, d
           </AppText>
         </View>
       )}
-      <View style={[styles.field, compact && styles.fieldCompact, tall && styles.fieldTall, error ? styles.fieldError : null]}>
+      <View style={[centeredLine ? styles.line : styles.field, compact && styles.fieldCompact, tall && styles.fieldTall, error ? styles.fieldError : null]}>
         {leading}
         <TextInput
           ref={ref}
@@ -48,7 +49,7 @@ export function TextField({ label, leading, hideLabel, suffix, error, compact, d
           accessibilityLabelledBy={hideLabel ? undefined : id}
           keyboardAppearance={use(ThemeContext) === 'dark' ? 'dark' : 'light'}
           placeholderTextColor={colors.textTertiary}
-          style={[styles.input, compact && styles.inputCompact, tall && styles.inputTall]}
+          style={[styles.input, centeredLine && styles.centered, compact && styles.inputCompact, tall && styles.inputTall]}
         />
         {suffix ? (
           <AppText variant="body" color="textSecondary">
@@ -92,6 +93,18 @@ const useStyles = themedStyles((colors) => ({
     borderWidth: border.touch,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+  },
+  line: {
+    minHeight: size.control,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: border.touch,
+    borderBottomColor: colors.border,
+  },
+  centered: {
+    ...typography.heading,
+    textAlign: 'center',
+    color: colors.accentPressed,
   },
   fieldCompact: {
     minHeight: 44,

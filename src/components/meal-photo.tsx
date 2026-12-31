@@ -43,7 +43,12 @@ export function usePhotoPicker(onChange: (value: PhotoDraft) => void) {
       { text: 'Cancel', style: 'cancel' },
     ]);
 
-  return { busy, error, pick, ask };
+  const remove = () => {
+    setError(null);
+    onChange(null);
+  };
+
+  return { busy, error, pick, ask, remove };
 }
 
 /** The photo section of the meal sheet. Changes are kept here until the meal is saved. */
@@ -103,18 +108,16 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
   );
 }
 
-export function PickButton({
+function PickButton({
   icon,
   label,
   onPress,
   disabled,
-  compact,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  compact?: boolean;
 }) {
   const styles = useStyles();
   return (
@@ -123,10 +126,10 @@ export function PickButton({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.pick, compact ? styles.compact : styles.grow, pressed && styles.pickPressed]}
+      style={({ pressed }) => [styles.pick, pressed && styles.pickPressed]}
     >
-      <Icon name={icon} size={compact ? iconSize.md : iconSize.lg} color="accent" />
-      <AppText variant={compact ? 'caption' : 'label'} color="accent">
+      <Icon name={icon} size={iconSize.lg} color="accent" />
+      <AppText variant="label" color="accent">
         {label}
       </AppText>
     </Pressable>
@@ -181,16 +184,8 @@ const useStyles = themedStyles((colors) => ({
     backgroundColor: colors.border,
     marginVertical: spacing.md,
   },
-  grow: {
-    flex: 1,
-  },
-  compact: {
-    borderWidth: border.touch,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.sm,
-  },
   pick: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
