@@ -2,7 +2,8 @@ import { keepPreviousData } from '@tanstack/react-query';
 import { addDays, format, isToday, isYesterday, startOfToday } from 'date-fns';
 import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeError } from '@/api/client';
@@ -25,13 +26,14 @@ import { StateMessage } from '@/components/state-message';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { SupplementsCard } from '@/components/supplements-card';
 import { WhatsNewTitle } from '@/components/whats-new-title';
-import { faded, radius, spacing } from '@/constants/theme';
+import { faded, orchardSkies, radius, spacing } from '@/constants/theme';
 import { buffsFor, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from '@/lib/game';
 import { useGoals } from '@/lib/goals';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { dayTotals } from '@/lib/nutrition';
 import { dayRange, fromDayParam, formatNumber, mealTypeForTime, pickedDayParam, toDayParam, type MealType } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
+import { orchardPhase } from '@/lib/orchard-sky';
 import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
 import { useToday } from '@/lib/use-today';
@@ -60,6 +62,7 @@ export default function TodayScreen() {
   const game = useGameData(goals);
   const stack = useListSupplements().data?.supplements ?? [];
   const focused = useIsFocused();
+  const sky = useOrchardSky(focused);
   const totals = dayTotals(meals, intakes);
   const left = goals.kcal - totals.kcal;
   const buffs = buffsFor(totals, intakes, goals, stack);
@@ -78,7 +81,7 @@ export default function TodayScreen() {
   return (
     <View style={styles.screen}>
       {focused ? <StatusBar style="light" /> : null}
-      <View style={{ height: insets.top, backgroundColor: colors.sky }} />
+      <View style={{ height: insets.top, backgroundColor: sky.top }} />
       <ScrollView
         {...hideTabBar}
         contentInsetAdjustmentBehavior="never"
@@ -96,7 +99,14 @@ export default function TodayScreen() {
             tintColor={colors.textSecondary}
           />
         }>
-        <View style={styles.sky}>
+        <View
+          style={[
+            styles.sky,
+            {
+              backgroundColor: sky.top,
+              backgroundImage: `linear-gradient(to bottom, ${sky.top} 25%, ${sky.glow} 65%, ${query.isSuccess ? sky.horizon : sky.glow} 85%)`,
+            },
+          ]}>
           <View style={styles.header}>
             <View style={styles.headerText}>
               {hasNews && isToday(day) ? (
@@ -174,6 +184,29 @@ export default function TodayScreen() {
   );
 }
 
+function useOrchardSky(focused: boolean) {
+  const [phase, setPhase] = useState(() => orchardPhase(new Date()));
+  useEffect(() => {
+    if (!focused) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = () => {
+      const now = new Date();
+      setPhase(orchardPhase(now));
+      timer = setTimeout(refresh, 60_000 - now.getTime() % 60_000);
+    };
+    refresh();
+    const subscription = AppState.addEventListener('change', (status) => {
+      clearTimeout(timer);
+      if (status === 'active') refresh();
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, [focused]);
+  return orchardSkies[phase];
+}
+
 /** Last 30 days of meals and intakes → streak, hotbar and this week's boss. */
 function useGameData(goals: Goals) {
   const today = useToday();
@@ -222,8 +255,6 @@ const useStyles = themedStyles((colors) => ({
   sky: {
     marginHorizontal: -spacing.lg,
     marginBottom: -spacing.sm,
-    backgroundColor: colors.sky,
-    backgroundImage: `linear-gradient(to bottom, ${colors.sky} 25%, ${colors.skyGlow} 62%, ${colors.horizon} 100%)`,
   },
   week: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
   summary: { alignItems: 'center', paddingHorizontal: spacing.lg },

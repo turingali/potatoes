@@ -140,6 +140,6 @@ const useStyles = themedStyles((colors) => ({
     justifyContent: 'center',
   },
   arrowPressed: {
-    backgroundColor: colors.skyGlow,
+    backgroundColor: colors.backdrop,
   },
 }));

@@ -71,7 +71,14 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
             ) : null}
           </View>
           <View style={styles.actions}>
-            <Button label="Change photo" variant="secondary" compact icon="camera" onPress={() => ask('Change photo')} disabled={busy || disabled} />
+            <Button
+              label="Change photo"
+              variant="secondary"
+              compact
+              icon="camera"
+              onPress={() => ask('Change photo')}
+              disabled={busy || disabled}
+            />
             <Button label="Remove photo" variant="ghost" compact onPress={() => onChange(null)} disabled={busy || disabled} />
           </View>
         </>
@@ -96,7 +103,19 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
   );
 }
 
-function PickButton({ icon, label, onPress, disabled }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean }) {
+export function PickButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+  compact,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  compact?: boolean;
+}) {
   const styles = useStyles();
   return (
     <Pressable
@@ -104,9 +123,10 @@ function PickButton({ icon, label, onPress, disabled }: { icon: IconName; label:
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.pick, pressed && styles.pickPressed]}>
-      <Icon name={icon} size={iconSize.lg} color="accent" />
-      <AppText variant="label" color="accent">
+      style={({ pressed }) => [styles.pick, compact ? styles.compact : styles.grow, pressed && styles.pickPressed]}
+    >
+      <Icon name={icon} size={compact ? iconSize.md : iconSize.lg} color="accent" />
+      <AppText variant={compact ? 'caption' : 'label'} color="accent">
         {label}
       </AppText>
     </Pressable>
@@ -161,8 +181,16 @@ const useStyles = themedStyles((colors) => ({
     backgroundColor: colors.border,
     marginVertical: spacing.md,
   },
-  pick: {
+  grow: {
     flex: 1,
+  },
+  compact: {
+    borderWidth: border.touch,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+  },
+  pick: {
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
