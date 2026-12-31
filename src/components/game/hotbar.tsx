@@ -2,9 +2,9 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { Meal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
-import { HandText } from '@/components/hand-drawn';
+import { FoodPicture } from '@/components/food-picture';
 import { MealIcon } from '@/components/meal-icon';
-import { border, card, spacing } from '@/constants/theme';
+import { faded, spacing } from '@/constants/theme';
 import type { HotbarEntry } from '@/lib/game';
 import { isBusy, logAgain, mealKey, removeLast, useJustLogged } from '@/lib/log-again';
 import { toDayParam } from '@/lib/meals';
@@ -12,8 +12,7 @@ import { useRouter } from '@/lib/navigation';
 import { themedStyles } from '@/lib/theme';
 import { useDoubleTap } from '@/lib/use-double-tap';
 
-const HOTBAR_SLOTS = 6;
-const SLOT_SIZE = 88;
+const ROOM = { width: 82, height: 68 };
 
 /** Your most-logged meals as slots, for the selected day: a tap logs one more, a double tap removes the latest. */
 export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day: Date; dayMeals: Meal[] }) {
@@ -26,7 +25,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
   const add = ({ latest, photo }: HotbarEntry) =>
     logAgain({ name: latest.name, items: latest.items, photo: photo && { kind: 'saved', photo } }, day);
   const remove = (entry: HotbarEntry) => removeLast(entry.name, day, dayMeals);
-  const empty = Math.max(HOTBAR_SLOTS - entries.length, 0);
+  if (!entries.length) return null;
 
   return (
     <View style={styles.section}>
@@ -34,15 +33,9 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
         <AppText variant="heading" accessibilityRole="header">
           Quick add
         </AppText>
-        {entries.length === 0 ? (
-          <AppText variant="caption" color="textSecondary">
-            Your go-to meals land here
-          </AppText>
-        ) : entries.some(isLogged) ? (
-          <AppText variant="caption" color="textSecondary">
-            Double tap to remove
-          </AppText>
-        ) : null}
+        <Pressable hitSlop={8} accessibilityRole="button" onPress={() => router.push({ pathname: '/log-meal', params: { date: toDayParam(day) } })}>
+          <AppText variant="label" color="accent">All foods ›</AppText>
+        </Pressable>
       </View>
 
       <ScrollView
@@ -50,7 +43,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.slots}
         style={styles.bleed}>
-        {entries.map((entry, i) => {
+        {entries.map((entry) => {
           const count = dayMeals.filter((m) => mealKey(m.name) === entry.key).length;
           const busy = justLogged?.key === entry.key && isBusy(justLogged);
           return (
@@ -66,9 +59,9 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
               accessibilityState={{ busy }}>
               {({ pressed }) => (
                 <View style={[styles.slot, pressed && styles.slotPressed]}>
-                  <HandText size={16} color="textTertiary" style={styles.slotIndex}>
-                    {i + 1}
-                  </HandText>
+                  <View style={styles.picture}>
+                    {entry.photo ? <FoodPicture photo={entry.photo} room={ROOM} round={64} /> : <MealIcon meal={entry.latest} size={52} />}
+                  </View>
                   {count > 0 ? (
                     <View style={styles.dayCount}>
                       <AppText variant="caption" color="onAccent" style={styles.dayCountText}>
@@ -76,8 +69,7 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
                       </AppText>
                     </View>
                   ) : null}
-                  <MealIcon meal={entry.latest} size={36} />
-                  <AppText variant="caption" numberOfLines={2} style={styles.slotName}>
+                  <AppText variant="label" numberOfLines={2} style={styles.slotName}>
                     {entry.name}
                   </AppText>
                   {busy ? <View style={styles.slotBusy} /> : null}
@@ -86,20 +78,10 @@ export function Hotbar({ entries, day, dayMeals }: { entries: HotbarEntry[]; day
             </Pressable>
           );
         })}
-        {Array.from({ length: empty }, (_, i) => (
-          <Pressable
-            key={`empty-${i}`}
-            onPress={() => router.push({ pathname: '/log-meal', params: { date: toDayParam(day) } })}
-            accessibilityRole="button"
-            accessibilityLabel="Empty slot. Log a meal">
-            <View style={[styles.slot, styles.slotEmpty]}>
-              <HandText size={16} color="textTertiary" style={styles.slotIndex}>
-                {entries.length + i + 1}
-              </HandText>
-            </View>
-          </Pressable>
-        ))}
       </ScrollView>
+      {entries.some(isLogged) ? (
+        <AppText variant="caption" color="textSecondary">Double tap to remove</AppText>
+      ) : null}
     </View>
   );
 }
@@ -123,30 +105,20 @@ const useStyles = themedStyles((colors) => ({
     gap: spacing.sm,
   },
   slot: {
-    ...card(colors),
-    borderWidth: border.touch,
-    width: SLOT_SIZE,
-    height: SLOT_SIZE,
-    padding: spacing.xs,
+    width: ROOM.width,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  picture: {
+    ...ROOM,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  slotPressed: {
-    backgroundColor: colors.surfaceMuted,
-  },
-  slotEmpty: {
-    backgroundColor: 'transparent',
-    borderStyle: 'dashed',
-  },
-  slotIndex: {
-    position: 'absolute',
-    top: 2,
-    left: 8,
-  },
+  slotPressed: { opacity: faded.pressed },
   slotName: {
     textAlign: 'center',
-    fontSize: 12,
-    lineHeight: 15,
+    fontSize: 13,
+    lineHeight: 18,
   },
   slotBusy: {
     ...StyleSheet.absoluteFill,

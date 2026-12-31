@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import type { TabTriggerSlotProps } from 'expo-router/ui';
-import { Children, useEffect, type ReactNode } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { Children, use, useEffect, type ReactNode } from 'react';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { faded, spacing } from '@/constants/theme';
+import { faded, fonts, spacing } from '@/constants/theme';
 import {
   messageShown,
   showTabBar,
@@ -19,9 +19,8 @@ import {
 import { useJustLogged } from '@/lib/log-again';
 import { mealTypeForTime, toDayParam } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
-import { themedStyles, useColors } from '@/lib/theme';
+import { ThemeContext, themedStyles, useColors } from '@/lib/theme';
 
-import { MarkerLine } from './hand-tabs';
 import { JustLogged } from './just-logged';
 import { Plate, PLATE } from './plate';
 
@@ -32,13 +31,29 @@ const PLATE_TOP = PLATE - PLATE_DROP;
 /** Between the plate and a message, above or beside it. */
 const GAP = spacing.sm;
 const MAX_WIDTH = 480;
-const ICON = 27;
+const ICON = 25;
 
 const ICONS = {
-  meal: require('@/assets/tabs/meal.png'),
-  tavern: require('@/assets/tabs/tavern.png'),
-  saved: require('@/assets/tabs/saved.png'),
-  history: require('@/assets/tabs/history.png'),
+  meal: {
+    outline: require('@/assets/orchard/meal.png'),
+    day: require('@/assets/orchard/meal-selected.png'),
+    dark: require('@/assets/orchard/meal-night.png'),
+  },
+  tavern: {
+    outline: require('@/assets/orchard/tavern.png'),
+    day: require('@/assets/orchard/tavern-selected.png'),
+    dark: require('@/assets/orchard/tavern-night.png'),
+  },
+  saved: {
+    outline: require('@/assets/orchard/saved.png'),
+    day: require('@/assets/orchard/saved-selected.png'),
+    dark: require('@/assets/orchard/saved-night.png'),
+  },
+  history: {
+    outline: require('@/assets/orchard/history.png'),
+    day: require('@/assets/orchard/history-selected.png'),
+    dark: require('@/assets/orchard/history-night.png'),
+  },
 };
 
 function useBarBottom() {
@@ -52,7 +67,7 @@ export function useTabBarSpace() {
 }
 
 /**
- * Tab icons sitting right on the page, with a plate in the middle that logs a meal.
+ * Tabs with a raised plate in the middle that logs a meal.
  * Scrolling down hides them; scrolling up, or going to another screen, tab or day, brings them back.
  * While there's a message, only a small plate stays instead and the message moves in beside it.
  * Receives TabList's props via `asChild`; children are the triggers.
@@ -72,8 +87,6 @@ export function TabBar({ children }: { children?: ReactNode }) {
   const squeezed = useSqueezed();
   const isSqueezed = useTabBarHidden() && !!logged;
 
-  // The tabs and the fade above them; also how far down they slide to clear the screen.
-  const fade = bottom + BAR_HEIGHT + spacing.xl;
   const away = bottom + PLATE_TOP + spacing.xl;
   const slide = useAnimatedStyle(() => ({
     transform: [{ translateY: tabBarHidden.get() * (1 - messageShown.get()) * away }],
@@ -97,7 +110,7 @@ export function TabBar({ children }: { children?: ReactNode }) {
 
   return (
     <Animated.View pointerEvents="box-none" style={[styles.bar, { bottom }, slide]}>
-      <View pointerEvents="none" style={[styles.fade, { bottom: -bottom, height: fade }]} />
+      <Animated.View pointerEvents="none" style={[styles.surface, { bottom: -bottom, height: bottom + BAR_HEIGHT }, tabsFade]} />
       {/* Tall enough for the message above the plate: Android ignores touches outside a parent. */}
       <View pointerEvents="box-none" style={[styles.stage, { width }]}>
         <View pointerEvents="box-none" style={styles.row} accessibilityRole="tablist">
@@ -115,10 +128,14 @@ export function TabBar({ children }: { children?: ReactNode }) {
 
 type TabButtonProps = TabTriggerSlotProps & { icon: keyof typeof ICONS; label: string };
 
-/** An icon, with a marker line that draws itself under it when its tab opens. The label is only read out. */
 export function TabButton({ icon, label, isFocused, style: _style, ref: _ref, ...props }: TabButtonProps) {
   const styles = useStyles();
   const colors = useColors();
+  const theme = use(ThemeContext);
+  const picture = ICONS[icon];
+  const lift = useAnimatedStyle(() => ({
+    transform: [{ translateY: withTiming(isFocused ? -2 : 0, { duration: 160 }) }],
+  }));
   return (
     <Pressable
       {...props}
@@ -126,10 +143,17 @@ export function TabButton({ icon, label, isFocused, style: _style, ref: _ref, ..
       accessibilityLabel={label}
       accessibilityState={{ selected: !!isFocused }}
       style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
-      <View style={styles.icon}>
-        <Image source={ICONS[icon]} style={styles.picture} tintColor={isFocused ? colors.ink : colors.text} accessible={false} />
-        {isFocused ? <MarkerLine /> : null}
-      </View>
+      <Animated.View style={[styles.content, lift]}>
+        <Image
+          source={isFocused ? picture[theme] : picture.outline}
+          style={styles.picture}
+          tintColor={isFocused ? undefined : colors.textSecondary}
+          accessible={false}
+        />
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.label, isFocused && styles.selected]}>
+          {label}
+        </Text>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -162,12 +186,14 @@ const useStyles = themedStyles((colors) => ({
     flexDirection: 'row',
     justifyContent: 'center',
   },
-  // The page fades out before it reaches the tabs, so nothing shows behind or below them.
-  fade: {
+  surface: {
     position: 'absolute',
     left: 0,
     right: 0,
-    backgroundImage: `linear-gradient(to bottom, ${colors.background}00 0px, ${colors.background} ${spacing.xl}px)`,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    boxShadow: `0 -2px 12px ${colors.shadow}14`,
   },
   stage: {
     height: PLATE_TOP + GAP + BAR_HEIGHT,
@@ -192,8 +218,19 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  icon: {
-    paddingBottom: spacing.lg,
+  content: {
+    alignItems: 'center',
+    gap: spacing.xs,
+    maxWidth: '100%',
+  },
+  label: {
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 11,
+    lineHeight: 14,
+    color: colors.textSecondary,
+  },
+  selected: {
+    color: colors.accent,
   },
   picture: {
     width: ICON,

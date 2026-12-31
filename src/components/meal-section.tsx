@@ -1,10 +1,10 @@
-import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Meal } from '@/api/generated/model';
-import { border, card, radius, spacing } from '@/constants/theme';
+import { border, radius, spacing } from '@/constants/theme';
 import {
+  MEAL_TYPE_LABELS,
   formatAmount,
   formatNumber,
   formatTime,
@@ -14,6 +14,7 @@ import { usePendingPhoto } from '@/lib/photo-uploads';
 import { themedStyles, useColors } from '@/lib/theme';
 
 import { AppText } from './app-text';
+import { FoodPicture } from './food-picture';
 import { MealIcon } from './meal-icon';
 import { photoSource } from './meal-photo';
 import { PhotoPeek } from './photo-peek';
@@ -45,7 +46,7 @@ export function MealSection({ title, meals, onPressMeal }: Props) {
         ) : null}
       </View>
 
-      <View style={styles.card}>
+      <View>
         {meals.map((meal, i) => (
           <MealRow key={meal.id} meal={meal} onPress={() => onPressMeal(meal)} divider={i > 0} />
         ))}
@@ -96,7 +97,7 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
           if (peeking && Date.now() - peekOpenedAt.current > 250) setPeeking(false);
         }}
         accessibilityRole="button"
-        accessibilityLabel={`${meal.name}, ${detail}, ${time}, ${mealHasKcal(meal) ? kcal : 'no calories'}`}
+        accessibilityLabel={`${meal.name}, ${MEAL_TYPE_LABELS[meal.mealType]}, ${detail}, ${time}, ${mealHasKcal(meal) ? kcal : 'no calories'}`}
         accessibilityHint={photo ? 'Opens the meal to edit. Hold to see the photo.' : 'Opens the meal to edit'}
         accessibilityActions={photo ? [{ name: 'longpress', label: 'See photo' }] : undefined}
         onAccessibilityAction={(e) => {
@@ -106,7 +107,7 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
         {divider ? <View style={styles.divider} /> : null}
         <View style={styles.thumb}>
           {photo ? (
-            <Image source={photo.source} style={styles.thumbImage} contentFit="cover" transition={150} />
+            <FoodPicture photo={meal.photo} uploading={pending?.photo} room={styles.thumb} round={44} />
           ) : (
             <MealIcon meal={meal} size={42} />
           )}
@@ -128,7 +129,7 @@ function MealRow({ meal, onPress, divider }: { meal: Meal; onPress: () => void; 
             ) : null}
           </View>
           <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-            {detail} · {time}
+            {MEAL_TYPE_LABELS[meal.mealType]} · {time} · {detail}
           </AppText>
         </View>
         <AppText variant="label" color={mealHasKcal(meal) ? 'text' : 'textTertiary'}>
@@ -159,16 +160,11 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'baseline',
     justifyContent: 'space-between',
   },
-  card: {
-    ...card(colors),
-    overflow: 'hidden',
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
   },
   rowPressed: {
     backgroundColor: colors.surfaceMuted,
@@ -176,23 +172,18 @@ const useStyles = themedStyles((colors) => ({
   divider: {
     position: 'absolute',
     top: 0,
-    left: spacing.lg + 56 + spacing.md,
+    left: 48 + spacing.md,
     right: 0,
     height: border.hold,
     backgroundColor: colors.border,
   },
   thumb: {
-    width: 56,
-    height: 56,
+    width: 48,
+    height: 48,
     borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-  },
-  thumbImage: {
-    width: '100%',
-    height: '100%',
   },
   uploading: {
     ...StyleSheet.absoluteFill,

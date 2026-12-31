@@ -1,6 +1,7 @@
 import { keepPreviousData } from '@tanstack/react-query';
 import { addDays, format, isToday, isYesterday, startOfToday } from 'date-fns';
-import { useLocalSearchParams } from 'expo-router';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,6 +10,8 @@ import { useListMeals, useListSupplementIntakes, useListSupplements } from '@/ap
 import type { Goals, Meal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
+import { BananaMeter } from '@/components/banana-meter';
+import { HandText } from '@/components/hand-drawn';
 import { Button } from '@/components/button';
 import { CalorieCard } from '@/components/calorie-card';
 import { DayStrip } from '@/components/day-strip';
@@ -27,7 +30,7 @@ import { buffsFor, currentStreak, hotbarEntries, totalsByDay, weeklyBoss } from 
 import { useGoals } from '@/lib/goals';
 import { useHideTabBarOnScroll } from '@/lib/hide-on-scroll';
 import { dayTotals } from '@/lib/nutrition';
-import { dayRange, fromDayParam, MEAL_TYPE_LABELS, MEAL_TYPES, mealTypeForTime, pickedDayParam, toDayParam, type MealType } from '@/lib/meals';
+import { dayRange, fromDayParam, formatNumber, mealTypeForTime, pickedDayParam, toDayParam, type MealType } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { useSession } from '@/lib/session';
 import { themedStyles, useColors } from '@/lib/theme';
@@ -56,7 +59,10 @@ export default function TodayScreen() {
   const goals = useGoals();
   const game = useGameData(goals);
   const stack = useListSupplements().data?.supplements ?? [];
-  const buffs = buffsFor(dayTotals(meals, intakes), intakes, goals, stack);
+  const focused = useIsFocused();
+  const totals = dayTotals(meals, intakes);
+  const left = goals.kcal - totals.kcal;
+  const buffs = buffsFor(totals, intakes, goals, stack);
 
   const selectDay = (d: Date) => router.setParams({ date: pickedDayParam(d) });
 
@@ -71,12 +77,14 @@ export default function TodayScreen() {
 
   return (
     <View style={styles.screen}>
+      {focused ? <StatusBar style="light" /> : null}
+      <View style={{ height: insets.top, backgroundColor: colors.sky }} />
       <ScrollView
         {...hideTabBar}
-        contentInsetAdjustmentBehavior="automatic"
+        contentInsetAdjustmentBehavior="never"
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + spacing.lg, paddingBottom: tabBarSpace },
+          { paddingBottom: tabBarSpace },
         ]}
         refreshControl={
           <RefreshControl
@@ -88,41 +96,51 @@ export default function TodayScreen() {
             tintColor={colors.textSecondary}
           />
         }>
-        <View style={styles.header}>
-          <View style={styles.headerText}>
-            {hasNews && isToday(day) ? (
-              <WhatsNewTitle onPress={() => router.push('/whats-new')} />
-            ) : (
-              <AppText variant="title" accessibilityRole="header">
-                {dayTitle(day)}
-              </AppText>
-            )}
-            <AppText variant="body" color="textSecondary">
-              {format(day, 'EEEE, d MMMM')}
-            </AppText>
+        <View style={styles.sky}>
+          <View style={styles.header}>
+            <View style={styles.headerText}>
+              {hasNews && isToday(day) ? (
+                <WhatsNewTitle onPress={() => router.push('/whats-new')} />
+              ) : (
+                <AppText variant="title" color="onBackdrop" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
+                  {dayTitle(day)}
+                </AppText>
+              )}
+              {isToday(day) ? (
+                <AppText variant="caption" color="onBackdrop">{format(day, 'EEE, d MMM')}</AppText>
+              ) : (
+                <Button label="Today" variant="secondary" compact onPress={() => selectDay(startOfToday())} />
+              )}
+            </View>
             {game ? <TierBadge streak={game.streak} /> : null}
+            {session.status === 'signedIn' ? (
+              <Pressable
+                onPress={() => router.push('/account')}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Account"
+                style={({ pressed }) => pressed && styles.pressed}>
+                <Avatar user={session.user} />
+              </Pressable>
+            ) : null}
           </View>
-          {!isToday(day) ? (
-            <Button
-              label="Today"
-              variant="secondary"
-              compact
-              onPress={() => selectDay(startOfToday())}
-            />
-          ) : null}
-          {session.status === 'signedIn' ? (
-            <Pressable
-              onPress={() => router.push('/account')}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Account"
-              style={({ pressed }) => pressed && styles.pressed}>
-              <Avatar user={session.user} />
-            </Pressable>
+          <View style={styles.week}>
+            <DayStrip selected={day} onSelect={selectDay} />
+          </View>
+          {query.isSuccess ? (
+            <>
+              <View style={styles.summary} accessible>
+                <HandText size={64} color="onBackdrop" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>
+                  {formatNumber(Math.abs(left))}
+                </HandText>
+                <AppText color="onBackdrop">
+                  kcal {left < 0 ? 'over goal' : isToday(day) ? 'left' : 'under goal'}
+                </AppText>
+              </View>
+              <BananaMeter progress={totals.kcal / goals.kcal} meals={meals} />
+            </>
           ) : null}
         </View>
-
-        <DayStrip selected={day} onSelect={selectDay} />
 
         {query.isPending ? (
           <LoadingState />
@@ -134,21 +152,16 @@ export default function TodayScreen() {
           />
         ) : (
           <>
-            <CalorieCard meals={meals} intakes={intakes} isToday={isToday(day)} />
+            <CalorieCard totals={totals} isToday={isToday(day)} />
             {game ? <Hotbar entries={game.hotbar} day={day} dayMeals={meals} /> : null}
             {meals.length === 0 ? (
               <StateMessage
-                title={isToday(day) ? 'Nothing logged yet' : 'Nothing logged this day'}
+                title={isToday(day) ? 'No meals logged yet' : 'No meals logged this day'}
                 description="Add what you ate. The amount and calories are optional."
                 action={{ label: 'Log a meal', icon: 'add', onPress: () => openLog() }}
               />
             ) : (
-              MEAL_TYPES.map((type) => {
-                const ofType = meals.filter((m) => m.mealType === type);
-                return ofType.length > 0 ? (
-                  <MealSection key={type} title={MEAL_TYPE_LABELS[type]} meals={ofType} onPressMeal={openMeal} />
-                ) : null;
-              })
+              <MealSection title={isToday(day) ? 'Today’s meals' : `Meals · ${format(day, 'd MMM')}`} meals={meals} onPressMeal={openMeal} />
             )}
             <BuffBar buffs={buffs} isToday={isToday(day)} />
             <SupplementsCard day={day} intakes={intakes} />
@@ -206,13 +219,27 @@ const useStyles = themedStyles((colors) => ({
     paddingHorizontal: spacing.lg,
     gap: spacing.xl,
   },
+  sky: {
+    marginHorizontal: -spacing.lg,
+    marginBottom: -spacing.sm,
+    backgroundColor: colors.sky,
+    backgroundImage: `linear-gradient(to bottom, ${colors.sky} 25%, ${colors.skyGlow} 62%, ${colors.horizon} 100%)`,
+  },
+  week: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
+  summary: { alignItems: 'center', paddingHorizontal: spacing.lg },
   header: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
   },
   headerText: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: spacing.sm,
     flex: 1,
   },
   pressed: {

@@ -1,58 +1,88 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 
-import { useColors } from '@/lib/theme';
+import type { Meal } from '@/api/generated/model';
+import { spacing } from '@/constants/theme';
+import { usePendingPhoto } from '@/lib/photo-uploads';
 
-const BANANA = require('@/assets/meter/banana.png');
+import { FoodPicture } from './food-picture';
+import { Sketch } from './hand-drawn';
+import { MealIcon } from './meal-icon';
 
-/** The drawing is this many big pixels across and down. */
-const COLUMNS = 16;
-const ROWS = 12;
+const HEIGHT = 166;
+const FOOD = { width: 84, height: 68 };
 
-/**
- * A big pixel banana that colours in from left to right. `progress` runs from 0 to 1. It fills one
- * column of pixels at a time, or jumps there under Reduce Motion.
- *
- * The full banana is already painted, behind a window as wide as the drawing. Sliding the window
- * uncovers it; the paint inside slides back by the same amount, so it stays put.
- */
-export function BananaMeter({ progress, width }: { progress: number; width: number }) {
-  const colors = useColors();
-  // Whole points per pixel keep every column the same width.
-  const pixel = Math.floor(width / COLUMNS);
-  const size = { width: pixel * COLUMNS, height: pixel * ROWS };
-  // Anything eaten shows, and only a met goal is full.
-  const columns = progress <= 0 ? 0 : progress >= 1 ? COLUMNS : Math.min(COLUMNS - 1, Math.max(1, Math.round(progress * COLUMNS)));
+export function BananaMeter({ progress, meals }: { progress: number; meals: Meal[] }) {
+  const [width, setWidth] = useState(0);
   const shown = useSharedValue(0);
   useEffect(() => {
-    shown.set(withTiming(columns, { duration: 900, easing: Easing.out(Easing.cubic) }));
-  }, [columns, shown]);
+    shown.set(withTiming(Math.max(0, Math.min(progress, 1)), { duration: 700, easing: Easing.out(Easing.cubic) }));
+  }, [progress, shown]);
 
-  const window = useAnimatedStyle(() => ({
-    transform: [{ translateX: (Math.round(shown.get()) - COLUMNS) * pixel }],
-  }));
-  const paint = useAnimatedStyle(() => ({
-    transform: [{ translateX: (COLUMNS - Math.round(shown.get())) * pixel }],
-  }));
-
+  const reveal = useAnimatedStyle(() => ({ width: width * (0.1 + 0.8 * shown.get()) }));
+  const position = useAnimatedStyle(() => {
+    const p = shown.get();
+    return {
+      transform: [
+        { translateX: width * (0.1 + 0.8 * p) },
+        { translateY: (57 - 128 * p * (1 - p)) * HEIGHT / 182 },
+        { rotate: '-9deg' },
+      ],
+    };
+  });
+  const latest = [...meals].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).slice(-4);
   return (
-    <View style={[size, styles.clip]} importantForAccessibility="no-hide-descendants">
-      <Image source={BANANA} style={[styles.layer, size]} tintColor={colors.surfaceMuted} fadeDuration={0} />
-      <Animated.View style={[styles.layer, styles.clip, size, window]}>
-        <Animated.View style={paint}>
-          <Image source={BANANA} style={size} fadeDuration={0} />
-        </Animated.View>
+    <View style={styles.field} onLayout={e => setWidth(e.nativeEvent.layout.width)} pointerEvents="none" importantForAccessibility="no-hide-descendants">
+      <Image source={require('@/assets/orchard/field.png')} resizeMode="stretch" style={styles.art} fadeDuration={0} />
+      {width > 0 ? (
+        <>
+          <Animated.View style={[styles.clip, reveal]}>
+            <Image source={require('@/assets/orchard/arc.png')} resizeMode="stretch" style={{ width, height: HEIGHT }} fadeDuration={0} />
+          </Animated.View>
+          <Animated.Image source={require('@/assets/meter/banana.png')} style={[styles.banana, position]} fadeDuration={0} />
+        </>
+      ) : null}
+      {latest.map((meal, i) => <Plant key={meal.id} meal={meal} high={i % 2 === 0} />)}
+    </View>
+  );
+}
+
+function Plant({ meal, high }: { meal: Meal; high: boolean }) {
+  const pending = usePendingPhoto(meal.id);
+  return (
+    <View style={[styles.plant, high && styles.high]}>
+      <Sketch name="leaf" size={27} />
+      <Animated.View entering={ZoomIn.duration(320)} style={styles.food}>
+        {pending || meal.photo ? (
+          <FoodPicture photo={meal.photo} uploading={pending?.photo} room={FOOD} round={60} />
+        ) : (
+          <MealIcon meal={meal} size={52} />
+        )}
       </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  clip: {
-    overflow: 'hidden',
+  field: {
+    height: HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingBottom: spacing.md,
   },
-  layer: {
-    position: 'absolute',
+  art: { position: 'absolute', top: 0, left: 0, width: '100%', height: HEIGHT },
+  clip: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' },
+  banana: { position: 'absolute', left: -26, top: -19.5, width: 52, height: 39 },
+  plant: {
+    width: '22%',
+    maxWidth: 88,
+    alignItems: 'center',
+    flexDirection: 'column-reverse',
+    transform: [{ rotate: '7deg' }],
   },
+  high: { marginBottom: spacing.sm, transform: [{ rotate: '-9deg' }] },
+  food: { marginBottom: -spacing.sm },
 });

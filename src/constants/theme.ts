@@ -10,6 +10,11 @@ import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
  * Components read these with `useColors` or `themedStyles` from lib/theme.
  */
 const day = {
+  sky: '#203999',
+  skyGlow: '#456ad1',
+  horizon: '#a2dff4',
+  sunshine: '#ffdd75',
+  onSunshine: '#1A2145',
   background: '#F4F6FD',
   surface: '#FFFFFF',
   surfaceMuted: '#E9EDFA',
@@ -66,6 +71,11 @@ export type Colors = typeof day;
 export type ColorName = keyof Colors;
 
 const dark: Colors = {
+  sky: '#17235a',
+  skyGlow: '#293e85',
+  horizon: '#697ac1',
+  sunshine: day.sunshine,
+  onSunshine: day.onSunshine,
   background: '#222429',
   surface: '#2B2E34',
   surfaceMuted: '#373A42',

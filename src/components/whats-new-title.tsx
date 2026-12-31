@@ -33,7 +33,7 @@ export function WhatsNewTitle({ onPress }: { onPress: () => void }) {
       accessibilityLabel="What’s new"
       accessibilityHint="Shows what the latest update brought"
       style={({ pressed }) => [styles.title, pressed && styles.pressed]}>
-      <AppText variant="title">What’s new</AppText>
+      <AppText variant="title" color="onBackdrop" numberOfLines={1} adjustsFontSizeToFit>What’s new</AppText>
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         {SPARKS.map((spark) => (
           <Spark key={spark.delay} {...spark} />

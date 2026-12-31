@@ -44,16 +44,16 @@ export function DayStrip({ selected, onSelect }: Props) {
               accessibilityLabel={format(day, 'EEEE d MMMM') + (isToday ? ', today' : '')}
               accessibilityState={{ selected: isSelected, disabled: isFuture }}
               style={[styles.day, isSelected && styles.daySelected, isFuture && styles.dayFuture]}>
-              <AppText variant="caption" color={isSelected ? 'onAccent' : 'textSecondary'}>
+              <AppText maxFontSizeMultiplier={1.2} variant="caption" color={isSelected ? 'onSunshine' : 'onBackdrop'}>
                 {format(day, 'EEEEE')}
               </AppText>
-              <AppText variant="label" color={isSelected ? 'onAccent' : 'text'}>
+              <AppText maxFontSizeMultiplier={1.2} variant="label" color={isSelected ? 'onSunshine' : 'onBackdrop'}>
                 {format(day, 'd')}
               </AppText>
               <View
                 style={[
                   styles.todayDot,
-                  isToday && { backgroundColor: isSelected ? colors.onAccent : colors.accent },
+                  isToday && !isSelected && { backgroundColor: colors.sunshine },
                 ]}
               />
             </Pressable>
@@ -96,7 +96,7 @@ function ArrowButton({
         pressed && styles.arrowPressed,
         disabled && styles.dayFuture,
       ]}>
-      <Icon name={direction === 'left' ? 'chevronLeft' : 'chevronRight'} size={iconSize.sm} color="textSecondary" />
+      <Icon name={direction === 'left' ? 'chevronLeft' : 'chevronRight'} size={iconSize.sm} color="onBackdrop" />
     </Pressable>
   );
 }
@@ -115,13 +115,13 @@ const useStyles = themedStyles((colors) => ({
   day: {
     flex: 1,
     maxWidth: size.compact,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs,
     borderRadius: radius.md,
     alignItems: 'center',
     gap: 2,
   },
   daySelected: {
-    backgroundColor: colors.accentFill,
+    backgroundColor: colors.sunshine,
   },
   dayFuture: {
     opacity: 0.35,
@@ -133,13 +133,13 @@ const useStyles = themedStyles((colors) => ({
     backgroundColor: 'transparent',
   },
   arrow: {
-    width: 32,
+    width: 24,
     height: 44,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   arrowPressed: {
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.skyGlow,
   },
 }));
