@@ -1,5 +1,4 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 
 import { describeError } from '@/api/client';
 import type { TavernPost } from '@/api/generated/model';
@@ -9,15 +8,19 @@ import { useDayToShare } from '@/components/share-card/use-day-to-share';
 import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
 import { track } from '@/lib/analytics';
 import { usePendingPhoto } from '@/lib/photo-uploads';
+import { useSession } from '@/lib/session';
 import { dishFromPost, dishHandedOver, type ShareDish as Dish } from '@/lib/share-dish';
 import { useBoardDish, type DishParams } from '@/lib/tavern';
 
 /** Send a dish as a picture. ?id= and its board for one on the Tavern; anything else is handed over. */
 export default function ShareDishScreen() {
   const params = useLocalSearchParams<Partial<DishParams>>();
-  const [handed] = useState(dishHandedOver);
+  const { state } = useSession();
   if (params.id) return <BoardDish {...params} id={params.id} />;
-  return handed ? <ShareDish dish={handed} /> : <ErrorSheet title={SHARE_TITLE} message="Go back and tap Share again." />;
+  const handed = dishHandedOver();
+  return state.status === 'signedIn' && handed?.owner === state.user.id
+    ? <ShareDish dish={handed.dish} />
+    : <ErrorSheet title={SHARE_TITLE} message="Go back and tap Share again." />;
 }
 
 function BoardDish(params: DishParams) {

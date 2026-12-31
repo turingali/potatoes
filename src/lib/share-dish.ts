@@ -22,14 +22,17 @@ export type ShareDish = {
   day?: Date;
 };
 
-let handedOver: ShareDish | null = null;
+let handedOver: { owner: string; dish: ShareDish } | null = null;
 
 /** Holds the dish for the share sheet to open with, as it is on the page, even before it's saved. */
-export function handOver(dish: ShareDish) {
-  handedOver = dish;
+export function handOver(owner: string, dish: ShareDish) {
+  handedOver = { owner, dish };
 }
 
 export const dishHandedOver = () => handedOver;
+export function forgetDish() {
+  handedOver = null;
+}
 
 /** One of the day's meals on the "My day" card. */
 export type DayPhoto = { id: string; label: string; photo: SharePhoto };

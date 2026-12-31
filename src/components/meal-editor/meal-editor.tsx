@@ -33,6 +33,7 @@ import { useRouter } from '@/lib/navigation';
 import { formTotals } from '@/lib/nutrition';
 import { usualMealPhoto, type PhotoDraft } from '@/lib/photos';
 import { knownNumbers } from '@/lib/share-cards';
+import { useSession } from '@/lib/session';
 import { handOver, whenEaten } from '@/lib/share-dish';
 import { themedStyles, useColors } from '@/lib/theme';
 import { useConfirmDiscard } from '@/lib/unsaved-changes';
@@ -63,6 +64,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
   const colors = useColors();
   const styles = useStyles();
   const router = useRouter();
+  const { state: session } = useSession();
 
   const [values, setValues] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
@@ -236,9 +238,9 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
   };
 
   const share = () => {
-    if (!meal) return;
+    if (!meal || session.status !== 'signedIn') return;
     Keyboard.dismiss();
-    handOver({
+    handOver(session.user.id, {
       from: 'meal',
       name: values.name.trim() || autoName || meal.name,
       detail: whenEaten(new Date(meal.eatenAt), values.mealType),

@@ -19,6 +19,7 @@ import { ShareButton } from '@/components/share-button';
 import { border, faded, iconSize, radius, size, spacing } from '@/constants/theme';
 import { formatAmount, formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
+import { useSession } from '@/lib/session';
 import { dishFromRecipe, handOver } from '@/lib/share-dish';
 import { themedStyles } from '@/lib/theme';
 
@@ -33,6 +34,7 @@ type RecipeTab = 'ingredients' | 'cooking';
 export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?: boolean }) {
   const styles = useStyles();
   const router = useRouter();
+  const { state: session } = useSession();
   const insets = useSafeAreaInsets();
   const remove = useDeleteAndClose(recipe);
   const save = useSaveAsMeal(recipe);
@@ -46,7 +48,8 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
       router.push({ pathname: '/share-recipe', params: { id: recipe.id } });
       return;
     }
-    handOver(dishFromRecipe(recipe));
+    if (session.status !== 'signedIn') return;
+    handOver(session.user.id, dishFromRecipe(recipe));
     router.push('/share-dish');
   };
   const factor = servings / recipe.servings;
