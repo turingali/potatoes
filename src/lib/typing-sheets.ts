@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 /** Sheets with a form long enough to scroll, where closing by accident loses real work. */
-const TYPING_SHEETS = ['supplement', 'post-dish', 'recipe-edit', 'write-recipe'];
+const TYPING_SHEETS = ['supplement', 'post-dish', 'recipe-edit'];
 
 /** Sheets only as tall as what's in them, so the page behind stays in view. */
 const SHORT_SHEETS = ['share-recipe', 'share-dish', 'share-wall'];
@@ -16,5 +16,5 @@ export function isShortSheet(routeName: string) {
  * only ✕ and the back button close them.
  */
 export function isDrawnSheet(routeName: string) {
-  return routeName === 'log-meal' || (Platform.OS === 'android' && TYPING_SHEETS.includes(routeName));
+  return routeName === 'log-meal' || routeName === 'write-recipe' || (Platform.OS === 'android' && TYPING_SHEETS.includes(routeName));
 }

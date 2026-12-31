@@ -72,11 +72,13 @@ const SKETCHES = {
   paneer: require('@/assets/pixel-icons/paneer.png'),
   pin: require('@/assets/pixel-icons/pin.png'),
   pot: require('@/assets/pixel-icons/pot.png'),
+  reel: require('@/assets/pixel-icons/reel.png'),
   scroll: require('@/assets/pixel-icons/scroll.png'),
   shield: require('@/assets/pixel-icons/shield.png'),
   spark: require('@/assets/pixel-icons/spark.png'),
   star: require('@/assets/pixel-icons/star.png'),
   target: require('@/assets/pixel-icons/target.png'),
+  video: require('@/assets/pixel-icons/video.png'),
 };
 export type SketchName = keyof typeof SKETCHES;
 

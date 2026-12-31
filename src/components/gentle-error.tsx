@@ -5,9 +5,10 @@ import { card, spacing } from '@/constants/theme';
 import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
-import { Sketch } from './hand-drawn';
+import { Sketch, type SketchName } from './hand-drawn';
 
 type Props = {
+  sketch?: SketchName;
   title: string;
   body: string;
   /** Buttons for the way forward. */
@@ -17,12 +18,12 @@ type Props = {
 };
 
 /** A calm, friendly card for failures and empty states: what happened, then what to do. */
-export function GentleError({ title, body, children, plain }: Props) {
+export function GentleError({ title, body, children, plain, sketch = 'banana' }: Props) {
   const styles = useStyles();
   const content = (
     <>
       <View style={styles.top} accessible accessibilityRole="summary" accessibilityLabel={`${title}. ${body}`}>
-        <Sketch name="banana" size={110} />
+        <Sketch name={sketch} size={110} />
         <AppText variant="heading" style={styles.center}>
           {title}
         </AppText>

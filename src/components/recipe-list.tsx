@@ -51,9 +51,10 @@ export function RecipeList({ recipes, pending, error, refreshing, refresh, onAdd
       <ShelfScreen {...screen}>
         <GentleError
           plain
-          title="No recipes yet"
-          body="Write one the way you’d tell a friend, or share a cooking reel from Instagram to potatoes.">
-          <Button label="New recipe" icon="recipe" compact onPress={onAdd} />
+          sketch="scroll"
+          title="Your first recipe"
+          body="Keep a favourite from home or a Reel you’ve been meaning to try.">
+          <Button label="New recipe" icon="add" compact onPress={onAdd} />
         </GentleError>
       </ShelfScreen>
     );

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, Keyboard } from 'react-native';
 
 import { describeError } from '@/api/client';
 import {
@@ -15,11 +15,12 @@ import type { Recipe } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { CookingLoader } from '@/components/cooking-loader';
+import { showAlert } from '@/components/dialog';
 import { PendingRecipe } from '@/components/recipe/pending-recipe';
+import { RecipeSources, type RecipeSource } from '@/components/recipe/recipe-sources';
 import { SheetFrame } from '@/components/sheet-frame';
 import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
 import { TextField } from '@/components/text-field';
-import { spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import { RECIPES_KEY } from '@/lib/query-client';
 import { importErrorCopy, importFromVideo, isOnlyLink, pickVideo, sharedReel } from '@/lib/recipes';
@@ -42,12 +43,37 @@ export default function WriteRecipeScreen() {
  */
 function Writer({ unread }: { unread?: Recipe }) {
   const queryClient = useQueryClient();
+  const focused = useIsFocused();
   const [text, setText] = useState(unread?.text ?? '');
   const [written, setWritten] = useState(unread);
+  const [source, setSource] = useState<'text' | 'link' | null>(unread ? 'text' : null);
   const [cookingId, setCookingId] = useState<string | null>(null);
   const [busy, setBusy] = useState<'text' | 'video' | null>(null);
   const [error, setError] = useState<string | null>(null);
   useConfirmDiscard(text, busy !== null || cookingId !== null);
+
+  const changeSource = useCallback(() => {
+    Keyboard.dismiss();
+    const reset = () => {
+      setSource(null);
+      setText('');
+      setError(null);
+    };
+    if (!text.trim()) return reset();
+    showAlert('Discard what you typed?', 'It isn’t saved yet.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: reset },
+    ]);
+  }, [text]);
+
+  useEffect(() => {
+    if (!focused || !source || written || cookingId || busy) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      changeSource();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [focused, source, written, cookingId, busy, changeSource]);
 
   const start = async (kind: 'text' | 'video', make: () => Promise<Recipe | null>, explain: (e: unknown) => string) => {
     setBusy(kind);
@@ -67,10 +93,14 @@ function Writer({ unread }: { unread?: Recipe }) {
   };
 
   const submit = () => {
+    if (busy || !text.trim()) return;
+    Keyboard.dismiss();
     const reel = sharedReel(text);
     if (reel) {
       track('recipe_import_started', { source: 'link' });
       void start('text', () => importRecipe({ url: reel }), (e) => importErrorCopy(e).body);
+    } else if (source === 'link') {
+      setError('Paste an Instagram Reel link, or change the source to write a recipe.');
     } else if (isOnlyLink(text)) {
       setError('We can only open Instagram links for now. Copy the recipe from the page and paste it here.');
     } else {
@@ -83,8 +113,14 @@ function Writer({ unread }: { unread?: Recipe }) {
     }
   };
 
-  const upload = () =>
-    start(
+  const pickSource = (choice: RecipeSource) => {
+    if (busy) return;
+    setError(null);
+    if (choice !== 'video') {
+      setSource(choice);
+      return;
+    }
+    void start(
       'video',
       async () => {
         const video = await pickVideo();
@@ -94,15 +130,18 @@ function Writer({ unread }: { unread?: Recipe }) {
       },
       (e) => importErrorCopy(e).body,
     );
+  };
 
   if (cookingId) {
     return <PendingRecipe id={cookingId} onRewrite={() => setCookingId(null)} />;
   }
   if (busy === 'video') return <CookingLoader starting="Uploading your video" />;
+  if (!source) return <RecipeSources onPick={pickSource} error={error} />;
 
+  const link = source === 'link';
   return (
     <SheetFrame
-      title="New recipe"
+      title={link ? 'Instagram Reel' : 'New recipe'}
       footer={
         <>
           {error ? (
@@ -111,7 +150,7 @@ function Writer({ unread }: { unread?: Recipe }) {
             </AppText>
           ) : null}
           <Button
-            label="Turn it into a recipe"
+            label={link ? 'Import Reel' : 'Preview recipe'}
             icon="recipe"
             onPress={submit}
             loading={busy === 'text'}
@@ -120,35 +159,25 @@ function Writer({ unread }: { unread?: Recipe }) {
         </>
       }>
       <TextField
-        label="Write it like you’d tell a friend. Rough is fine."
+        label={link ? 'Paste the Reel link' : 'Write it like you’d tell a friend. Rough is fine.'}
+        autoFocus={!written}
+        editable={!busy}
         value={text}
         onChangeText={(t) => {
           setText(t);
           setError(null);
         }}
-        placeholder={'2 cups rice, a handful of peas. Fry jeera in ghee, add everything, 2 whistles. Feeds 3.'}
-        autoCapitalize="sentences"
-        multiline
-        tall
+        placeholder={link ? 'https://www.instagram.com/reel/…' : '2 cups rice, a handful of peas. Fry jeera in ghee, add everything, 2 whistles. Feeds 3.'}
+        autoCapitalize={link ? 'none' : 'sentences'}
+        autoCorrect={!link}
+        keyboardType={link ? 'url' : 'default'}
+        multiline={!link}
+        tall={!link}
         maxLength={10000}
       />
-      <View style={styles.other}>
-        <AppText variant="caption" color="textSecondary">
-          You can also paste a message, or a link to an Instagram reel.
-        </AppText>
-        <View style={styles.row}>
-          <Button label="Use a video" icon="video" variant="secondary" compact onPress={() => void upload()} disabled={busy !== null} />
-        </View>
-      </View>
+      {!written ? (
+        <Button label="Change source" variant="ghost" compact icon="chevronLeft" onPress={changeSource} disabled={!!busy} />
+      ) : null}
     </SheetFrame>
   );
 }
-
-const styles = StyleSheet.create({
-  other: {
-    gap: spacing.sm,
-  },
-  row: {
-    flexDirection: 'row',
-  },
-});
