@@ -25,11 +25,10 @@ const FOOD = { width: 72, height: 64 };
 const ROUND = PLATE - RIM * 2 - border.picked * 2;
 const BADGE = 26;
 
-export function PhotoPlate({ photo, onPress, disabled, expanded }: {
+export function PhotoPlate({ photo, onPress, disabled }: {
   photo: PhotoDraft;
   onPress: () => void;
   disabled: boolean;
-  expanded: boolean;
 }) {
   const styles = useStyles();
   return (
@@ -37,8 +36,8 @@ export function PhotoPlate({ photo, onPress, disabled, expanded }: {
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={photo ? 'Change meal photo' : 'Add meal photo'}
-      accessibilityState={{ expanded, busy: disabled }}
+      accessibilityLabel={photo ? 'Retake photo' : 'Take photo'}
+      accessibilityState={{ disabled, busy: disabled }}
       style={({ pressed }) => [styles.plate, pressed && styles.pressed]}>
       <View style={styles.rim} />
       {photo ? (
@@ -50,11 +49,13 @@ export function PhotoPlate({ photo, onPress, disabled, expanded }: {
       ) : (
         <Icon name="camera" size={iconSize.lg} color="backdrop" />
       )}
-      <View style={[styles.badge, styles.photoBadge]}>
-        <View style={styles.badgeFill}>
-          <Icon name={photo ? 'edit' : 'add'} size={iconSize.sm} color="onAccent" />
+      {photo ? (
+        <View style={[styles.badge, styles.photoBadge]}>
+          <View style={styles.badgeFill}>
+            <Icon name="camera" size={iconSize.sm} color="onAccent" />
+          </View>
         </View>
-      </View>
+      ) : null}
     </Pressable>
   );
 }

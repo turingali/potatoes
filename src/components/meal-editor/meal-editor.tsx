@@ -74,7 +74,6 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
   const [photo, setPhoto] = useState(initialPhoto);
   const [openedPhoto] = useState(initialPhoto);
   const photoPicker = usePhotoPicker(setPhoto);
-  const [photoOptions, setPhotoOptions] = useState(false);
   const focused = useIsFocused();
   const [photoTurned, setPhotoTurned] = useState(false);
   /** Foods added since the page opened, newest last. */
@@ -104,7 +103,6 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
   // ---- Steps ----
 
   const showPlate = () => {
-    setPhotoOptions(false);
     setDraft(newItem());
     setDraftIndex(null);
     setStep('plate');
@@ -148,10 +146,6 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
 
   /** One step back. False when there's none, so the page itself closes. */
   const stepBack = () => {
-    if (photoOptions) {
-      setPhotoOptions(false);
-      return true;
-    }
     if (step === 'plate' || !values.items.length) return false;
     Keyboard.dismiss();
     if (draftIndex != null && validateMealForm({ ...values, name: '', items: [draft] }).data) {
@@ -262,8 +256,6 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
       onRemove={draftIndex == null ? undefined : removeFood}
       onPickMeal={!meal && first && !photo && !values.name.trim() ? pickMeal : undefined}
       picker={first ? photoPicker : undefined}
-      photoOptions={photoOptions}
-      setPhotoOptions={setPhotoOptions}
       photo={photo}
     />
   );

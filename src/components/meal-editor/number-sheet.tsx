@@ -53,8 +53,6 @@ type Props = {
   onBack: () => void;
   title: string;
   picker?: ReturnType<typeof usePhotoPicker>;
-  photoOptions: boolean;
-  setPhotoOptions: (open: boolean) => void;
   photo: PhotoDraft;
   onPickMeal?: (meal: UsualMeal) => void;
   onDone: () => void;
@@ -62,7 +60,7 @@ type Props = {
   onRemove?: () => void;
 };
 
-export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, picker, photo, onPickMeal, photoOptions, setPhotoOptions }: Props) {
+export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, picker, photo, onPickMeal }: Props) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const input = useRef<TextInputInstance>(null);
@@ -76,13 +74,12 @@ export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, p
   const error = field !== 'amount' || tried ? errors[itemErrorKey(0, field)] : undefined;
 
   const numbers = () => {
-    setPhotoOptions(false);
     Keyboard.dismiss();
     setTyping(false);
   };
 
   const pick = (source: 'camera' | 'library') => {
-    setPhotoOptions(false);
+    Keyboard.dismiss();
     void picker?.pick(source);
   };
 
@@ -122,20 +119,31 @@ export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, p
         <ScrollView keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, spacing.lg) }}>
           <View style={[styles.surface, picker && styles.raisedSurface]} />
           {picker ? (
-            <View style={styles.plate}>
-              <PhotoPlate
-                photo={photo}
-                disabled={picker.busy}
-                expanded={photoOptions}
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setPhotoOptions(!photoOptions);
-                }}
-              />
-              <View style={styles.close}>
-                <RoundButton icon="close" label="Close" onPress={onBack} />
+            <>
+              <View style={styles.plate}>
+                <PhotoPlate photo={photo} disabled={picker.busy} onPress={() => pick('camera')} />
+                <View style={styles.close}>
+                  <RoundButton icon="close" label="Close" onPress={onBack} />
+                </View>
               </View>
-            </View>
+              <View style={styles.photoActions}>
+                <Button
+                  key={photo ? 'replace' : 'choose'}
+                  compact
+                  variant="ghost"
+                  label={photo ? 'Replace' : 'Choose from gallery'}
+                  icon="photo"
+                  onPress={() => pick('library')}
+                  disabled={picker.busy}
+                />
+                {photo ? (
+                  <>
+                    <AppText color="textSecondary">·</AppText>
+                    <Button compact variant="ghost" label="Remove" onPress={picker.remove} disabled={picker.busy} />
+                  </>
+                ) : null}
+              </View>
+            </>
           ) : null}
           <View style={[styles.header, picker && styles.centerHeader]}>
             <HandText size={BAR_TITLE} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
@@ -156,10 +164,7 @@ export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, p
               value={item.name}
               onChangeText={(name) => onChange({ ...item, name })}
               autoFocus={!onRemove}
-              onFocus={() => {
-                setPhotoOptions(false);
-                setTyping(true);
-              }}
+              onFocus={() => setTyping(true)}
               maxLength={200}
               autoCapitalize="sentences"
               returnKeyType="next"
@@ -195,7 +200,7 @@ export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, p
             )}
           </View>
 
-          {typing && !photoOptions && !onRemove && !item.amount && !hasNutrition(item) && !picker?.busy ? (
+          {typing && !onRemove && !item.amount && !hasNutrition(item) && !picker?.busy ? (
             <FoodFinder
               name={item.name}
               onPickFood={(food) => {
@@ -211,20 +216,8 @@ export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, p
               }
             />
           ) : null}
-          <View key={photoOptions ? 'photos' : typing ? 'name' : 'numbers'} style={styles.bottom}>
-            {photoOptions && picker ? (
-              <>
-                <Button label="Take photo" icon="camera" onPress={() => pick('camera')} />
-                <Button label="Choose from gallery" icon="photo" variant="secondary" onPress={() => pick('library')} />
-                {photo ? (
-                  <Button label="Remove photo" icon="trash" variant="ghost" onPress={() => {
-                    picker.remove();
-                    setPhotoOptions(false);
-                  }} />
-                ) : null}
-                <Button label="Cancel" variant="ghost" onPress={() => setPhotoOptions(false)} />
-              </>
-            ) : typing ? (
+          <View key={typing ? 'name' : 'numbers'} style={styles.bottom}>
+            {typing ? (
               <Button label="Next" onPress={numbers} disabled={picker?.busy} />
             ) : (
               <>
@@ -278,6 +271,12 @@ const useStyles = themedStyles((colors) => ({
   },
   raisedSurface: { top: PLATE / 2 },
   plate: { alignItems: 'center' },
+  photoActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+  },
   centerHeader: {
     justifyContent: 'center',
     paddingTop: spacing.xs,
