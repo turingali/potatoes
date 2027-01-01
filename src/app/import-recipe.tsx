@@ -95,7 +95,7 @@ export default function ImportRecipeScreen() {
 
       <AppText variant="body" color="textSecondary">
         Share a reel to potatoes from Instagram, or paste its link. We’ll pull out the ingredients, steps and
-        nutrition. It takes about a minute.
+        nutrition. It takes about a minute, and you can import 5 a month.
       </AppText>
 
       <TextField

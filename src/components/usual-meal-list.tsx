@@ -58,7 +58,6 @@ export function UsualMealList({ meals, pending, failed, refreshing, refresh }: P
       <ShelfScreen {...screen}>
         <GentleError
           plain
-          sketch="potato"
           title="No meals yet"
           body="Every meal you log shows up here by itself, so next time you don’t have to type it.">
           <Button label="Log a meal" icon="add" compact onPress={() => router.push('/log-meal')} />

@@ -26,6 +26,7 @@ import { runBrowserAuth, type BrowserProvider } from '@/lib/oauth';
 import { queryClient } from '@/lib/query-client';
 import { forgetRemovedMeals } from '@/lib/removed-meals';
 import { deleteSavedMealPhotos } from '@/lib/saved-meal-photos';
+import { forgetDish } from '@/lib/share-dish';
 
 const TOKEN_KEY = 'potatoes.session';
 const USER_KEY = 'potatoes.user';
@@ -68,6 +69,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SessionState>({ status: 'loading' });
 
   const clearLocal = useCallback(async () => {
+    forgetDish();
     setSessionToken(null);
     await Promise.all([SecureStore.deleteItemAsync(TOKEN_KEY), SecureStore.deleteItemAsync(USER_KEY)]);
     queryClient.clear(); // never show one person's cached data to the next
@@ -76,6 +78,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const save = useCallback(async (token: string, user: User) => {
+    forgetDish();
     setSessionToken(token);
     await SecureStore.setItemAsync(TOKEN_KEY, token);
     await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));

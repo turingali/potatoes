@@ -16,7 +16,6 @@ android {
 }
 
 dependencies {
-  // Comes with its model, about 6 MB, so looking works at once and without internet.
-  implementation 'com.google.mlkit:image-labeling:17.0.9'
+  implementation 'com.google.ai.edge.litert:litert:1.4.2'
   implementation 'androidx.exifinterface:exifinterface:1.4.1'
 }

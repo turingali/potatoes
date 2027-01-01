@@ -1,9 +1,10 @@
 import { format, isToday, isYesterday } from 'date-fns';
+import { useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { BackHandler, Keyboard, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 
-import type { Item, Meal } from '@/api/generated/model';
+import type { Meal } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { showAlert } from '@/components/dialog';
@@ -13,13 +14,14 @@ import { HandButton } from '@/components/hand-button';
 import { HandText } from '@/components/hand-drawn';
 import { macroA11y, MacroNotes } from '@/components/macro-line';
 import { usePhotoPicker } from '@/components/meal-photo';
-import { DishShareSheet } from '@/components/share-card/dish-share-sheet';
+import { ShareButton } from '@/components/share-button';
 import { SheetFrame } from '@/components/sheet-frame';
 import { fonts, size, spacing } from '@/constants/theme';
 import {
   defaultMealName,
   firstInvalidItem,
-  itemToForm,
+  hasNutrition,
+  usualMealToForm,
   newItem,
   settleAmount,
   typedIn,
@@ -27,19 +29,18 @@ import {
   type ItemFormValues,
   type MealFormValues,
 } from '@/lib/meal-form';
-import { logAgain } from '@/lib/log-again';
 import { defaultEatenAt, MEAL_TYPE_LABELS, MEAL_TYPES, type MealType } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { formTotals } from '@/lib/nutrition';
 import { usualMealPhoto, type PhotoDraft } from '@/lib/photos';
 import { knownNumbers } from '@/lib/share-cards';
-import { whenEaten } from '@/lib/share-dish';
+import { useSession } from '@/lib/session';
+import { handOver, whenEaten } from '@/lib/share-dish';
 import { themedStyles, useColors } from '@/lib/theme';
 import { useConfirmDiscard } from '@/lib/unsaved-changes';
 import type { UsualMeal } from '@/lib/usual-meals';
 
 import { CountUp } from './count-up';
-import { FoodFinder } from './food-finder';
 import { FoodList } from './food-list';
 import { NumberSheet } from './number-sheet';
 import { PhotoFrame } from './photo-frame';
@@ -55,28 +56,25 @@ type Props = {
   initialPhoto?: PhotoDraft;
 };
 
-/** Naming a food, typing its numbers, or looking at the whole meal. */
-type Step = 'name' | 'numbers' | 'plate';
+type Step = 'food' | 'plate';
 
-/** Asks one thing at a time: what the food is, then its numbers. Then shows the meal to save. */
 export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
   const colors = useColors();
   const styles = useStyles();
   const router = useRouter();
+  const { state: session } = useSession();
 
   const [values, setValues] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
-  const { step, setStep, isSecondTap } = useStep<Step>(initial.items.length > 0 ? 'plate' : 'name');
+  const { step, setStep, isSecondTap } = useStep<Step>(initial.items.length > 0 ? 'plate' : 'food');
   /** The food being named or numbered. It joins the meal on Done. */
   const [draft, setDraft] = useState(newItem);
   /** Which food in the meal `draft` is, or null for a new one. */
   const [draftIndex, setDraftIndex] = useState<number | null>(null);
-  // Opening the sheet leaves the keyboard closed, so foods from before are in view.
-  const [focusName, setFocusName] = useState(false);
   const [photo, setPhoto] = useState(initialPhoto);
   const [openedPhoto] = useState(initialPhoto);
   const photoPicker = usePhotoPicker(setPhoto);
-  const [sharing, setSharing] = useState(false);
+  const focused = useIsFocused();
   const [photoTurned, setPhotoTurned] = useState(false);
   /** Foods added since the page opened, newest last. */
   const [added, setAdded] = useState<string[]>([]);
@@ -92,7 +90,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
   /** The open food counts too, once it differs from the one in the meal. */
   const contentsWithDraft =
     draftIndex != null ? contentsWith(values.items.map((it, i) => (i === draftIndex ? draft : it))) : contents;
-  const newFood = draftIndex == null && draft.name.trim() !== '' && draft;
+  const newFood = draftIndex == null && (draft.name.trim() !== '' || !!draft.amount || hasNutrition(draft)) && draft;
   const allowClosing = useConfirmDiscard({ contents: contentsWithDraft, newFood }, busy);
 
   const { data: parsed, errors } = validateMealForm(values);
@@ -110,33 +108,20 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
     setStep('plate');
   };
 
-  const startFood = (focus: boolean) => {
+  const startFood = () => {
     setLastTotal(totals.kcal);
     setArriving(null);
     setDraft(newItem());
     setDraftIndex(null);
-    setFocusName(focus);
-    setStep('name');
+    setStep('food');
   };
 
   const openFood = (index: number) => {
+    Keyboard.dismiss();
     setArriving(null);
     setDraft(values.items[index]);
     setDraftIndex(index);
-    setStep('numbers');
-  };
-
-  const rename = () => {
-    setLastTotal(totals.kcal);
-    setFocusName(true);
-    setStep('name');
-  };
-
-  const nameDone = () => {
-    if (isSecondTap() || !draft.name.trim()) return;
-    Keyboard.dismiss();
-    setDraft({ ...draft, name: draft.name.trim() });
-    setStep('numbers');
+    setStep('food');
   };
 
   const putFood = (food: ItemFormValues) => {
@@ -156,44 +141,43 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
     const items = values.items.filter((_, i) => i !== draftIndex);
     setValues({ ...values, items });
     if (items.length > 0) showPlate();
-    else startFood(false);
+    else startFood();
   };
 
   /** One step back. False when there's none, so the page itself closes. */
   const stepBack = () => {
-    if (step === 'numbers') {
-      // Going back keeps what was changed, unless it's a number that can't be saved.
-      const valid = validateMealForm({ ...values, name: '', items: [draft] }).data;
-      if (draftIndex == null) rename();
-      else if (valid) putFood(settleAmount(draft));
-      else showPlate();
-      return true;
-    }
-    if (step === 'name' && draftIndex != null) {
-      if (!draft.name.trim()) setDraft({ ...draft, name: values.items[draftIndex].name });
-      setStep('numbers');
-      return true;
-    }
-    if (step === 'name' && values.items.length > 0) {
+    if (step === 'plate' || !values.items.length) return false;
+    Keyboard.dismiss();
+    if (draftIndex != null && validateMealForm({ ...values, name: '', items: [draft] }).data) {
+      putFood(settleAmount({ ...draft, name: draft.name.trim() }));
+    } else if (newFood || contentsWithDraft !== contents) {
+      showAlert('Discard changes to this food?', 'The rest of your meal will stay as it is.', [
+        { text: 'Keep editing', style: 'cancel' },
+        { text: 'Discard', style: 'destructive', onPress: showPlate },
+      ]);
+    } else {
       showPlate();
-      return true;
     }
-    return false;
+    return true;
   };
 
   // Android's back button goes one step back first.
   useEffect(() => {
+    if (!focused) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', stepBack);
     return () => subscription.remove();
   });
 
-  /** One tap logs a meal from before as it was, so the page has nothing left to ask. */
   const pickMeal = (usual: UsualMeal) => {
-    if (isSecondTap()) return;
     Keyboard.dismiss();
-    logAgain({ ...usual, photo: usualMealPhoto(usual) }, day, values.mealType);
-    allowClosing();
-    router.back();
+    const form = usualMealToForm(usual, values.mealType);
+    setPhoto(usualMealPhoto(usual));
+    if (form.items.length === 1 && !form.name) {
+      setDraft(form.items[0]);
+    } else {
+      setValues(form);
+      showPlate();
+    }
   };
 
   // ---- Save / delete ----
@@ -236,20 +220,43 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
     ]);
   };
 
+  const share = () => {
+    if (!meal || session.status !== 'signedIn') return;
+    Keyboard.dismiss();
+    handOver(session.user.id, {
+      from: 'meal',
+      name: values.name.trim() || autoName || meal.name,
+      detail: whenEaten(new Date(meal.eatenAt), values.mealType),
+      photo: !photo
+        ? null
+        : photo.kind === 'saved'
+          ? { uri: photo.photo.url, cacheKey: photo.photo.id }
+          : { uri: photo.picked.uri },
+      numbers: knownNumbers({ ...totals, partial: totals.missingKcal > 0 }),
+      // The day's meals come as they were saved, so it waits until this one is.
+      day: canSave ? undefined : new Date(meal.eatenAt),
+    });
+    router.push('/share-dish');
+  };
+
   // ---- Render ----
 
-  const numberSheet = (
+  const first = !values.items.length;
+  const foodSheet = (
     <NumberSheet
       item={draft}
-      onChange={(item) => {
-        if (!isSecondTap()) setDraft(item);
+      onChange={setDraft}
+      title={draftIndex != null ? 'Edit food' : first ? 'What did you eat?' : 'What else?'}
+      onBack={() => {
+        if (!stepBack()) router.back();
       }}
-      onBack={stepBack}
-      onRename={rename}
       onDone={() => {
-        if (!isSecondTap()) putFood(settleAmount(draft));
+        if (!isSecondTap()) putFood(settleAmount({ ...draft, name: draft.name.trim() }));
       }}
       onRemove={draftIndex == null ? undefined : removeFood}
+      onPickMeal={!meal && first && !photo && !values.name.trim() ? pickMeal : undefined}
+      picker={first ? photoPicker : undefined}
+      photo={photo}
     />
   );
 
@@ -285,47 +292,11 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
         <AppText variant="caption" color="textSecondary">
           {whenText(day, meal, values.mealType)}
         </AppText>
-        {meal ? (
-          <View style={styles.share}>
-            <HandButton
-              label="Share"
-              hint="Share this meal as a picture"
-              onPress={() => {
-                Keyboard.dismiss();
-                setSharing(true);
-              }}
-              disabled={busy}
-            />
-          </View>
-        ) : null}
       </View>
     </View>
   );
 
-  if (step === 'name' || (step === 'numbers' && draftIndex == null)) {
-    const first = values.items.length === 0;
-    const renaming = draftIndex != null;
-    return (
-      <View style={styles.flex}>
-        <SheetFrame
-          key="food"
-          title={renaming ? 'Change the name' : first ? 'What did you eat?' : 'What else?'}
-          onClose={renaming || !first ? stepBack : undefined}
-          footer={<Button label="Next" onPress={nameDone} disabled={!draft.name.trim()} />}>
-          <FoodFinder
-            name={draft.name}
-            onChangeName={(name) => setDraft({ ...draft, name })}
-            onNext={nameDone}
-            autoFocus={focusName}
-            onPickFood={renaming ? undefined : (food: Item) => putFood(itemToForm(food))}
-            // Not once there's a photo or a name, which it would throw away.
-            onPickMeal={!meal && first && !photo && !values.name.trim() ? pickMeal : undefined}
-          />
-        </SheetFrame>
-        {step === 'numbers' ? numberSheet : null}
-      </View>
-    );
-  }
+  if (step === 'food' && first) return foodSheet;
 
   return (
     <View style={styles.flex} onTouchStart={() => setPhotoTurned(false)}>
@@ -367,6 +338,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
             </PhotoFrame>
           </View>
         </View>
+        {meal ? <ShareButton hint="Share this meal as a picture" onPress={share} disabled={busy} /> : null}
         {photoPicker.error ? (
           <AppText variant="caption" color="danger" accessibilityLiveRegion="polite">
             {photoPicker.error}
@@ -382,7 +354,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
               label="Add"
               hint="Add a food"
               onPress={() => {
-                if (!isSecondTap()) startFood(true);
+                if (!isSecondTap()) startFood();
               }}
             />
           </View>
@@ -413,26 +385,7 @@ export function MealEditor({ day, meal, initial, initialPhoto = null }: Props) {
           </View>
         ) : null}
       </SheetFrame>
-      {step === 'numbers' ? numberSheet : null}
-      {meal ? (
-        <DishShareSheet
-          dish={{
-            from: 'meal',
-            name: values.name.trim() || autoName || meal.name,
-            detail: whenEaten(new Date(meal.eatenAt), values.mealType),
-            photo: !photo
-              ? null
-              : photo.kind === 'saved'
-                ? { uri: photo.photo.url, cacheKey: photo.photo.id }
-                : { uri: photo.picked.uri },
-            numbers: knownNumbers({ ...totals, partial: totals.missingKcal > 0 }),
-            // The day's meals come as they were saved, so it waits until this one is.
-            day: canSave ? undefined : new Date(meal.eatenAt),
-          }}
-          visible={sharing}
-          onClose={() => setSharing(false)}
-        />
-      ) : null}
+      {step === 'food' ? foodSheet : null}
     </View>
   );
 }
@@ -465,12 +418,6 @@ const useStyles = themedStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-  },
-  share: {
-    flex: 1,
-    alignItems: 'flex-end',
-    // Reaches past the header to line up with the close button above and Add below.
-    marginRight: -(size.compact + spacing.md),
   },
   section: {
     gap: spacing.sm,

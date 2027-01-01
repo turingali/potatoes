@@ -34,6 +34,8 @@ type Server struct {
 	photos PhotoStore
 	// devAuth enables POST /auth/dev (local development only).
 	devAuth bool
+	// hideDocs turns off the pages that describe the API.
+	hideDocs bool
 	// adminPasswordHash is the bcrypt hash of the admin site's password.
 	adminPasswordHash []byte
 	adminLimiter      loginLimiter
@@ -45,6 +47,9 @@ type Server struct {
 	media      MediaExtractor
 	drafter    RecipeDrafter
 	importWake chan struct{}
+	// foodChecker says which gallery cut-outs are food; nil disables the AI food check.
+	foodChecker FoodChecker
+	foodChecks  foodCheckCounter
 }
 
 type Options struct {
@@ -55,6 +60,8 @@ type Options struct {
 	ShareURL string
 	Photos   PhotoStore
 	DevAuth  bool
+	// HideDocs turns off /docs and the API's description, for the live server.
+	HideDocs bool
 	// AdminEmails can sign in to the admin site (/admin).
 	AdminEmails []string
 	// AdminPasswordHash is the bcrypt hash of the admin site's password (ADMIN_PASSWORD_HASH).
@@ -62,6 +69,8 @@ type Options struct {
 	// Media and Drafter import recipes from reels (needs Photos too for the stills).
 	Media   MediaExtractor
 	Drafter RecipeDrafter
+	// FoodChecker checks the food wall's cut-outs with AI.
+	FoodChecker FoodChecker
 }
 
 func NewServer(pool *pgxpool.Pool, opts Options) *Server {
@@ -77,9 +86,10 @@ func NewServer(pool *pgxpool.Pool, opts Options) *Server {
 	return &Server{
 		pool: pool, q: dbgen.New(pool),
 		verifyGoogle: opts.VerifyGoogle, oauth: opts.OAuth, publicURL: opts.PublicURL, shareURL: strings.TrimRight(opts.ShareURL, "/"),
-		photos: opts.Photos, devAuth: opts.DevAuth, admins: admins,
+		photos: opts.Photos, devAuth: opts.DevAuth, hideDocs: opts.HideDocs, admins: admins,
 		adminPasswordHash: []byte(strings.TrimSpace(opts.AdminPasswordHash)),
 		media:             opts.Media, drafter: opts.Drafter, importWake: make(chan struct{}, 1),
+		foodChecker: opts.FoodChecker,
 	}
 }
 
@@ -164,6 +174,7 @@ func (s *Server) Register(api huma.API) {
 	s.registerSavedMeals(api)
 	s.registerSupplements(api)
 	s.registerRecipes(api)
+	s.registerFoodCheck(api)
 }
 
 type HealthOutput struct {

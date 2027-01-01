@@ -22,14 +22,14 @@ export function ErrorSheet({
 }: {
   title: string;
   message: string;
-  retry: () => unknown;
+  retry?: () => unknown;
 }) {
   return (
     <SheetFrame title={title}>
       <StateMessage
         title="Couldn’t open this"
         description={message}
-        action={{ label: 'Try again', icon: 'refresh', onPress: () => void retry() }}
+        action={retry && { label: 'Try again', icon: 'refresh', onPress: () => void retry() }}
       />
     </SheetFrame>
   );

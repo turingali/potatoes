@@ -39,10 +39,6 @@ fun cleanMask(confidence: FloatArray, width: Int, height: Int): CutoutMask? {
   if (covered < LEAST_COVERED || covered > MOST_COVERED) return null
 
   val alpha = IntArray(total)
-  var left = width
-  var top = height
-  var right = -1
-  var bottom = -1
   for (y in 0 until height) {
     for (x in 0 until width) {
       val i = y * width + x
@@ -53,12 +49,36 @@ fun cleanMask(confidence: FloatArray, width: Int, height: Int): CutoutMask? {
         soft > 0f && near(solid, true, x, y, width, height) -> (soft * 255).toInt()
         else -> 0
       }
-      if (alpha[i] > 0) {
-        left = minOf(left, x)
-        right = maxOf(right, x)
-        top = minOf(top, y)
-        bottom = maxOf(bottom, y)
-      }
+    }
+  }
+  return around(alpha, width, height)
+}
+
+/** The parts of a cut-out with see-through space between them, biggest first. */
+fun CutoutMask.pieces(photoWidth: Int, photoHeight: Int, most: Int): List<CutoutMask> {
+  // A soft edge can touch the next part's, so only what's more than half solid holds a part together.
+  val parts = regions(BooleanArray(alpha.size) { alpha[it] >= 128 }, true, photoWidth, photoHeight)
+  return parts.sizes.indices.sortedByDescending { parts.sizes[it] }.take(most).map { part ->
+    val solid = BooleanArray(alpha.size) { parts.of[it] == part }
+    val own = IntArray(alpha.size) { i ->
+      if (solid[i] || (alpha[i] in 1..127 && near(solid, true, i % photoWidth, i / photoWidth, photoWidth, photoHeight))) alpha[i] else 0
+    }
+    around(own, photoWidth, photoHeight)
+  }
+}
+
+private fun around(alpha: IntArray, width: Int, height: Int): CutoutMask {
+  var left = width
+  var top = height
+  var right = -1
+  var bottom = -1
+  for (y in 0 until height) {
+    for (x in 0 until width) {
+      if (alpha[y * width + x] == 0) continue
+      left = minOf(left, x)
+      right = maxOf(right, x)
+      top = minOf(top, y)
+      bottom = maxOf(bottom, y)
     }
   }
   return CutoutMask(alpha, left, top, right - left + 1, bottom - top + 1)

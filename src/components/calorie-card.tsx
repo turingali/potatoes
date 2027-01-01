@@ -1,112 +1,92 @@
-import { useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 
-import type { Meal, SupplementIntake } from '@/api/generated/model';
-import { card, spacing } from '@/constants/theme';
+import { border, faded, spacing } from '@/constants/theme';
 import { useGoals } from '@/lib/goals';
 import { formatNumber } from '@/lib/meals';
-import { dayTotals } from '@/lib/nutrition';
-import { themedStyles, useColors } from '@/lib/theme';
+import type { dayTotals } from '@/lib/nutrition';
+import { themedStyles } from '@/lib/theme';
 
 import { AppText } from './app-text';
-import { BananaMeter } from './banana-meter';
-import { HandText, Sketch, type SketchName } from './hand-drawn';
 
-/** The main card on Today: how many calories are left, and how far along each macro is. */
-export function CalorieCard({
-  meals,
-  intakes,
-  isToday,
-}: {
-  meals: Meal[];
-  intakes: SupplementIntake[];
-  isToday: boolean;
-}) {
+export function CalorieCard({ totals: t, isToday }: { totals: ReturnType<typeof dayTotals>; isToday: boolean }) {
+  const [expanded, setExpanded] = useState(false);
   const styles = useStyles();
   const goals = useGoals();
-  // Leaves room for a four-digit number beside it.
-  const bananaWidth = Math.min(208, useWindowDimensions().width - 4 * spacing.lg - 116);
-  const t = dayTotals(meals, intakes);
   const left = goals.kcal - t.kcal;
   const amount = formatNumber(Math.abs(left));
   const meaning = left < 0 ? 'over your goal' : isToday ? 'left to eat' : 'under your goal';
   const missing = missingCalories(t.itemsMissingKcal, t.supplementsMissingKcal);
+  const macros = [
+    { label: 'Protein', grams: t.proteinG, goal: goals.proteinG },
+    { label: 'Carbs', grams: t.carbsG, goal: goals.carbsG },
+    { label: 'Fat', grams: t.fatG, goal: goals.fatG },
+    { label: 'Fiber', grams: t.fiberG, goal: goals.fiberG },
+  ] as const;
+  const summary = macros.map(({ label, grams, goal }) =>
+    `${label} ${Math.round(grams)} of ${goal} grams${expanded ? `, ${macroStatus(grams, goal, isToday)}` : ''}.`
+  ).join(' ');
 
   return (
-    <View
-      style={styles.card}
+    <Pressable
+      onPress={() => setExpanded(!expanded)}
+      accessibilityRole="button"
+      accessibilityState={{ expanded }}
+      accessibilityHint="Toggle daily goals and remaining amounts"
+      style={({ pressed }) => [styles.summary, pressed && styles.pressed]}
       accessible
       accessibilityLabel={
         `${formatNumber(t.kcal)} of ${formatNumber(goals.kcal)} calories, ${amount} ${meaning}. ` +
-        `Protein ${Math.round(t.proteinG)} of ${goals.proteinG} grams, carbs ${Math.round(t.carbsG)} of ${goals.carbsG}, ` +
-        `fat ${Math.round(t.fatG)} of ${goals.fatG}, fiber ${Math.round(t.fiberG)} of ${goals.fiberG}. ${missing}`
+        `${summary} ${missing}`
       }>
-      <View style={styles.top}>
-        <AppText variant="label">Calories</AppText>
-        <AppText variant="caption" color="textSecondary">
-          {formatNumber(t.kcal)} / {formatNumber(goals.kcal)} kcal
-        </AppText>
-      </View>
-
-      <View style={styles.meter}>
-        <BananaMeter progress={t.kcal / goals.kcal} width={bananaWidth} />
-        <View style={styles.left}>
-          <HandText size={56} maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit>
-            {amount}
-          </HandText>
-          <AppText variant="caption" color="textSecondary" maxFontSizeMultiplier={1.1} style={styles.meaning}>
-            kcal {meaning}
-          </AppText>
-        </View>
-      </View>
-
+      {expanded ? (
+        <AppText variant="label" color="onBackdrop">{formatNumber(t.kcal)} / {formatNumber(goals.kcal)} kcal</AppText>
+      ) : null}
       <View style={styles.macros}>
-        <Macro sketch="paneer" label="Protein" grams={t.proteinG} goal={goals.proteinG} color="protein" isToday={isToday} />
-        <Macro sketch="bread" label="Carbs" grams={t.carbsG} goal={goals.carbsG} color="carbs" isToday={isToday} />
-        <Macro sketch="avocado" label="Fat" grams={t.fatG} goal={goals.fatG} color="fat" isToday={isToday} />
-        <Macro sketch="leaf" label="Fiber" grams={t.fiberG} goal={goals.fiberG} color="fiber" isToday={isToday} />
+        {macros.map((macro, index) => (
+          <Macro key={macro.label} {...macro} divider={index > 0} expanded={expanded} isToday={isToday} />
+        ))}
       </View>
 
       {missing ? (
-        <AppText variant="caption" color="textSecondary">
+        <AppText variant="caption" color="onBackdrop">
           {missing}
         </AppText>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 
 type MacroProps = {
-  sketch: SketchName;
+  expanded: boolean;
   label: string;
   grams: number;
   goal: number;
-  color: 'protein' | 'carbs' | 'fat' | 'fiber';
+  divider: boolean;
   isToday: boolean;
 };
 
-function Macro({ sketch, label, grams, goal, color, isToday }: MacroProps) {
-  const colors = useColors();
-  const styles = useStyles();
+function macroStatus(grams: number, goal: number, isToday: boolean) {
   const left = goal - Math.round(grams);
-  const status = left < 0 ? `${-left}g over` : left === 0 ? 'Goal met' : `${left}g ${isToday ? 'left' : 'under'}`;
+  return left < 0 ? `${-left}g over` : left === 0 ? 'Goal met' : `${left}g ${isToday ? 'left' : 'under'}`;
+}
+
+function Macro({ expanded, label, grams, goal, divider, isToday }: MacroProps) {
+  const styles = useStyles();
   return (
-    <View style={styles.macro}>
-      <Sketch name={sketch} size={34} />
-      <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-        {label}
+    <View style={[styles.macro, divider && styles.divider]}>
+      <AppText variant="heading" color="onBackdrop" numberOfLines={1} adjustsFontSizeToFit>
+        {Math.round(grams)}g
       </AppText>
-      <AppText variant="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-        {Math.round(grams)}
-        <AppText variant="caption" color="textTertiary">
-          /{goal}g
-        </AppText>
-      </AppText>
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${Math.min(100, (grams / goal) * 100)}%`, backgroundColor: colors[color] }]} />
-      </View>
-      <AppText variant="caption" color="textSecondary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-        {status}
-      </AppText>
+      <AppText variant="caption" color="onBackdrop" numberOfLines={1} adjustsFontSizeToFit>{label}</AppText>
+      {expanded ? (
+        <>
+          <AppText variant="label" color="onBackdrop" numberOfLines={1} adjustsFontSizeToFit>Goal {goal}g</AppText>
+          <AppText variant="caption" color="onBackdrop" numberOfLines={1} adjustsFontSizeToFit>
+            {macroStatus(grams, goal, isToday)}
+          </AppText>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -122,49 +102,24 @@ function missingCalories(foods: number, supplements: number) {
 }
 
 const useStyles = themedStyles((colors) => ({
-  card: {
-    ...card(colors),
-    padding: spacing.lg,
-    gap: spacing.lg,
-  },
-  top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  meter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  left: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  meaning: {
-    textAlign: 'center',
-  },
-  macros: {
-    flexDirection: 'row',
+  summary: {
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.sm,
     gap: spacing.sm,
+    alignItems: 'center',
+  },
+  pressed: { opacity: faded.pressed },
+  macros: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
   },
   macro: {
     flex: 1,
     alignItems: 'center',
-    gap: 2,
+    paddingHorizontal: spacing.xs,
   },
-  track: {
-    alignSelf: 'stretch',
-    height: 6,
-    marginTop: spacing.xs,
-    marginHorizontal: spacing.xs,
-    borderRadius: 3,
-    overflow: 'hidden',
-    backgroundColor: colors.surfaceMuted,
-  },
-  fill: {
-    height: '100%',
-    borderRadius: 3,
+  divider: {
+    borderLeftColor: `${colors.onBackdrop}40`,
+    borderLeftWidth: border.hold,
   },
 }));

@@ -1,36 +1,26 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { HandText, Sketch } from '@/components/hand-drawn';
+import { showAlert } from '@/components/dialog';
+import { Sketch } from '@/components/hand-drawn';
 import { spacing } from '@/constants/theme';
 import { tierFor } from '@/lib/game';
 
-/** Streak + tier, e.g. [medal] Iron · 5-day streak · 2 to Silver. */
 export function TierBadge({ streak }: { streak: number }) {
   const { tier, next } = tierFor(streak);
   const label = tier
     ? `${tier.name} tier, ${streak}-day streak${next ? `, ${next.min - streak} days to ${next.name}` : ''}`
     : 'No streak yet. Log a meal to start one.';
   return (
-    <View style={styles.tier} accessible accessibilityLabel={label}>
+    <Pressable style={styles.tier} accessibilityRole="button" accessibilityLabel={label} onPress={() => showAlert('Streak', label)}>
       <Sketch name="medal" size={24} faded={!tier} />
-      <HandText size={18} color={tier ? 'ink' : 'textTertiary'}>
-        {tier ? tier.name : 'No tier'}
-      </HandText>
-      <AppText variant="caption" color="textSecondary">
-        {tier
-          ? `${streak}-day streak${next ? ` · ${next.min - streak} to ${next.name}` : ''}`
-          : 'Log a meal to start a streak'}
+      <AppText variant="label" color="onBackdrop" maxFontSizeMultiplier={1.2}>
+        {streak} {streak === 1 ? 'day' : 'days'}
       </AppText>
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  tier: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
+  tier: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 },
 });

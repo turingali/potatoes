@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"potatoes/backend/internal/api"
 )
@@ -340,6 +341,41 @@ func TestRecipeImportOutcomes(t *testing.T) {
 	})
 }
 
+// stuckMedia works until it's told to stop.
+type stuckMedia struct{ started chan struct{} }
+
+func (m stuckMedia) Extract(ctx context.Context, _ api.MediaSource) (*api.ReelMedia, error) {
+	m.started <- struct{}{}
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestRecipeImportSurvivesShutdowns(t *testing.T) {
+	media := stuckMedia{started: make(chan struct{})}
+	drafter := &fakeDrafter{draft: oatsDraft()}
+	store := &memStore{files: map[string][]byte{}}
+	srv, server := setupServer(t, api.Options{VerifyGoogle: fakeGoogle, Photos: store, Media: media, Drafter: drafter})
+	c := &client{t: t, srv: srv}
+	c.signIn("google:rita-sub:rita@example.com")
+	_, r := c.do("POST", "/recipes/import", map[string]any{"url": "https://www.instagram.com/reel/Deploy12345/"})
+
+	// More shutdowns than a job has attempts: each server picks it up at once, and none of them counts.
+	for i := range 4 {
+		ctx, stop := context.WithCancel(context.Background())
+		wait := server.RunRecipeImporter(ctx)
+		select {
+		case <-media.started:
+		case <-time.After(5 * time.Second):
+			t.Errorf("server %d didn't pick the recipe up", i+1)
+		}
+		stop()
+		wait()
+	}
+	if _, got := c.do("GET", "/recipes/"+r["id"].(string), nil); got["status"] != "processing" {
+		t.Errorf("got %v, want it still processing", got)
+	}
+}
+
 func TestRecipeImportNotSetUp(t *testing.T) {
 	srv := setup(t, false)
 	c := &client{t: t, srv: srv}
@@ -352,23 +388,37 @@ func TestRecipeImportNotSetUp(t *testing.T) {
 	}
 }
 
-func TestRecipeImportDailyLimit(t *testing.T) {
-	c, _, _, _, store := recipeSetup(t)
+func TestRecipeImportMonthlyLimit(t *testing.T) {
+	c, server, media, _, store := recipeSetup(t)
 	importReel := func(i int) (int, map[string]any) {
 		return c.do("POST", "/recipes/import", map[string]any{"url": fmt.Sprintf("https://www.instagram.com/reel/limit%05d/", i)})
 	}
+
+	media.err = api.ErrReelUnavailable
+	s, r := importReel(100)
+	if s != 202 {
+		t.Fatalf("import: %d %v", s, r)
+	}
+	runImporter(t, server)
+	failed := r["id"].(string)
+	media.err = nil
+
 	var first string
-	for i := range 10 {
+	for i := range 5 {
 		s, r := importReel(i)
 		if s != 202 {
-			t.Fatalf("import %d: %d %v", i, s, r)
+			t.Fatalf("import %d: %d %v (one that failed doesn't count)", i, s, r)
 		}
 		if i == 0 {
 			first = r["id"].(string)
 		}
 	}
-	if s, _ := importReel(10); s != 429 {
-		t.Errorf("11th import: %d, want 429", s)
+	runImporter(t, server)
+	if s, _ := importReel(5); s != 429 {
+		t.Errorf("6th import: %d, want 429", s)
+	}
+	if s, _ := c.do("POST", "/recipes/"+failed+"/retry", nil); s != 429 {
+		t.Errorf("trying a failed one again: %d, want 429", s)
 	}
 	if s, r := importReel(0); s != 202 || r["id"] != first {
 		t.Errorf("a reel you already have: %d %v, want the same recipe", s, r["id"])
@@ -379,17 +429,42 @@ func TestRecipeImportDailyLimit(t *testing.T) {
 	if s, _ := importReel(0); s != 429 {
 		t.Errorf("after deleting a recipe: %d, want 429 (it doesn't give the import back)", s)
 	}
+	before := len(store.files)
 	if s, _ := c.uploadVideo("POST", "/recipes/upload", []byte("video")); s != 429 {
 		t.Errorf("upload over the limit: %d, want 429", s)
 	}
-	if len(store.files) != 0 {
-		t.Errorf("%d refused videos left in storage", len(store.files))
+	if len(store.files) != before {
+		t.Errorf("%d refused videos left in storage", len(store.files)-before)
+	}
+	if s, r := c.do("POST", "/recipes/write", map[string]any{"text": "1 cup oats"}); s != 202 {
+		t.Errorf("writing one: %d %v, want 202", s, r)
 	}
 
 	other := &client{t: t, srv: c.srv}
 	other.signIn("google:sam-sub:sam@example.com")
 	if s, _ := other.do("POST", "/recipes/import", map[string]any{"url": "https://www.instagram.com/reel/limit00001/"}); s != 202 {
 		t.Errorf("someone else: %d, want 202", s)
+	}
+
+	testDB(t, "UPDATE recipe_import_starts SET started_at = date_trunc('month', now(), 'UTC') - interval '1 minute'")
+	if s, _ := importReel(6); s != 202 {
+		t.Errorf("next month: %d, want 202", s)
+	}
+}
+
+func TestRecipeDailyLimit(t *testing.T) {
+	c, _, _, _, _ := recipeSetup(t)
+	write := func() int {
+		s, _ := c.do("POST", "/recipes/write", map[string]any{"text": "1 cup oats"})
+		return s
+	}
+	for i := range 10 {
+		if s := write(); s != 202 {
+			t.Fatalf("recipe %d: %d, want 202", i+1, s)
+		}
+	}
+	if s := write(); s != 429 {
+		t.Errorf("11th recipe: %d, want 429", s)
 	}
 }
 
@@ -408,13 +483,13 @@ func TestRecipeImportSameReelAtOnce(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	// Only one of the ten was used.
-	for i := range 9 {
+	// Only one of the five was used.
+	for i := range 4 {
 		if s := importReel(fmt.Sprintf("another%d", i)); s != 202 {
 			t.Fatalf("import %d: %d, want 202", i+2, s)
 		}
 	}
 	if s := importReel("oneTooMany"); s != 429 {
-		t.Errorf("11th import: %d, want 429", s)
+		t.Errorf("6th import: %d, want 429", s)
 	}
 }

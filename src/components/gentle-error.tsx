@@ -8,18 +8,17 @@ import { AppText } from './app-text';
 import { Sketch, type SketchName } from './hand-drawn';
 
 type Props = {
+  sketch?: SketchName;
   title: string;
   body: string;
   /** Buttons for the way forward. */
   children?: ReactNode;
-  /** Defaults to the worried potato; the happy one suits empty states. */
-  sketch?: SketchName;
   /** No card: for quiet screens like Saved. */
   plain?: boolean;
 };
 
 /** A calm, friendly card for failures and empty states: what happened, then what to do. */
-export function GentleError({ title, body, children, sketch = 'potatoSad', plain }: Props) {
+export function GentleError({ title, body, children, plain, sketch = 'banana' }: Props) {
   const styles = useStyles();
   const content = (
     <>

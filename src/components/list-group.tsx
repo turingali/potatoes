@@ -29,13 +29,14 @@ type RowProps = {
   leading?: ReactNode;
   /** Small value on the right, e.g. "520 kcal". */
   value?: string;
+  trailing?: ReactNode;
   onPress: () => void;
   accessibilityLabel: string;
   accessibilityHint?: string;
 };
 
 /** A list row you tap. */
-export function ListRow({ title, subtitle, leading, value, onPress, accessibilityLabel, accessibilityHint }: RowProps) {
+export function ListRow({ title, subtitle, leading, value, trailing, onPress, accessibilityLabel, accessibilityHint }: RowProps) {
   const styles = useStyles();
   return (
     <Pressable
@@ -66,6 +67,7 @@ export function ListRow({ title, subtitle, leading, value, onPress, accessibilit
           {value}
         </AppText>
       ) : null}
+      {trailing}
     </Pressable>
   );
 }

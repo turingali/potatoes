@@ -28,18 +28,3 @@ export function dayMealsToShow(meals: Meal[]): (Meal & { photo: Photo })[] {
     .slice(0, DAY_PHOTOS)
     .sort((a, b) => a.eatenAt.localeCompare(b.eatenAt));
 }
-
-/** The few numbers for a card without room for all of them. */
-export function mainNumbers(n: ShareNumbers): { value: number; label: 'kcal' | 'protein' | 'fiber' }[] {
-  return [
-    { value: n.kcal, label: 'kcal' as const },
-    { value: Math.round(n.proteinG), label: 'protein' as const },
-    { value: Math.round(n.fiberG), label: 'fiber' as const },
-  ].filter(({ value }) => value > 0);
-}
-
-/** The first ingredients, and how many more there are when they don't all fit. */
-export function ingredientLines(ingredients: string[], room: number): { shown: string[]; more: number } {
-  if (ingredients.length <= room) return { shown: ingredients, more: 0 };
-  return { shown: ingredients.slice(0, room - 1), more: ingredients.length - room + 1 };
-}

@@ -25,6 +25,80 @@
         ],
         "type": "object"
       },
+      "CheckFoodInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CheckFoodInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cutouts": {
+            "description": "JPEGs up to 512 pixels per side and 200 KiB each. They're checked and not kept.",
+            "items": {
+              "contentEncoding": "base64",
+              "type": "string"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": "array"
+          },
+          "wholePhoto": {
+            "description": "Set to true when all the JPEGs are uncropped photos rather than foreground cut-outs.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cutouts"
+        ],
+        "type": "object"
+      },
+      "CheckFoodOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CheckFoodOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "food": {
+            "description": "Whether each picture shows food and nobody in it, in the order sent.",
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "sameAs": {
+            "description": "The place, from 0, of the first picture that shows the same food. Its own when there's none before it.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "withPerson": {
+            "description": "Whether each picture shows food together with a person.",
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "food",
+          "withPerson",
+          "sameAs"
+        ],
+        "type": "object"
+      },
       "ConnectedIdentity": {
         "additionalProperties": false,
         "properties": {
@@ -2703,6 +2777,47 @@
         "summary": "A cook's pinned meals, newest first",
         "tags": [
           "Tavern"
+        ]
+      }
+    },
+    "/food-check": {
+      "post": {
+        "operationId": "check-food",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckFoodInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckFoodOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Ask AI which cut-outs or whole photos show food",
+        "tags": [
+          "Food wall"
         ]
       }
     },

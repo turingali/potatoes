@@ -74,8 +74,9 @@ const SHAPES = {
   ],
 } as const;
 
-/** With fewer foods than this, a shape can't be made out. */
-export const ENOUGH_FOR_SHAPES = 24;
+export function wallShape(value: unknown): WallShape {
+  return value === 'banana' || value === 'heart' || value === 'mug' ? value : 'pile';
+}
 
 const BIGGEST = 110;
 /** Foods are turned a little and some are bigger, so each needs this many times its size. */
@@ -90,6 +91,11 @@ export type Layout = {
   size: number;
 };
 
+/** Where someone put a food on the pile, from the middle: -0.5 is the left or top edge, 0.5 the right or bottom. */
+export type Place = { x: number; y: number; movedAt: number };
+
+type Placed = { place?: Place };
+
 const chance = (id: number, salt: number) => {
   const n = Math.sin(id * 12.9898 + salt * 78.233) * 43758.5453;
   return n - Math.floor(n);
@@ -103,6 +109,29 @@ export function layOut(count: number, shape: WallShape, width: number, height: n
   if (count === 0 || width <= 0 || height <= 0) return { spots: [], size: 0 };
   return shape === 'pile' ? pile(count, width, height) : fill(SHAPES[shape], count, width, height);
 }
+
+/** How far from the middle of a side this `long` a food can be and still stay whole. */
+export function furthest(long: number, size: number) {
+  'worklet';
+  return Math.max(0, long / 2 - size * 0.6);
+}
+
+/** The same for these foods, with the ones someone moved where they put them. Only a pile can be moved around. */
+export function arrange(foods: readonly Placed[], shape: WallShape, width: number, height: number): Layout {
+  const layout = layOut(foods.length, shape, width, height);
+  if (shape !== 'pile') return layout;
+  const inside = (at: number, long: number) => {
+    const most = furthest(long, layout.size);
+    return Math.min(most, Math.max(-most, at * long));
+  };
+  return { ...layout, spots: layout.spots.map((spot, i) => {
+    const { place } = foods[i];
+    return place ? { x: inside(place.x, width), y: inside(place.y, height) } : spot;
+  }) };
+}
+
+/** The last one moved is on top, like on a table. */
+export const onTop = (a: Placed, b: Placed) => (a.place?.movedAt ?? 0) - (b.place?.movedAt ?? 0);
 
 function pile(count: number, width: number, height: number): Layout {
   const size = Math.min(BIGGEST, Math.sqrt((width * height * 0.8) / Math.max(count, 6)) * 1.05);

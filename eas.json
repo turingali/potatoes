@@ -12,6 +12,10 @@
       },
       "channel": "preview"
     },
+    "test": {
+      "extends": "preview",
+      "channel": "test"
+    },
     "production": {
       "environment": "production",
       "autoIncrement": true,

@@ -9,6 +9,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"potatoes/backend/internal/api"
+	"potatoes/backend/internal/foodcheck"
 	"potatoes/backend/internal/reels"
 )
 
@@ -25,6 +26,7 @@ func optionsFromEnv(addr string) (api.Options, error) {
 	onRailway := os.Getenv("RAILWAY_ENVIRONMENT") != ""
 	opts := api.Options{
 		DevAuth:   os.Getenv("DEV_AUTH") == "1",
+		HideDocs:  onRailway,
 		PublicURL: publicURL(addr),
 		ShareURL:  os.Getenv("SHARE_URL"),
 		// The admin site (/admin): who can sign in, and the bcrypt hash of the password.
@@ -43,6 +45,11 @@ func optionsFromEnv(addr string) (api.Options, error) {
 	}
 	if err := setUpRecipeImport(&opts); err != nil {
 		return opts, err
+	}
+	if key := os.Getenv("OPENAI_API_KEY"); key != "" {
+		opts.FoodChecker = foodcheck.New(key)
+	} else {
+		slog.Warn("OPENAI_API_KEY not set: the food wall can't check what it found")
 	}
 	if opts.DevAuth {
 		if onRailway {

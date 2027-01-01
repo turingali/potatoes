@@ -69,6 +69,24 @@ export function useTavernFeed(source: TavernSource, { live = false } = {}) {
   });
 }
 
+/** Which dish, and the board it was opened from. */
+export type DishParams = { id: string; who?: string; username?: string };
+
+/** One dish, read from the board it was opened on. */
+export function useBoardDish({ id, who, username }: DishParams) {
+  const feed = useTavernFeed(username ? { username } : { who: who === 'mine' ? 'mine' : 'others' });
+  const post = feed.data?.pages.flatMap((p) => p.posts).find((p) => p.id === id);
+
+  // An older dish may be on a page that isn't loaded, so keep looking before saying it's gone.
+  const { hasNextPage, isFetching, isError, fetchNextPage } = feed;
+  const looking = !post && hasNextPage && !isError;
+  useEffect(() => {
+    if (looking && !isFetching) void fetchNextPage();
+  }, [looking, isFetching, fetchNextPage]);
+
+  return { feed, post, looking };
+}
+
 /** Loads the board while you're still on another tab, so it's there when you open it. */
 export function usePreloadTavern() {
   const queryClient = useQueryClient();

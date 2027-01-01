@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -98,12 +99,48 @@ func setupServer(t *testing.T, opts api.Options) (*httptest.Server, *api.Server)
 	return srv, server
 }
 
+// testDB changes the test database directly, for things that take time to happen.
+func testDB(t *testing.T, sql string) {
+	t.Helper()
+	pool, err := db.Connect(context.Background(), os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(context.Background(), sql); err != nil {
+		t.Fatal(err)
+	}
+}
+
 const day = "from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z"
 
 func meal(name string) map[string]any {
 	return map[string]any{
 		"name": name, "mealType": "lunch", "eatenAt": "2026-01-01T12:00:00Z",
 		"items": []map[string]any{{"name": name, "amount": 100, "unit": "g", "proteinG": 10}},
+	}
+}
+
+func TestHomeAndDocs(t *testing.T) {
+	c := &client{t: t, srv: setupWith(t, api.Options{HideDocs: true})}
+	for _, p := range []string{"/docs", "/openapi.json", "/openapi.yaml", "/openapi-3.1.json", "/schemas/HealthOutputBody.json"} {
+		res, err := http.Get(c.srv.URL + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != 404 {
+			t.Errorf("%s on the live server: %d, want 404", p, res.StatusCode)
+		}
+	}
+	res, err := http.Get(c.srv.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	page, _ := io.ReadAll(res.Body)
+	if res.StatusCode != 200 || res.Request.URL.Path != "/" || !strings.Contains(string(page), "<h1>Potatoes</h1>") {
+		t.Errorf("home: %d at %s", res.StatusCode, res.Request.URL.Path)
 	}
 }
 

@@ -2,7 +2,7 @@ import { format } from 'date-fns';
 
 import type { Meal, Recipe, SupplementIntake, TavernPost } from '@/api/generated/model';
 
-import { formatAmount, MEAL_TYPE_LABELS, type MealType } from './meals';
+import { MEAL_TYPE_LABELS, type MealType } from './meals';
 import { dayTotals } from './nutrition';
 import { dayMealsToShow, knownNumbers, type ShareNumbers } from './share-cards';
 
@@ -20,8 +20,19 @@ export type ShareDish = {
   numbers: ShareNumbers | null;
   /** The day it was eaten, for the card with the whole day. */
   day?: Date;
-  recipe?: { about: string; ingredients: string[] };
 };
+
+let handedOver: { owner: string; dish: ShareDish } | null = null;
+
+/** Holds the dish for the share sheet to open with, as it is on the page, even before it's saved. */
+export function handOver(owner: string, dish: ShareDish) {
+  handedOver = { owner, dish };
+}
+
+export const dishHandedOver = () => handedOver;
+export function forgetDish() {
+  handedOver = null;
+}
 
 /** One of the day's meals on the "My day" card. */
 export type DayPhoto = { id: string; label: string; photo: SharePhoto };
@@ -47,28 +58,16 @@ export function dishFromPost(post: TavernPost, uploading?: { uri: string }): Sha
   };
 }
 
-/** `cookName` is yours, for a recipe you wrote. */
-export function dishFromRecipe(recipe: Recipe, cookName?: string | null): ShareDish {
+export function dishFromRecipe(recipe: Recipe): ShareDish {
   const cover = recipe.cover ?? recipe.images[0];
   const { kcal, proteinG, carbsG, fatG, fiberG } = recipe.totals;
   const per = recipe.servings;
-  const author = recipe.written ? cookName : recipe.source?.author;
   return {
     from: 'recipe',
     name: recipe.title,
     detail: `Serves ${per}`,
     photo: cover ? fromServer(cover) : null,
     numbers: knownNumbers({ kcal: kcal / per, proteinG: proteinG / per, carbsG: carbsG / per, fatG: fatG / per, fiberG: fiberG / per, partial: recipe.totals.itemsMissingKcal > 0 }),
-    recipe: {
-      about: [
-        `Serves ${per}`,
-        recipe.steps.length > 0 && `${recipe.steps.length} ${recipe.steps.length === 1 ? 'step' : 'steps'}`,
-        author && `by ${/^[A-Za-z0-9._]{1,30}$/.test(author) ? '@' : ''}${author}`,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      ingredients: recipe.ingredients.map((i) => (i.toTaste ? i.name : `${formatAmount(i.amount, i.unit)} ${i.name}`)),
-    },
   };
 }
 

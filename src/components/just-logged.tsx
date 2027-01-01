@@ -17,12 +17,11 @@ type Props = {
   /** The tab bar's. */
   width: number;
   height: number;
-  /** How far up it sits over the plate, and how much narrower it is beside a small one. */
   above: number;
   beside: number;
 };
 
-/** Says a meal was logged in one tap, or removed, with Undo. It sits above the plate, and beside it once it's small. */
+/** Says a meal was logged in one tap, or removed, with Undo. */
 export function JustLogged({ logged, width, height, above, beside }: Props) {
   const styles = useStyles();
   const colors = useColors();
@@ -30,7 +29,7 @@ export function JustLogged({ logged, width, height, above, beside }: Props) {
   const squeezed = useSqueezed();
   const place = useAnimatedStyle(() => {
     const down = squeezed.get();
-    return { width: width - beside * down, bottom: above * (1 - down) };
+    return { width: width - beside * Math.min(1, down * 2), bottom: above * Math.min(1, (1 - down) * 2) };
   });
   if (!logged) return null;
 

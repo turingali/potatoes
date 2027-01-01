@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View, type TextInputInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,14 +7,30 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Dropdown } from '@/components/dropdown';
 import { FoodIcon } from '@/components/food-icon';
+import { HandText } from '@/components/hand-drawn';
+import type { usePhotoPicker } from '@/components/meal-photo';
+import { PhotoPlate, PLATE } from '@/components/plate';
+import { TextField } from '@/components/text-field';
 import { RoundButton } from '@/components/round-button';
-import { faded, radius, size, spacing } from '@/constants/theme';
-import { itemErrorKey, settleAmount, updateItem, validateMealForm, type ItemField, type ItemFormValues } from '@/lib/meal-form';
+import { BAR_TITLE, radius, size, spacing } from '@/constants/theme';
+import {
+  hasNutrition,
+  itemToForm,
+  itemErrorKey,
+  settleAmount,
+  updateItem,
+  validateMealForm,
+  type ItemField,
+  type ItemFormValues,
+} from '@/lib/meal-form';
 import { formatNumber, UNIT_LABELS, UNITS, type Unit } from '@/lib/meals';
 import { pressKey } from '@/lib/number-pad';
 import { checkEnergy, parseNutrients } from '@/lib/nutrition';
+import type { PhotoDraft } from '@/lib/photos';
+import type { UsualMeal } from '@/lib/usual-meals';
 import { themedStyles } from '@/lib/theme';
 
+import { FoodFinder } from './food-finder';
 import { NumberDial } from './number-dial';
 import { NumberPad } from './number-pad';
 
@@ -35,16 +51,20 @@ type Props = {
   onChange: (item: ItemFormValues) => void;
   /** Back to where it was opened from. */
   onBack: () => void;
-  onRename: () => void;
+  title: string;
+  picker?: ReturnType<typeof usePhotoPicker>;
+  photo: PhotoDraft;
+  onPickMeal?: (meal: UsualMeal) => void;
   onDone: () => void;
   /** Only for a food that's already in the meal. */
   onRemove?: () => void;
 };
 
-/** The second question: how many calories, and any other number, one at a time. */
-export function NumberSheet({ item, onChange, onBack, onRename, onDone, onRemove }: Props) {
+export function NumberSheet({ item, onChange, onBack, title, onDone, onRemove, picker, photo, onPickMeal }: Props) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const input = useRef<TextInputInstance>(null);
+  const [typing, setTyping] = useState(!onRemove);
   const [index, setIndex] = useState(CALORIES);
   const [tried, setTried] = useState(false);
 
@@ -53,13 +73,28 @@ export function NumberSheet({ item, onChange, onBack, onRename, onDone, onRemove
   // An amount passes through 0 on the way to 0.5, so it's only checked on Done.
   const error = field !== 'amount' || tried ? errors[itemErrorKey(0, field)] : undefined;
 
+  const numbers = () => {
+    Keyboard.dismiss();
+    setTyping(false);
+  };
+
+  const pick = (source: 'camera' | 'library') => {
+    Keyboard.dismiss();
+    void picker?.pick(source);
+  };
+
   const show = (next: number) => {
+    numbers();
     // Numbers typed before the amount are for that amount from now on.
     if (field === 'amount') onChange(settleAmount(item));
     setIndex(next);
   };
 
   const done = () => {
+    if (!item.name.trim()) {
+      input.current?.focus();
+      return;
+    }
     const wrong = NUMBERS.findIndex((n) => errors[itemErrorKey(0, n.field)]);
     if (wrong < 0) return onDone();
     setTried(true);
@@ -67,7 +102,11 @@ export function NumberSheet({ item, onChange, onBack, onRename, onDone, onRemove
   };
 
   return (
-    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={[StyleSheet.absoluteFill, styles.container, { paddingTop: insets.top }]}
+      accessibilityViewIsModal
+    >
       <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(180)} style={[StyleSheet.absoluteFill, styles.scrim]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onBack} accessible={false} />
       </Animated.View>
@@ -75,63 +114,128 @@ export function NumberSheet({ item, onChange, onBack, onRename, onDone, onRemove
       <Animated.View
         entering={SlideInDown.duration(260)}
         exiting={SlideOutDown.duration(200)}
-        style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
-        <View style={styles.header}>
-          <RoundButton icon="chevronLeft" label="Back" onPress={onBack} />
-          <Pressable
-            onPress={onRename}
-            accessibilityRole="button"
-            accessibilityLabel={item.name}
-            accessibilityHint="Changes the name"
-            style={({ pressed }) => [styles.name, pressed && styles.pressed]}>
-            <FoodIcon name={item.name} />
-            <AppText variant="row" color="accentPressed" numberOfLines={1} style={styles.nameText}>
-              {item.name}
-            </AppText>
-          </Pressable>
-          {onRemove ? (
-            <RoundButton icon="trash" label={`Remove ${item.name}`} onPress={onRemove} />
-          ) : (
-            <View style={styles.balance} />
-          )}
-        </View>
-
-        <NumberDial
-          numbers={NUMBERS.map((n) => ({ label: n.label, value: item[n.field], unit: unitOf(n.field, item.unit) }))}
-          index={index}
-          onIndexChange={show}
-        />
-
-        <View style={styles.under}>
-          {error ? (
-            <AppText variant="caption" color="danger" style={styles.centered} accessibilityLiveRegion="polite">
-              {error}
-            </AppText>
-          ) : field === 'amount' ? (
-            <Dropdown<Unit>
-              value={item.unit}
-              options={UNITS.map((u) => ({ value: u, label: UNIT_LABELS[u] }))}
-              onChange={(unit) => onChange(updateItem(item, 'unit', unit))}
-              accessibilityLabel="Unit"
+        style={styles.sheet}
+      >
+        <ScrollView keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, spacing.lg) }}>
+          <View style={[styles.surface, picker && styles.raisedSurface]} />
+          {picker ? (
+            <>
+              <View style={styles.plate}>
+                <PhotoPlate photo={photo} disabled={picker.busy} onPress={() => pick('camera')} />
+                <View style={styles.close}>
+                  <RoundButton icon="close" label="Close" onPress={onBack} />
+                </View>
+              </View>
+              <View style={styles.photoActions}>
+                <Button
+                  key={photo ? 'replace' : 'choose'}
+                  compact
+                  variant="ghost"
+                  label={photo ? 'Replace' : 'Choose from gallery'}
+                  icon="photo"
+                  onPress={() => pick('library')}
+                  disabled={picker.busy}
+                />
+                {photo ? (
+                  <>
+                    <AppText color="textSecondary">·</AppText>
+                    <Button compact variant="ghost" label="Remove" onPress={picker.remove} disabled={picker.busy} />
+                  </>
+                ) : null}
+              </View>
+            </>
+          ) : null}
+          <View style={[styles.header, picker && styles.centerHeader]}>
+            <HandText size={BAR_TITLE} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
+              {title}
+            </HandText>
+            {onRemove ? <RoundButton icon="trash" label={`Remove ${item.name}`} onPress={onRemove} /> : null}
+            {!picker ? <RoundButton icon="close" label="Close" onPress={onBack} /> : null}
+          </View>
+          <View style={styles.row}>
+            <TextField
+              ref={input}
+              grow
+              label="Food name"
+              hideLabel
+              placeholder="Food name"
+              centeredLine={!!picker}
+              leading={picker ? undefined : <FoodIcon name={item.name} />}
+              value={item.name}
+              onChangeText={(name) => onChange({ ...item, name })}
+              autoFocus={!onRemove}
+              onFocus={() => setTyping(true)}
+              maxLength={200}
+              autoCapitalize="sentences"
+              returnKeyType="next"
+              onSubmitEditing={numbers}
             />
-          ) : (
-            <Hint item={item} field={field} />
-          )}
-        </View>
+          </View>
+          {picker?.error ? (
+            <AppText variant="caption" color="danger" style={styles.centered}>
+              {picker.error}
+            </AppText>
+          ) : null}
 
-        <View style={styles.bottom}>
-          <NumberPad
-            decimals={field !== 'kcal'}
-            onKey={(key) => {
-              const next = pressKey(item[field], key, field !== 'kcal');
-              if (next !== item[field]) onChange(updateItem(item, field, next));
-            }}
-            onClear={() => onChange(updateItem(item, field, ''))}
+          <NumberDial
+            numbers={NUMBERS.map((n) => ({ label: n.label, value: item[n.field], unit: unitOf(n.field, item.unit) }))}
+            index={index}
+            onIndexChange={show}
           />
-          <Button label="Done" onPress={done} />
-        </View>
+
+          <View style={styles.under}>
+            {error ? (
+              <AppText variant="caption" color="danger" style={styles.centered} accessibilityLiveRegion="polite">
+                {error}
+              </AppText>
+            ) : field === 'amount' ? (
+              <Dropdown<Unit>
+                value={item.unit}
+                options={UNITS.map((u) => ({ value: u, label: UNIT_LABELS[u] }))}
+                onChange={(unit) => onChange(updateItem(item, 'unit', unit))}
+                accessibilityLabel="Unit"
+              />
+            ) : (
+              <Hint item={item} field={field} />
+            )}
+          </View>
+
+          {typing && !onRemove && !item.amount && !hasNutrition(item) && !picker?.busy ? (
+            <FoodFinder
+              name={item.name}
+              onPickFood={(food) => {
+                numbers();
+                onChange(itemToForm(food));
+              }}
+              onPickMeal={
+                onPickMeal &&
+                ((meal) => {
+                  numbers();
+                  onPickMeal(meal);
+                })
+              }
+            />
+          ) : null}
+          <View key={typing ? 'name' : 'numbers'} style={styles.bottom}>
+            {typing ? (
+              <Button label="Next" onPress={numbers} disabled={picker?.busy} />
+            ) : (
+              <>
+                <NumberPad
+                  decimals={field !== 'kcal'}
+                  onKey={(key) => {
+                    const next = pressKey(item[field], key, field !== 'kcal');
+                    if (next !== item[field]) onChange(updateItem(item, field, next));
+                  }}
+                  onClear={() => onChange(updateItem(item, field, ''))}
+                />
+                <Button label={item.name.trim() ? 'Done' : 'Add food name'} onPress={done} disabled={picker?.busy} />
+              </>
+            )}
+          </View>
+        </ScrollView>
       </Animated.View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -153,43 +257,47 @@ const useStyles = themedStyles((colors) => ({
   scrim: {
     backgroundColor: colors.scrim,
   },
+  container: {
+    justifyContent: 'flex-end',
+  },
   sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingTop: spacing.lg,
+    flexShrink: 1,
+  },
+  surface: {
+    ...StyleSheet.absoluteFill,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     backgroundColor: colors.surface,
   },
+  raisedSurface: { top: PLATE / 2 },
+  plate: { alignItems: 'center' },
+  photoActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+  },
+  centerHeader: {
+    justifyContent: 'center',
+    paddingTop: spacing.xs,
+    paddingBottom: 0,
+  },
+  title: { flexShrink: 1 },
+  close: { position: 'absolute', right: spacing.lg, bottom: 0 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
+    paddingTop: spacing.lg,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.lg,
   },
-  name: {
-    flexShrink: 1,
+  row: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    minHeight: size.compact,
-    paddingLeft: spacing.sm,
-    paddingRight: spacing.lg,
-    borderRadius: radius.pill,
-    backgroundColor: colors.accentSoft,
-  },
-  nameText: {
-    flexShrink: 1,
-  },
-  pressed: {
-    opacity: faded.pressed,
-  },
-  balance: {
-    width: size.compact,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
   },
   under: {
     minHeight: size.control,
@@ -201,6 +309,7 @@ const useStyles = themedStyles((colors) => ({
     textAlign: 'center',
   },
   bottom: {
+    paddingTop: spacing.sm,
     gap: spacing.lg,
     paddingHorizontal: spacing.lg,
   },

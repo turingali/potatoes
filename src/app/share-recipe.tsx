@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Linking, Share, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Pressable, Share, View } from 'react-native';
 
 import { describeError } from '@/api/client';
 import { getGetRecipeQueryKey, useGetRecipe, useShareRecipe } from '@/api/generated/endpoints';
@@ -9,34 +9,37 @@ import type { Recipe } from '@/api/generated/model';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { showAlert } from '@/components/dialog';
-import { DishShareSheet } from '@/components/share-card/dish-share-sheet';
+import { CardPreview } from '@/components/share-card/card-preview';
+import { PrintCard } from '@/components/share-card/cards';
+import { SHARE_TITLE } from '@/components/share-card/share-sheet';
 import { SheetFrame } from '@/components/sheet-frame';
 import { ErrorSheet, LoadingSheet } from '@/components/sheet-states';
-import { SwitchRow } from '@/components/switch-row';
-import { card, spacing } from '@/constants/theme';
+import { border, faded, size, spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
-import { useSession } from '@/lib/session';
+import { copyText } from '@/lib/copy-text';
 import { dishFromRecipe } from '@/lib/share-dish';
 import { themedStyles } from '@/lib/theme';
 
-const TITLE = 'Share it';
+/** How long the button says the link was copied. */
+const COPIED_MS = 3_000;
 
-/** Share a recipe you wrote: as a web page that opens without the app, or as a picture. ?id= */
+type Way = 'copy' | 'other';
+
+/** Send a recipe you wrote, as a web page that opens without the app. ?id= */
 export default function ShareRecipeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useGetRecipe(id);
-  if (query.isPending) return <LoadingSheet title={TITLE} />;
-  // A failed refresh keeps what's already here, and any picture being made from it.
-  if (!query.data) return <ErrorSheet title={TITLE} message={describeError(query.error)} retry={query.refetch} />;
+  if (query.isPending) return <LoadingSheet title={SHARE_TITLE} />;
+  // A failed refresh keeps what's already here.
+  if (!query.data) return <ErrorSheet title={SHARE_TITLE} message={describeError(query.error)} retry={query.refetch} />;
   return <ShareRecipe recipe={query.data} />;
 }
 
 function ShareRecipe({ recipe }: { recipe: Recipe }) {
   const styles = useStyles();
   const queryClient = useQueryClient();
-  const { state } = useSession();
-  const cookName = state.status === 'signedIn' ? state.user.username : null;
-  const [picture, setPicture] = useState(false);
+  const [sending, setSending] = useState<Way | null>(null);
+  const [copied, setCopied] = useState(false);
   const share = useShareRecipe({
     mutation: {
       onSuccess: (saved) => queryClient.setQueryData(getGetRecipeQueryKey(saved.id), saved),
@@ -44,70 +47,125 @@ function ShareRecipe({ recipe }: { recipe: Recipe }) {
     },
   });
   const link = recipe.shareUrl;
-  // Flips straight away, and flips back if it didn't go through.
-  const on = share.isPending ? share.variables.data.shared : !!link;
+  const dish = dishFromRecipe(recipe);
+  const busy = sending !== null || share.isPending;
 
-  const turn = (shared: boolean) => {
-    if (share.isPending) return;
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const turn = async (shared: boolean) => {
     track('recipe_shared', { on: shared });
-    share.mutate({ id: recipe.id, data: { shared } });
+    return (await share.mutateAsync({ id: recipe.id, data: { shared } })).shareUrl;
   };
 
-  const message = `${recipe.title}\n${link}`;
-  const sendOnWhatsApp = () => {
-    track('recipe_sent', { to: 'whatsapp' });
-    Linking.openURL(`https://wa.me/?text=${encodeURIComponent(message)}`).catch(() =>
-      showAlert('Couldn’t open WhatsApp', 'Try “Copy link or share another way” instead.'),
-    );
+  /** Sending it is what turns the link on. */
+  const send = async (way: Way) => {
+    setSending(way);
+    setCopied(false);
+    try {
+      const url = link ?? (await turn(true).catch(() => null));
+      if (!url) return;
+      // Closing the sheet before the link was ready takes the whole thing back.
+      if (closed.current) {
+        if (!link) await turn(false).catch(() => {});
+        return;
+      }
+      const message = `${recipe.title}\n${url}`;
+      track('recipe_sent', { to: way });
+      if (way === 'copy' && (await copyText(url))) {
+        setCopied(true);
+      } else {
+        await Share.share({ message });
+      }
+    } catch {
+      showAlert('Couldn’t share the link', 'Try again.');
+    } finally {
+      setSending(null);
+    }
   };
-  const sendElsewhere = () => {
-    track('recipe_sent', { to: 'other' });
-    Share.share({ message }).catch(() => {});
+
+  const stop = () => {
+    setCopied(false);
+    turn(false).catch(() => {});
   };
 
   return (
-    <SheetFrame title={TITLE}>
-      <View style={styles.card}>
-        <SwitchRow
-          label="Anyone with the link can see it"
-          description={on ? 'It shows your cook name, and opens without the app.' : 'Off. Only you can see this recipe.'}
-          value={on}
-          onChange={turn}
-        />
-      </View>
+    <SheetFrame title={SHARE_TITLE}>
+      <Pressable
+        onPress={() => link && void Linking.openURL(link)}
+        disabled={!link}
+        accessibilityRole={link ? 'link' : 'image'}
+        accessibilityLabel={recipe.title}
+        accessibilityHint={link ? 'Opens the page people will see' : undefined}
+        style={({ pressed }) => [styles.preview, pressed && styles.pressed]}>
+        <CardPreview>
+          <PrintCard ref={null} dish={dish} numbers={dish.numbers} />
+        </CardPreview>
+      </Pressable>
+
       <View style={styles.actions}>
-        <Button label="Send on WhatsApp" icon="share" onPress={sendOnWhatsApp} disabled={!link || !on} />
-        <Button
-          label="Copy link or share another way"
-          icon="link"
-          variant="secondary"
-          onPress={sendElsewhere}
-          disabled={!link || !on}
-        />
-        <Button label="Share as a picture" icon="photo" variant="secondary" onPress={() => setPicture(true)} />
-        {link && on ? (
-          <Button label="See the page" icon="openExternal" variant="ghost" onPress={() => void Linking.openURL(link)} />
-        ) : (
-          <AppText variant="caption" color="textSecondary" style={styles.center}>
-            {on ? 'Turning the link on…' : 'Turn the link on to send the recipe itself.'}
+        <View style={styles.row}>
+          <View style={styles.flex}>
+            <Button
+              label={copied ? 'Copied' : 'Copy link'}
+              onPress={() => void send('copy')}
+              loading={sending === 'copy'}
+              disabled={busy}
+            />
+          </View>
+          <View style={styles.flex}>
+            <Button label="More apps" onPress={() => void send('other')} loading={sending === 'other'} disabled={busy} />
+          </View>
+        </View>
+        <View style={styles.privacy}>
+          <AppText variant="caption" color="textSecondary" style={styles.words}>
+            {link ? 'Anyone with the link can see it.' : 'Sends a link. Only you can see it until then.'}
           </AppText>
-        )}
+          {link ? <Button compact label="Stop sharing" variant="ghost" onPress={stop} disabled={busy} /> : null}
+        </View>
       </View>
-      <DishShareSheet dish={dishFromRecipe(recipe, cookName)} visible={picture} onClose={() => setPicture(false)} />
     </SheetFrame>
   );
 }
 
-const useStyles = themedStyles((colors) => ({
-  card: {
-    ...card(colors),
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+const useStyles = themedStyles(() => ({
+  flex: {
+    flex: 1,
+  },
+  // As far in as the pictures on the other share sheets, which leave room for a border.
+  preview: {
+    alignSelf: 'center',
+    padding: spacing.xs + border.picked,
+  },
+  pressed: {
+    opacity: faded.pressed,
   },
   actions: {
     gap: spacing.sm,
   },
-  center: {
+  row: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  privacy: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: size.compact,
+  },
+  words: {
+    flexShrink: 1,
     textAlign: 'center',
   },
 }));

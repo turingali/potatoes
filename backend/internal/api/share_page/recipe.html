@@ -3,12 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{if .Found}}{{.Title}} · Potatoes{{else}}Recipe not shared · Potatoes{{end}}</title>
+<title>{{if .Home}}Potatoes{{else if .Found}}{{.Title}} · Potatoes{{else}}Recipe not shared · Potatoes{{end}}</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#F4F6FD" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#222429" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="/r/_/potato.png">
-{{- if .Found}}
+<link rel="icon" href="/r/_/banana.png">
+{{- if .Home}}
+<meta name="description" content="Log what you eat and cook more of what you love.">
+<meta property="og:site_name" content="Potatoes">
+<meta property="og:title" content="Potatoes">
+<meta property="og:description" content="Log what you eat and cook more of what you love.">
+{{- else if .Found}}
 <meta name="description" content="{{.Summary}}">
 <meta property="og:site_name" content="Potatoes">
 <meta property="og:type" content="article">
@@ -85,6 +90,7 @@ ol{counter-reset:step}.number:before{counter-increment:step;content:counter(step
 .empty{max-width:420px;min-height:70vh;align-content:center;justify-items:center;text-align:center;gap:12px}
 .empty img{width:96px;height:96px}
 .empty h1{font-size:34px;line-height:40px}
+.empty p{text-wrap:balance}
 @media (min-width:760px){
 main{grid-template-columns:5fr 6fr;gap:48px;padding:24px 32px 64px}
 header{padding:24px 32px 0}
@@ -102,8 +108,10 @@ main{display:block}main>div,section{display:block;margin-bottom:16px}.about{posi
 </style>
 </head>
 <body>
-{{- if .Found}}
-<header><img class="pixel" src="/r/_/potato.png" alt=""><span class="hand">Potatoes</span></header>
+{{- if .Home}}
+<main class="empty"><img class="pixel" src="/r/_/banana.png" alt=""><h1>Potatoes</h1><p>Log what you eat, turn cooking reels into recipes, and see what everyone else is making.</p></main>
+{{- else if .Found}}
+<header><img class="pixel" src="/r/_/banana.png" alt=""><span class="hand">Potatoes</span></header>
 <main>
 <div class="about">
 {{- if .Photo}}
@@ -182,7 +190,7 @@ fewer.hidden = more.hidden = false;
 fewer.disabled = made <= 1;
 </script>
 {{- else}}
-<main class="empty"><img class="pixel" src="/r/_/potato-sad.png" alt=""><h1>This recipe isn’t shared</h1><p>The link may be mistyped, or the person who wrote it has turned it off.</p></main>
+<main class="empty"><img class="pixel" src="/r/_/banana.png" alt=""><h1>This recipe isn’t shared</h1><p>The link may be mistyped, or the person who wrote it has turned it off.</p></main>
 {{- end}}
 </body>
 </html>

@@ -15,11 +15,12 @@ import { ListGroup } from '@/components/list-group';
 import { photoSource } from '@/components/meal-photo';
 import { Print } from '@/components/print';
 import { SegmentedControl } from '@/components/segmented-control';
-import { DishShareSheet } from '@/components/share-card/dish-share-sheet';
+import { ShareButton } from '@/components/share-button';
 import { border, faded, iconSize, radius, size, spacing } from '@/constants/theme';
 import { formatAmount, formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
-import { dishFromRecipe } from '@/lib/share-dish';
+import { useSession } from '@/lib/session';
+import { dishFromRecipe, handOver } from '@/lib/share-dish';
 import { themedStyles } from '@/lib/theme';
 
 import { NutritionCard } from './nutrition-card';
@@ -33,6 +34,7 @@ type RecipeTab = 'ingredients' | 'cooking';
 export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?: boolean }) {
   const styles = useStyles();
   const router = useRouter();
+  const { state: session } = useSession();
   const insets = useSafeAreaInsets();
   const remove = useDeleteAndClose(recipe);
   const save = useSaveAsMeal(recipe);
@@ -40,7 +42,16 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
   const [servings, setServings] = useState(recipe.servings);
   const [celebrating, setCelebrating] = useState(justSaved);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
-  const [sharing, setSharing] = useState(false);
+  /** Your own recipe has a page to send; one from a video goes as a picture. */
+  const share = () => {
+    if (recipe.written) {
+      router.push({ pathname: '/share-recipe', params: { id: recipe.id } });
+      return;
+    }
+    if (session.status !== 'signedIn') return;
+    handOver(session.user.id, dishFromRecipe(recipe));
+    router.push('/share-dish');
+  };
   const factor = servings / recipe.servings;
 
   const cover = recipe.cover ?? recipe.images[0];
@@ -89,6 +100,8 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
             <SourceLink recipe={recipe} />
           </View>
         )}
+
+        <ShareButton hint={`Share ${recipe.title}`} onPress={share} />
 
         <NutritionCard recipe={recipe} />
 
@@ -158,29 +171,12 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
 
       <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
         <View style={styles.flex}>
-          {recipe.written ? (
-            <Button
-              label="Share"
-              icon="share"
-              onPress={() => router.push({ pathname: '/share-recipe', params: { id: recipe.id } })}
-            />
-          ) : save.saved ? (
+          {save.saved ? (
             <Button label="Saved · View in Saved" icon="check" variant="secondary" onPress={() => router.push('/saved')} />
           ) : (
             <Button label="Save as meal" icon="bookmark" onPress={save.run} loading={save.pending} />
           )}
         </View>
-        {recipe.written ? (
-          <IconButton
-            icon={save.saved ? 'check' : 'bookmark'}
-            label={save.saved ? 'Saved as a meal. View in Saved' : 'Save as meal'}
-            onPress={save.saved ? () => router.push('/saved') : save.run}
-            disabled={save.pending}
-          />
-        ) : null}
-        {recipe.written ? null : (
-          <IconButton icon="share" label="Share as a picture" onPress={() => setSharing(true)} />
-        )}
         <IconButton
           icon="edit"
           label="Edit recipe"
@@ -188,9 +184,6 @@ export function ReadyRecipe({ recipe, justSaved }: { recipe: Recipe; justSaved?:
         />
         <IconButton icon="trash" label="Delete recipe" onPress={remove.confirm} disabled={remove.pending} />
       </View>
-      {recipe.written ? null : (
-        <DishShareSheet dish={dishFromRecipe(recipe)} visible={sharing} onClose={() => setSharing(false)} />
-      )}
       {celebrating ? <DoneTick label="Saved" onGone={() => setCelebrating(false)} /> : null}
     </View>
   );

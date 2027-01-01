@@ -26,6 +26,7 @@ export default function SavedScreen() {
       refetchInterval: (q) => (q.state.data?.recipes.some((r) => r.status === 'processing') ? POLL_MS : false),
     },
   });
+  const addRecipe = () => router.push('/write-recipe');
 
   return (
     <SwipeTabs<SavedTab>
@@ -51,7 +52,7 @@ export default function SavedScreen() {
           key: 'recipes',
           label: 'Recipes',
           count: recipes.data?.recipes.length,
-          action: { label: 'Add', hint: 'New recipe', onPress: () => router.push('/write-recipe') },
+          action: recipes.data?.recipes.length === 0 ? undefined : { label: '+ Add', hint: 'New recipe', onPress: addRecipe },
           page: (
             <RecipeList
               recipes={recipes.data?.recipes}
@@ -59,7 +60,7 @@ export default function SavedScreen() {
               error={recipes.error}
               refreshing={recipes.isRefetching}
               refresh={() => void recipes.refetch()}
-              onAdd={() => router.push('/write-recipe')}
+              onAdd={addRecipe}
             />
           ),
         },

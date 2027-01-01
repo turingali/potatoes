@@ -62,7 +62,6 @@ export function SegmentBar({ value, max, segments = 20, color, height = 8 }: Seg
 const SKETCHES = {
   avocado: require('@/assets/pixel-icons/avocado.png'),
   banana: require('@/assets/pixel-icons/banana.png'),
-  bananaWhole: require('@/assets/pixel-icons/banana-whole.png'),
   bolt: require('@/assets/pixel-icons/bolt.png'),
   boss: require('@/assets/pixel-icons/boss.png'),
   bowl: require('@/assets/pixel-icons/bowl.png'),
@@ -73,13 +72,13 @@ const SKETCHES = {
   paneer: require('@/assets/pixel-icons/paneer.png'),
   pin: require('@/assets/pixel-icons/pin.png'),
   pot: require('@/assets/pixel-icons/pot.png'),
-  potato: require('@/assets/pixel-icons/potato.png'),
-  potatoSad: require('@/assets/pixel-icons/potato-sad.png'),
+  reel: require('@/assets/pixel-icons/reel.png'),
   scroll: require('@/assets/pixel-icons/scroll.png'),
   shield: require('@/assets/pixel-icons/shield.png'),
   spark: require('@/assets/pixel-icons/spark.png'),
   star: require('@/assets/pixel-icons/star.png'),
   target: require('@/assets/pixel-icons/target.png'),
+  video: require('@/assets/pixel-icons/video.png'),
 };
 export type SketchName = keyof typeof SKETCHES;
 

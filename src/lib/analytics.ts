@@ -37,19 +37,19 @@ type Events = {
   supplement_taken: Record<string, never>;
   cook_name_changed: Record<string, never>;
   goals_changed: Record<string, never>;
-  wall_shared: { to: 'story' | 'x' | 'other'; look: string; shape: string };
+  wall_shared: { to: 'story' | 'x' | 'gallery' | 'other'; look: string; shape: string };
   card_shared: {
     has_photo: boolean;
-    card: 'recipe' | 'print' | 'photo' | 'sticker' | 'day';
+    card: 'print' | 'day';
     from: 'meal' | 'tavern' | 'recipe';
-    to: 'story' | 'x' | 'other';
+    to: 'story' | 'x' | 'gallery' | 'other';
   };
   recipe_import_started: { source: 'text' | 'link' | 'share' | 'upload' | 'retry' | 'retry_upload' };
   recipe_imported: { ok: boolean; failure?: string };
   recipe_edited: Record<string, never>;
   recipe_deleted: Record<string, never>;
   recipe_shared: { on: boolean };
-  recipe_sent: { to: 'whatsapp' | 'other' };
+  recipe_sent: { to: 'copy' | 'other' };
 };
 
 /** Records one product event. Properties are counts and flags only, never user content. */

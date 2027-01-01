@@ -94,12 +94,14 @@ func (s *Server) wakeImporter() {
 }
 
 // RunRecipeImporter processes import jobs until ctx ends. A no-op when importing isn't set up.
-func (s *Server) RunRecipeImporter(ctx context.Context) {
+// The returned wait blocks until the workers have put back what they were doing.
+func (s *Server) RunRecipeImporter(ctx context.Context) (wait func()) {
+	var workers sync.WaitGroup
 	if s.importsReady() != nil {
-		return
+		return workers.Wait
 	}
 	for range importWorkers {
-		go func() {
+		workers.Go(func() {
 			for ctx.Err() == nil {
 				worked, err := s.ProcessNextRecipe(ctx)
 				if err != nil && ctx.Err() == nil {
@@ -114,18 +116,27 @@ func (s *Server) RunRecipeImporter(ctx context.Context) {
 				case <-time.After(importIdlePoll):
 				}
 			}
-		}()
+		})
 	}
+	return workers.Wait
 }
 
 // ProcessNextRecipe claims and runs one job. It reports whether there was one.
 func (s *Server) ProcessNextRecipe(ctx context.Context) (bool, error) {
-	if stale, err := s.q.FailStaleRecipeJobs(ctx); err != nil {
-		return false, err
-	} else if len(stale) > 0 {
+	if err := s.inTx(ctx, func(q *dbgen.Queries) error {
+		stale, err := q.FailStaleRecipeJobs(ctx)
+		if err != nil || len(stale) == 0 {
+			return err
+		}
 		slog.Warn("recipe imports gave up after retries", "count", len(stale))
+		return q.GiveImportsBack(ctx, stale)
+	}); err != nil {
+		return false, err
 	}
-	job, err := s.q.ClaimRecipeJob(ctx)
+	// Finishes even while shutting down: a claim we never heard back about would hold the job for 10 minutes.
+	claimCtx, claimed := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	job, err := s.q.ClaimRecipeJob(claimCtx)
+	claimed()
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -144,11 +155,13 @@ func (s *Server) ProcessNextRecipe(ctx context.Context) (bool, error) {
 	switch {
 	case failure != "":
 		slog.Info("recipe import failed", "id", job.ID, "failure", failure, "took", time.Since(start).Round(time.Millisecond))
-		return true, s.q.FailRecipeJob(bg, dbgen.FailRecipeJobParams{ID: job.ID, Failure: &failure})
+		return true, s.failImport(bg, job.ID, failure)
+	case err != nil && ctx.Err() != nil:
+		slog.Info("recipe import put back for the next server", "id", job.ID)
+		return true, s.q.PutBackRecipeJob(bg, job.ID)
 	case err != nil:
 		if job.Attempts >= maxImportAttempt {
-			f := "error"
-			_ = s.q.FailRecipeJob(bg, dbgen.FailRecipeJobParams{ID: job.ID, Failure: &f})
+			_ = s.failImport(bg, job.ID, "error")
 		} else {
 			_ = s.q.ReleaseRecipeJob(bg, job.ID)
 		}
@@ -157,6 +170,16 @@ func (s *Server) ProcessNextRecipe(ctx context.Context) (bool, error) {
 		slog.Info("recipe imported", "id", job.ID, "took", time.Since(start).Round(time.Millisecond))
 		return true, nil
 	}
+}
+
+// failImport ends a job without a recipe, so it doesn't count toward the month's imports.
+func (s *Server) failImport(ctx context.Context, id uuid.UUID, failure string) error {
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		if err := q.FailRecipeJob(ctx, dbgen.FailRecipeJobParams{ID: id, Failure: &failure}); err != nil {
+			return err
+		}
+		return q.GiveImportsBack(ctx, []uuid.UUID{id})
+	})
 }
 
 // runImportJob runs one job. A non-empty failure is final (no retry); an error is retried.

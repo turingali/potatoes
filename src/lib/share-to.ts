@@ -1,7 +1,12 @@
 import { requireOptionalNativeModule } from 'expo';
+import { Platform } from 'react-native';
 
 /** Missing on iPhone, on the web, and in installs from before it. */
-const ShareTo = requireOptionalNativeModule<{ sendTo?(app: string, screen: string, picture: string): Promise<boolean> }>('ShareTo');
+const ShareTo = requireOptionalNativeModule<{
+  sendTo?(app: string, screen: string, picture: string): Promise<boolean>;
+  /** Not in installs before 0.1.49. */
+  saveToGallery?(picture: string): Promise<boolean>;
+}>('ShareTo');
 
 /** Where a picture can go in one tap. `screen` is part of the name of the app's own screen for it. */
 export const SHARE_PLACES = {
@@ -11,6 +16,8 @@ export const SHARE_PLACES = {
 
 export type SharePlace = keyof typeof SHARE_PLACES;
 
+export const PLACES = Object.keys(SHARE_PLACES) as SharePlace[];
+
 /** 0.1.40 had an older way, which this doesn't use. */
 export const canShareTo = !!ShareTo?.sendTo;
 
@@ -18,4 +25,12 @@ export const canShareTo = !!ShareTo?.sendTo;
 export async function shareTo(place: SharePlace, picture: string): Promise<boolean> {
   const { id, screen } = SHARE_PLACES[place];
   return ShareTo?.sendTo ? ShareTo.sendTo(id, screen, picture) : false;
+}
+
+/** Before Android 10, saving would need the person's permission. */
+export const canSaveToGallery = !!ShareTo?.saveToGallery && Number(Platform.Version) >= 29;
+
+/** Puts a JPEG in the phone's gallery. */
+export async function saveToGallery(picture: string) {
+  if (!(await ShareTo?.saveToGallery?.(picture))) throw new Error('This phone can’t save pictures.');
 }

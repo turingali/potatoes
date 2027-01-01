@@ -43,7 +43,12 @@ export function usePhotoPicker(onChange: (value: PhotoDraft) => void) {
       { text: 'Cancel', style: 'cancel' },
     ]);
 
-  return { busy, error, pick, ask };
+  const remove = () => {
+    setError(null);
+    onChange(null);
+  };
+
+  return { busy, error, pick, ask, remove };
 }
 
 /** The photo section of the meal sheet. Changes are kept here until the meal is saved. */
@@ -71,7 +76,14 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
             ) : null}
           </View>
           <View style={styles.actions}>
-            <Button label="Change photo" variant="secondary" compact icon="camera" onPress={() => ask('Change photo')} disabled={busy || disabled} />
+            <Button
+              label="Change photo"
+              variant="secondary"
+              compact
+              icon="camera"
+              onPress={() => ask('Change photo')}
+              disabled={busy || disabled}
+            />
             <Button label="Remove photo" variant="ghost" compact onPress={() => onChange(null)} disabled={busy || disabled} />
           </View>
         </>
@@ -96,7 +108,17 @@ export function MealPhotoField({ value, onChange, disabled }: Props) {
   );
 }
 
-function PickButton({ icon, label, onPress, disabled }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean }) {
+function PickButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
   const styles = useStyles();
   return (
     <Pressable
@@ -104,7 +126,8 @@ function PickButton({ icon, label, onPress, disabled }: { icon: IconName; label:
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.pick, pressed && styles.pickPressed]}>
+      style={({ pressed }) => [styles.pick, pressed && styles.pickPressed]}
+    >
       <Icon name={icon} size={iconSize.lg} color="accent" />
       <AppText variant="label" color="accent">
         {label}

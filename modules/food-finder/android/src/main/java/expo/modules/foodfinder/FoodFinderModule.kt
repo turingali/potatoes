@@ -1,11 +1,15 @@
 package expo.modules.foodfinder
 
+import android.Manifest
 import android.content.ContentUris
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -13,52 +17,57 @@ import android.provider.MediaStore
 import android.system.Os
 import android.system.OsConstants
 import android.util.AtomicFile
+import android.util.Base64
 import android.util.Log
 import android.util.Size
 import android.view.WindowManager
 import androidx.exifinterface.media.ExifInterface
-import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.label.ImageLabeler
-import com.google.mlkit.vision.label.ImageLabeling
-import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileDescriptor
 import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
-/** Longest side of the copy that's checked. Bigger ones find no more food. */
-private const val LOOK_AT = 256
-/** The camera's own small copy is used if it's at least this long. */
-private const val SMALLEST_COPY = 200
-/** ML Kit refuses anything thinner, like a very long panorama made small. */
+private const val LOOK_AT = 160
+private const val MIN_CAMERA_COPY = 200
 private const val THINNEST = 32
 private const val AT_ONCE = 4
-private const val TIMEOUT_SECONDS = 30L
+/** Longest side of a cut-out sent to the server. */
+private const val COPY = 384
 
 /** Finds the food photos in the gallery, on the phone. The app asks for permission first. */
 class FoodFinderModule : Module() {
-  private val workers = Dispatchers.IO.limitedParallelism(AT_ONCE)
-  /** A labeler does one photo at a time, so each worker takes its own. */
-  private val idle = ConcurrentLinkedQueue<ImageLabeler>()
+  private val openers = Dispatchers.IO.limitedParallelism(AT_ONCE)
+  private val checkers = Dispatchers.IO.limitedParallelism(AT_ONCE)
+  private val lookAhead = (Runtime.getRuntime().availableProcessors() - AT_ONCE).coerceIn(0, 2)
+  private val inFlight = Semaphore(AT_ONCE + lookAhead)
+  private val model by lazy { FoodModel(context.assets) }
+  private val idle = ConcurrentLinkedQueue<FoodClassifier>()
+
+  private fun readCut(name: String): Bitmap {
+    require(File(name).name == name && name.endsWith(".webp"))
+    return checkNotNull(BitmapFactory.decodeFile(File(folder(), name).path))
+  }
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
   override fun definition() = ModuleDefinition {
     Name("FoodFinder")
+    Constant("foodModel") { 3 }
 
     /** Where cut-outs of gallery photos are kept. The app's own file functions can't make files here, so that's done below. */
     Constant("folder") { Uri.fromFile(folder()).toString() }
@@ -93,7 +102,7 @@ class FoodFinderModule : Module() {
         .forEach { it.delete() }
     }
 
-    /** Every photo the app may see, newest first, without screenshots. */
+    /** Every photo the app may see, newest first: only ones from the camera, unless the person picked them. */
     AsyncFunction("photos") Coroutine { ->
       withContext(Dispatchers.IO) { photos() }
     }
@@ -101,13 +110,70 @@ class FoodFinderModule : Module() {
     /** Which of these photos are of food. */
     AsyncFunction("check") Coroutine { ids: List<Double> ->
       coroutineScope {
-        val looks = ids.map { id -> async(workers) { look(id) } }.awaitAll()
+        val looks = ids.map { id ->
+          async(openers) { inFlight.withPermit { look(id) } }
+        }.awaitAll()
         mapOf(
-          "food" to looks.filter { it.food }.map { it.id },
+          "food" to looks.filter { it.margin > 0f }.map { it.id },
+          "unsure" to looks.filter { it.margin in -1f..0f }.map { it.id },
           "unreadable" to looks.filter { it.unreadable }.map { it.id },
           "openMs" to looks.sumOf { it.openMs },
           "lookMs" to looks.sumOf { it.lookMs }
         )
+      }
+    }
+
+    AsyncFunction("photoCopy") Coroutine { id: Double ->
+      withContext(openers) {
+        val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id.toLong())
+        val photo = open(uri, COPY) ?: return@withContext null
+        val original = photo.bitmap
+        try {
+          val scale = minOf(1f, COPY.toFloat() / maxOf(original.width, original.height))
+          val matrix = android.graphics.Matrix().apply {
+            setScale(scale, scale)
+            postRotate(photo.rotation.toFloat())
+          }
+          val copy = Bitmap.createBitmap(original, 0, 0, original.width, original.height, matrix, true)
+          try {
+            val jpeg = ByteArrayOutputStream()
+            check(copy.compress(Bitmap.CompressFormat.JPEG, 85, jpeg))
+            Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
+          } finally {
+            if (copy !== original) copy.recycle()
+          }
+        } finally {
+          original.recycle()
+        }
+      }
+    }
+
+    /** What a cut-out looks like, to find the same food twice. */
+    AsyncFunction("print") Coroutine { name: String ->
+      withContext(checkers) { classify(Picture(readCut(name), 0)) { print(it.bitmap) } }
+    }
+
+    /** A cut-out as a small JPEG on white, in base64, to send to the server. */
+    AsyncFunction("smallCopy") Coroutine { name: String ->
+      withContext(Dispatchers.IO) {
+        val cut = readCut(name)
+        val scale = minOf(1f, COPY.toFloat() / maxOf(cut.width, cut.height))
+        val copy = Bitmap.createBitmap(
+          maxOf(1, (cut.width * scale).toInt()),
+          maxOf(1, (cut.height * scale).toInt()),
+          Bitmap.Config.ARGB_8888
+        )
+        try {
+          val canvas = Canvas(copy)
+          canvas.drawColor(Color.WHITE)
+          canvas.drawBitmap(cut, null, Rect(0, 0, copy.width, copy.height), Paint(Paint.FILTER_BITMAP_FLAG))
+          val jpeg = ByteArrayOutputStream()
+          copy.compress(Bitmap.CompressFormat.JPEG, 85, jpeg)
+          Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
+        } finally {
+          cut.recycle()
+          copy.recycle()
+        }
       }
     }
 
@@ -135,24 +201,36 @@ class FoodFinderModule : Module() {
 
   private fun wallFile() = AtomicFile(File(folder(), "wall.json"))
 
+  /** Where phones and cameras save what they take, on the phone or its memory card, and an album of food made from it. */
+  private val cameraFolder = Regex("""/DCIM/(Camera|OpenCamera|Expert RAW|Food|\d{3}[^/]*)/""", RegexOption.IGNORE_CASE)
+  /** Pictures shared from this app that the person saved. They're made of food photos already on the wall. */
+  private val ourAlbum = "/Pictures/Potatoes/"
+  private val screenshot = Regex("""^screen[ _-]?shot[ _-]*\d""", RegexOption.IGNORE_CASE)
+
+  /** Someone who picked which photos the app sees meant all of those, wherever they came from. */
+  private fun picked() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+    context.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED
+
   private fun photos(): Map<String, Any> {
-    val columns = mutableListOf(
+    // Marked deprecated for opening files by path, but it's the one column that says where a photo is on every Android.
+    @Suppress("DEPRECATION")
+    val columns = arrayOf(
       MediaStore.Images.Media._ID,
       MediaStore.Images.Media.DATE_TAKEN,
       MediaStore.Images.Media.DATE_ADDED,
       MediaStore.Images.Media.MIME_TYPE,
-      MediaStore.Images.Media.DISPLAY_NAME,
-      MediaStore.Images.Media.BUCKET_DISPLAY_NAME
+      MediaStore.Images.Media.DATA
     )
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) columns += MediaStore.Images.Media.RELATIVE_PATH
     val found = ArrayList<Pair<Double, Double>>()
-    var screenshots = 0
-    context.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, columns.toTypedArray(), null, null, null)
+    val picked = picked()
+    var others = 0
+    context.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, columns, null, null, null)
       ?.use { row ->
         while (row.moveToNext()) {
-          if (row.getString(3) == "image/gif") continue
-          if ((4 until columns.size).any { row.getString(it)?.contains("screenshot", ignoreCase = true) == true }) {
-            screenshots += 1
+          val path = row.getString(4).orEmpty()
+          val wanted = picked || (cameraFolder.containsMatchIn(path) && !screenshot.containsMatchIn(path.substringAfterLast('/')))
+          if (!wanted || path.contains(ourAlbum) || row.getString(3) == "image/gif") {
+            others += 1
             continue
           }
           val taken = row.getLong(1).takeIf { it > 0 } ?: (row.getLong(2) * 1000)
@@ -160,7 +238,8 @@ class FoodFinderModule : Module() {
         }
       } ?: throw UnreadableGalleryException()
     found.sortByDescending { it.second }
-    return mapOf("ids" to found.map { it.first }, "taken" to found.map { it.second }, "screenshots" to screenshots)
+    // Updates made for older installs still read "screenshots".
+    return mapOf("ids" to found.map { it.first }, "taken" to found.map { it.second }, "others" to others, "screenshots" to others)
   }
 
   private fun pictures(dir: File) = dir.listFiles { file -> file.name.startsWith("wall-") }.orEmpty()
@@ -201,13 +280,13 @@ class FoodFinderModule : Module() {
 
   private class Look(
     val id: Double,
-    val food: Boolean,
+    val margin: Float,
     val unreadable: Boolean,
     val openMs: Double,
     val lookMs: Double
   )
 
-  private fun look(id: Double): Look {
+  private suspend fun look(id: Double): Look {
     val start = SystemClock.elapsedRealtimeNanos()
     val image = try {
       open(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id.toLong()))
@@ -216,25 +295,44 @@ class FoodFinderModule : Module() {
     }
     val opened = SystemClock.elapsedRealtimeNanos()
     val openMs = (opened - start) / 1e6
-    if (image == null) return Look(id, food = false, unreadable = true, openMs, 0.0)
-    if (minOf(image.width, image.height) < THINNEST) return Look(id, food = false, unreadable = false, openMs, 0.0)
+    if (image == null) return Look(id, Float.NEGATIVE_INFINITY, true, openMs, 0.0)
+    if (minOf(image.bitmap.width, image.bitmap.height) < THINNEST) {
+      image.bitmap.recycle()
+      return Look(id, Float.NEGATIVE_INFINITY, false, openMs, 0.0)
+    }
 
-    val labeler = idle.poll() ?: ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
+    return withContext(checkers) { checkImage(id, image, openMs) }
+  }
+
+  private class Picture(val bitmap: Bitmap, val rotation: Int)
+
+  private fun <T> classify(image: Picture, ask: FoodClassifier.(Picture) -> T): T {
     try {
-      val labels = Tasks.await(labeler.process(image), TIMEOUT_SECONDS, TimeUnit.SECONDS)
-      val food = isFood(labels.associate { it.text to it.confidence })
-      return Look(id, food, unreadable = false, openMs, (SystemClock.elapsedRealtimeNanos() - opened) / 1e6)
+      val classifier = idle.poll() ?: FoodClassifier(model)
+      try {
+        return classifier.ask(image)
+      } finally {
+        idle.add(classifier)
+      }
+    } finally {
+      image.bitmap.recycle()
+    }
+  }
+
+  private fun checkImage(id: Double, image: Picture, openMs: Double): Look {
+    val start = SystemClock.elapsedRealtimeNanos()
+    try {
+      val margin = classify(image) { margin(it.bitmap, it.rotation) }
+      return Look(id, margin, false, openMs, (SystemClock.elapsedRealtimeNanos() - start) / 1e6)
     } catch (e: Exception) {
       // One odd photo doesn't stop the rest.
       Log.w("FoodFinder", "Could not check a photo", e)
-      return Look(id, food = false, unreadable = true, openMs, (SystemClock.elapsedRealtimeNanos() - opened) / 1e6)
-    } finally {
-      idle.add(labeler)
+      return Look(id, Float.NEGATIVE_INFINITY, true, openMs, (SystemClock.elapsedRealtimeNanos() - start) / 1e6)
     }
   }
 
   /** A small copy of a photo, without opening all of it when there's a faster way. */
-  private fun open(photo: Uri): InputImage? {
+  private fun open(photo: Uri, side: Int = LOOK_AT): Picture? {
     context.contentResolver.openFileDescriptor(photo, "r")?.use { opened ->
       val file = opened.fileDescriptor
       val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -244,21 +342,21 @@ class FoodFinderModule : Module() {
       // Opening these takes the whole photo, but Android can make a small copy. It comes turned the right way.
       val whole = size.outMimeType == "image/heif" || size.outMimeType == "image/heic" || size.outMimeType == "image/avif"
       if (whole && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        val copy = context.contentResolver.loadThumbnail(photo, Size(LOOK_AT, LOOK_AT), null)
-        return InputImage.fromBitmap(copy, 0)
+        val copy = context.contentResolver.loadThumbnail(photo, Size(side, side), null)
+        return Picture(copy, 0)
       }
 
       rewind(file)
       val exif = runCatching { ExifInterface(file) }.getOrNull()
-      val copy = exif?.let { cameraCopy(it, size.outWidth, size.outHeight) } ?: run {
+      val copy = exif?.takeIf { side == LOOK_AT }?.let { cameraCopy(it, size.outWidth, size.outHeight) } ?: run {
         rewind(file)
         val options = BitmapFactory.Options().apply {
           inSampleSize = 1
-          while (maxOf(size.outWidth, size.outHeight) / (inSampleSize * 2) >= LOOK_AT) inSampleSize *= 2
+          while (maxOf(size.outWidth, size.outHeight) / (inSampleSize * 2) >= side) inSampleSize *= 2
         }
         BitmapFactory.decodeFileDescriptor(file, null, options)
       } ?: return null
-      return InputImage.fromBitmap(fit(copy), if (whole) 0 else exif?.rotationDegrees ?: 0)
+      return Picture(copy, if (whole) 0 else exif?.rotationDegrees ?: 0)
     }
     return null
   }
@@ -267,22 +365,13 @@ class FoodFinderModule : Module() {
   private fun cameraCopy(exif: ExifInterface, width: Int, height: Int): Bitmap? {
     val copy = exif.thumbnailBitmap ?: return null
     val sameShape = abs(copy.width.toFloat() / copy.height - width.toFloat() / height) < 0.03f
-    return copy.takeIf { sameShape && maxOf(it.width, it.height) >= SMALLEST_COPY }
+    if (sameShape && maxOf(copy.width, copy.height) >= MIN_CAMERA_COPY) return copy
+    copy.recycle()
+    return null
   }
 
   private fun rewind(file: FileDescriptor) {
     Os.lseek(file, 0, OsConstants.SEEK_SET)
-  }
-
-  private fun fit(picture: Bitmap): Bitmap {
-    val scale = LOOK_AT.toFloat() / maxOf(picture.width, picture.height)
-    if (scale >= 1f) return picture
-    return Bitmap.createScaledBitmap(
-      picture,
-      maxOf(1, Math.round(picture.width * scale)),
-      maxOf(1, Math.round(picture.height * scale)),
-      true
-    )
   }
 }
 

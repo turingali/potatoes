@@ -43,11 +43,15 @@ func (s *Server) importsReady() error {
 	return nil
 }
 
-// maxImportsPerDay limits how many imports one person can start or retry in 24 hours, because
-// each one costs money (transcription and Claude).
-const maxImportsPerDay = 10
+// Each import costs money (transcription and Claude), so there are limits for one person.
+const (
+	// maxImportsPerDay counts every start and retry in 24 hours, of recipes people write too.
+	maxImportsPerDay = 10
+	// maxImportsPerMonth counts recipes from reels and videos, unless they failed.
+	maxImportsPerMonth = 5
+)
 
-// startImport queues an import and counts it toward the person's daily limit. queue creates or
+// startImport queues an import and counts it toward the person's limits. queue creates or
 // requeues the recipe. On an error nothing was queued or counted, so an uploaded video can be deleted.
 // With a shortcode, a reel the person already has is returned as it is, without counting.
 func (s *Server) startImport(ctx context.Context, shortcode *string, queue func(q *dbgen.Queries) (dbgen.Recipe, error)) (dbgen.Recipe, error) {
@@ -77,10 +81,21 @@ func (s *Server) startImport(ctx context.Context, shortcode *string, queue func(
 		if row, err = queue(q); err != nil {
 			return err
 		}
+		start := dbgen.AddImportStartParams{UserID: userID}
+		if row.SourceText == nil {
+			imported, err := q.CountImportsThisMonth(ctx, userID)
+			if err != nil {
+				return err
+			}
+			if imported >= maxImportsPerMonth {
+				return huma.Error429TooManyRequests("You’ve imported 5 recipes this month. You can import more from the 1st.")
+			}
+			start.RecipeID = pgUUID(&row.ID)
+		}
 		if err := q.DeleteOldImportStarts(ctx, userID); err != nil {
 			return err
 		}
-		return q.AddImportStart(ctx, userID)
+		return q.AddImportStart(ctx, start)
 	})
 	if err != nil {
 		return dbgen.Recipe{}, err

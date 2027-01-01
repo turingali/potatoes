@@ -2,6 +2,13 @@ import '@/global.css';
 
 import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 
+export const orchardSkies = {
+  morning: { top: '#354593', glow: '#84609e', horizon: '#ffcf88' },
+  day: { top: '#203999', glow: '#4166c9', horizon: '#a2dff4' },
+  evening: { top: '#412d7a', glow: '#a54670', horizon: '#ff9966' },
+  night: { top: '#17235a', glow: '#293e85', horizon: '#697ac1' },
+};
+
 /**
  * One blue, for the handwriting and what you can tap. Day: navy words on white cards, on a very
  * light blue page. Dark: white words on soft charcoal, with blue buttons. The four nutrients have
@@ -10,6 +17,8 @@ import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
  * Components read these with `useColors` or `themedStyles` from lib/theme.
  */
 const day = {
+  sunshine: '#ffdd75',
+  onSunshine: '#1A2145',
   background: '#F4F6FD',
   surface: '#FFFFFF',
   surfaceMuted: '#E9EDFA',
@@ -66,6 +75,8 @@ export type Colors = typeof day;
 export type ColorName = keyof Colors;
 
 const dark: Colors = {
+  sunshine: day.sunshine,
+  onSunshine: day.onSunshine,
   background: '#222429',
   surface: '#2B2E34',
   surfaceMuted: '#373A42',

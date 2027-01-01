@@ -1,4 +1,4 @@
-import { use, useId, type Ref } from 'react';
+import { use, useId, type ReactNode, type Ref } from 'react';
 import { TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
 import { border, radius, size, spacing, typography } from '@/constants/theme';
@@ -8,6 +8,9 @@ import { AppText } from './app-text';
 
 type Props = Omit<TextInputProps, 'style'> & {
   label: string;
+  leading?: ReactNode;
+  hideLabel?: boolean;
+  centeredLine?: boolean;
   /** Shown inside the field on the right, e.g. "kcal" or "g". */
   suffix?: string;
   error?: string;
@@ -22,28 +25,31 @@ type Props = Omit<TextInputProps, 'style'> & {
   ref?: Ref<TextInputInstance>;
 };
 
-export function TextField({ label, suffix, error, compact, dotColor, tall, grow, ref, ...inputProps }: Props) {
+export function TextField({ label, leading, hideLabel, centeredLine, suffix, error, compact, dotColor, tall, grow, ref, ...inputProps }: Props) {
   const colors = useColors();
   const styles = useStyles();
   const id = useId();
 
   return (
     <View style={[styles.wrapper, grow && styles.grow]}>
-      <View style={styles.labelRow}>
-        {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
-        <AppText variant={compact ? 'caption' : 'label'} color="textSecondary" nativeID={id} numberOfLines={1}>
-          {label}
-        </AppText>
-      </View>
-      <View style={[styles.field, compact && styles.fieldCompact, tall && styles.fieldTall, error ? styles.fieldError : null]}>
+      {!hideLabel && (
+        <View style={styles.labelRow}>
+          {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
+          <AppText variant={compact ? 'caption' : 'label'} color="textSecondary" nativeID={id} numberOfLines={1}>
+            {label}
+          </AppText>
+        </View>
+      )}
+      <View style={[centeredLine ? styles.line : styles.field, compact && styles.fieldCompact, tall && styles.fieldTall, error ? styles.fieldError : null]}>
+        {leading}
         <TextInput
           ref={ref}
           {...inputProps}
           accessibilityLabel={label}
-          accessibilityLabelledBy={id}
+          accessibilityLabelledBy={hideLabel ? undefined : id}
           keyboardAppearance={use(ThemeContext) === 'dark' ? 'dark' : 'light'}
           placeholderTextColor={colors.textTertiary}
-          style={[styles.input, compact && styles.inputCompact, tall && styles.inputTall]}
+          style={[styles.input, centeredLine && styles.centered, compact && styles.inputCompact, tall && styles.inputTall]}
         />
         {suffix ? (
           <AppText variant="body" color="textSecondary">
@@ -87,6 +93,18 @@ const useStyles = themedStyles((colors) => ({
     borderWidth: border.touch,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+  },
+  line: {
+    minHeight: size.control,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: border.touch,
+    borderBottomColor: colors.border,
+  },
+  centered: {
+    ...typography.heading,
+    textAlign: 'center',
+    color: colors.accentPressed,
   },
   fieldCompact: {
     minHeight: 44,

@@ -11,7 +11,6 @@ import { mealSprite } from '@/lib/meal-sprite';
 import { formatNumber } from '@/lib/meals';
 import { useRouter } from '@/lib/navigation';
 import { usePendingPhoto } from '@/lib/photo-uploads';
-import { dishFromPost } from '@/lib/share-dish';
 import { aboutPost, hasMacros, useRemovePost } from '@/lib/tavern';
 import { themedStyles } from '@/lib/theme';
 
@@ -25,20 +24,20 @@ import { photoSource } from './meal-photo';
 import { PhotoPeek } from './photo-peek';
 import { Print } from './print';
 import { QualityStar } from './quality-star';
-import { DishShareSheet } from './share-card/dish-share-sheet';
+import { ShareButton } from './share-button';
 
 type Props = {
   post: TavernPost;
+  onShare: () => void;
   /** Called once your own dish is off the board. */
   onRemoved: () => void;
 };
 
 /** One dish in full. Your own can be shared or taken down here. */
-export function TavernCard({ post, onRemoved }: Props) {
+export function TavernCard({ post, onShare, onRemoved }: Props) {
   const styles = useStyles();
   const router = useRouter();
   const [peeking, setPeeking] = useState(false);
-  const [sharing, setSharing] = useState(false);
   const when = formatDistanceToNowStrict(new Date(post.sharedAt), { addSuffix: true });
   const about = aboutPost(post);
   const pending = usePendingPhoto(post.id)?.photo;
@@ -115,6 +114,8 @@ export function TavernCard({ post, onRemoved }: Props) {
         />
       ) : null}
 
+      {post.mine ? <ShareButton hint={`Share ${post.name} as a picture`} onPress={onShare} /> : null}
+
       {about || nutrition ? (
         <View style={styles.details}>
           {about ? <AppText variant="body">{about}</AppText> : null}
@@ -132,12 +133,8 @@ export function TavernCard({ post, onRemoved }: Props) {
 
       {post.mine ? (
         <View style={styles.actions}>
-          <HandButton label="Share" hint={`Share ${post.name} as a picture`} onPress={() => setSharing(true)} />
           <RemoveButton post={post} onRemoved={onRemoved} />
         </View>
-      ) : null}
-      {post.mine ? (
-        <DishShareSheet dish={dishFromPost(post, pending)} visible={sharing} onClose={() => setSharing(false)} />
       ) : null}
     </View>
   );
@@ -208,7 +205,6 @@ const useStyles = themedStyles((colors) => ({
   actions: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: spacing.xxl,
   },
   pressed: {
     opacity: faded.pressed,

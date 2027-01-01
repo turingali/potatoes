@@ -11,6 +11,12 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type FoodWallLook struct {
+	UserID    uuid.UUID `json:"user_id"`
+	StartedAt time.Time `json:"started_at"`
+	Looks     int32     `json:"looks"`
+}
+
 type Meal struct {
 	ID          uuid.UUID          `json:"id"`
 	UserID      uuid.UUID          `json:"user_id"`
@@ -103,8 +109,10 @@ type RecipeImage struct {
 }
 
 type RecipeImportStart struct {
-	UserID    uuid.UUID `json:"user_id"`
-	StartedAt time.Time `json:"started_at"`
+	UserID    uuid.UUID   `json:"user_id"`
+	StartedAt time.Time   `json:"started_at"`
+	RecipeID  pgtype.UUID `json:"recipe_id"`
+	Failed    bool        `json:"failed"`
 }
 
 type RecipeIngredient struct {

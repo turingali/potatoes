@@ -14,11 +14,16 @@ import (
 )
 
 const addImportStart = `-- name: AddImportStart :exec
-INSERT INTO recipe_import_starts (user_id) VALUES ($1)
+INSERT INTO recipe_import_starts (user_id, recipe_id) VALUES ($1, $2)
 `
 
-func (q *Queries) AddImportStart(ctx context.Context, userID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, addImportStart, userID)
+type AddImportStartParams struct {
+	UserID   uuid.UUID   `json:"user_id"`
+	RecipeID pgtype.UUID `json:"recipe_id"`
+}
+
+func (q *Queries) AddImportStart(ctx context.Context, arg AddImportStartParams) error {
+	_, err := q.db.Exec(ctx, addImportStart, arg.UserID, arg.RecipeID)
 	return err
 }
 
@@ -66,6 +71,19 @@ func (q *Queries) ClaimRecipeJob(ctx context.Context) (Recipe, error) {
 		&i.SharedAt,
 	)
 	return i, err
+}
+
+const countImportsThisMonth = `-- name: CountImportsThisMonth :one
+SELECT count(DISTINCT recipe_id) FROM recipe_import_starts
+WHERE user_id = $1 AND NOT failed AND started_at >= date_trunc('month', now(), 'UTC')
+`
+
+// Recipes imported from a reel or a video, or being imported now. Ones that failed don't count. Months are in UTC.
+func (q *Queries) CountImportsThisMonth(ctx context.Context, userID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countImportsThisMonth, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const countRecentImportStarts = `-- name: CountRecentImportStarts :one
@@ -170,7 +188,7 @@ func (q *Queries) CreateWrittenRecipe(ctx context.Context, arg CreateWrittenReci
 
 const deleteOldImportStarts = `-- name: DeleteOldImportStarts :exec
 DELETE FROM recipe_import_starts
-WHERE user_id = $1 AND started_at <= now() - interval '24 hours'
+WHERE user_id = $1 AND started_at <= now() - interval '32 days'
 `
 
 func (q *Queries) DeleteOldImportStarts(ctx context.Context, userID uuid.UUID) error {
@@ -458,6 +476,15 @@ func (q *Queries) GetSharedRecipe(ctx context.Context, shareCode *string) (GetSh
 	return i, err
 }
 
+const giveImportsBack = `-- name: GiveImportsBack :exec
+UPDATE recipe_import_starts SET failed = true WHERE recipe_id = ANY($1::uuid[])
+`
+
+func (q *Queries) GiveImportsBack(ctx context.Context, recipeIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, giveImportsBack, recipeIds)
+	return err
+}
+
 type InsertRecipeImagesParams struct {
 	RecipeID   uuid.UUID `json:"recipe_id"`
 	Position   int32     `json:"position"`
@@ -681,6 +708,16 @@ SELECT id FROM users WHERE id = $1 FOR UPDATE
 // Makes one user's import starts wait for each other, so the limit can't be raced past.
 func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockUser, id)
+	return err
+}
+
+const putBackRecipeJob = `-- name: PutBackRecipeJob :exec
+UPDATE recipes SET claimed_at = NULL, attempts = attempts - 1 WHERE id = $1
+`
+
+// The server is shutting down: the next one starts the job over, and this try doesn't count.
+func (q *Queries) PutBackRecipeJob(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, putBackRecipeJob, id)
 	return err
 }
 
